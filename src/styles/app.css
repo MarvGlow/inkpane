@@ -1,0 +1,208 @@
+/* Systemschriften statt Webfonts: offline verfügbar und auf Windows gut lesbar */
+:root {
+  color-scheme: dark light;
+  --font: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #273449;
+  --border: #334155;
+  --text: #e2e8f0;
+  --text-muted: #94a3b8;
+  --accent: #3b82f6;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --error: #ef4444;
+  --radius: 10px;
+  --touch: 48px; /* Mindestgröße für Stift- und Fingerziele */
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-2: #e2e8f0;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --accent: #2563eb;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#app {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: calc(var(--touch) + 8px);
+  padding: 4px 12px;
+  padding-left: max(12px, env(titlebar-area-x, 0px));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  app-region: drag;
+}
+
+.toolbar button {
+  app-region: no-drag;
+}
+
+.logo {
+  width: 28px;
+  height: 28px;
+}
+
+.toolbar h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.workspace {
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+}
+
+.empty-state {
+  max-width: 560px;
+  text-align: center;
+}
+
+.empty-state h2 {
+  margin: 0 0 8px;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.empty-state p {
+  margin: 0 0 24px;
+  color: var(--text-muted);
+}
+
+.system-check {
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0 16px;
+}
+
+.system-check summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.system-check .hint {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}
+
+.capabilities {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.capabilities li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
+}
+
+.capabilities .ok .cap-mark {
+  color: var(--ok);
+}
+
+.capabilities .missing .cap-mark {
+  color: var(--error);
+}
+
+.cap-stage {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.status-dot[data-state='ready'] {
+  background: var(--ok);
+}
+
+.status-dot[data-state='installing'],
+.status-dot[data-state='update'] {
+  background: var(--warn);
+}
+
+.status-dot[data-state='error'],
+.status-dot[data-state='unsupported'] {
+  background: var(--error);
+}
+
+.btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn-accent {
+  margin-left: auto;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
