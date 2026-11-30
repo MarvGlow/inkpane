@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 1 (Anzeigen) · 30.11.2026
+Stand: Etappe 2 (Zeichnen) · 30.11.2026
 
 ## Überblick
 
@@ -14,13 +14,18 @@ index.html ──► src/main.ts
                  ├─ app/workspace.ts        verbindet Tabs, Seitenansicht, Miniaturen, Tastatur
                  │    ├─ app/open-files.ts  Dateidialog (File System Access API) und Drag & Drop
                  │    ├─ app/view-controls.ts  Seiten- und Zoomsteuerung
+                 │    ├─ app/ink-controls.ts   Zeichenleiste (Werkzeuge, Farben, Stärken, Rückgängig)
+                 │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
                  │    ├─ tabs/tab-bar.ts    Tab-Leiste
                  │    └─ je Tab:
                  │         ├─ pdf/document.ts        PdfDocument: PDF.js-Dokument, Seitengrößen, Quelle/Handle
                  │         ├─ pdf/render-scheduler.ts  Render-Warteschlange (Seitenansicht vor Miniaturen)
                  │         ├─ pdf/viewer.ts          DocumentViewer: Seitenansicht, Zoom-Gesten
-                 │         └─ pdf/thumbnails.ts      ThumbnailStrip: Miniaturen
+                 │         ├─ pdf/thumbnails.ts      ThumbnailStrip: Miniaturen
+                 │         ├─ ink/ink-document.ts    InkDocument: Striche je Seite, Rückgängig/Wiederholen
+                 │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
+                 │         └─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
                  └─ pwa/register.ts         Service-Worker-Registrierung
 ```
 
@@ -30,6 +35,7 @@ index.html ──► src/main.ts
 |------|--------|
 | `src/app/` | Bedienansicht, Öffnen von Dateien, Hinweise (`toast.ts`), Icons, UI-Helfer |
 | `src/pdf/` | PDF.js-Anbindung, Layout, Zoom, Rendern, Seitenansicht, Miniaturen |
+| `src/ink/` | Strichmodell, Zeichenebenen, Stifteingabe, Werkzeuge, Verlauf, Stifttest |
 | `src/tabs/` | Geöffnete Dokumente als Tabs |
 | `src/pwa/` | Offline-Cache, Updates |
 | `src/types/` | Typen für Browser-APIs, die in `lib.dom.d.ts` fehlen (File System Access) |
@@ -43,7 +49,6 @@ Geplante Module späterer Etappen (Namen vorläufig):
 
 | Etappe | Modul | Aufgabe |
 |--------|-------|---------|
-| 2 | `src/ink/` | Strichmodell (Vektoren, PDF-Koordinaten), Zeichen-Canvas, Werkzeuge, Rückgängig |
 | 3 | `src/present/` | Präsentationsfenster, Fensterkommunikation, Einfrieren |
 | 4 | `src/save/` | Export mit `pdf-lib`, PDF-Anmerkungen, eingebettete Strichdaten |
 
@@ -102,6 +107,103 @@ Jeder Tab hat eigene `PdfDocument`-, `DocumentViewer`-, `ThumbnailStrip`- und
 Scrollposition und Zoom erhalten. Beim Schließen werden Canvas, Warteschlange und das
 PDF.js-Dokument freigegeben.
 
+## Zeichnen
+
+### Strichmodell (`ink/stroke.ts`, `ink/ink-document.ts`)
+
+- Ein Strich hat ID, Reihenfolge `z`, Werkzeug (`pen` | `highlighter`), Farbe, Grundbreite
+  (PDF-Punkte) und Punkte als flaches
+  Array `x, y, Druck, …`. Koordinaten sind **PDF-Punkte relativ zur linken oberen Ecke der
+  angezeigten Seite** (Drehung bereits angewandt). Damit sind Striche zoomunabhängig; für die
+  PDF-Anmerkungen in Etappe 4 werden sie über den PDF.js-Viewport umgerechnet.
+- Stiftbreite = Grundbreite × (1 + spread × (2 × Druck − 1)); Druck 0,5 (Maus) ergibt die
+  Grundbreite. `spread` (Druckempfindlichkeit: 0,8 / 0,6 / 0,35 / 0) wird **am Strich**
+  gespeichert, damit vorhandene Striche bei einer Änderung der Einstellung gleich bleiben.
+  Der Textmarker ist nicht druckempfindlich (`spread` 0).
+- `InkDocument` hält die Striche je Seite und einen `History`-Verlauf (Standard 20, 10–50).
+  Die Liste je Seite ist nach (`z`, ID) sortiert. Neue Striche bekommen `z = ID` (steigend);
+  Teilstücke aus dem Teilradieren erben `z` des zerteilten Strichs. So kommen radierte Striche
+  und Teilstücke immer an ihre Stelle in der Zeichenreihenfolge.
+- Eine Radiergeste ersetzt Striche sofort (`replaceNow`: entfernen, ggf. Teilstücke einfügen)
+  und wird am Ende mit `commitChange(entfernt, hinzugefügt)` zu **einem** Schritt. Teilstücke,
+  die in derselben Geste wieder wegradiert werden, zählen dabei gar nicht.
+- Teilradieren (`splitStroke`): Strecken in Kreisnähe werden auf ¼ Radius unterteilt; Punkte im
+  Kreis (Radius + halbe Strichbreite) fallen weg, die verbleibenden Folgen werden neue Striche;
+  einzelne Restpunkte werden verworfen.
+
+### Zeichenebenen (`ink/ink-overlay.ts`)
+
+- Jede Seite im sichtbaren Bereich (gleicher Vorlauf wie beim Rendern) bekommt ein
+  `.ink-layer` mit bis zu zwei Canvas: **Textmarker** unten, **Stift** oben. Die Seitenansicht
+  meldet den Bereich über `onPagesShown`; Ebenen anderer Seiten werden freigegeben.
+- Ein Canvas entsteht **erst, wenn es Striche seiner Art gibt** (bzw. beim ersten Strich), und
+  wird freigegeben, wenn keine mehr da sind. Grund: Ein Canvas in voller Auflösung kostet auf
+  dem Surface 30–60 MB; zwei leere je sichtbarer Seite mussten bei jedem Zoom neu angelegt
+  werden und ließen die Ansicht direkt nach dem Zoomen ruckeln.
+- Das PDF-Canvas wird vorne in den Seiten-Platzhalter eingefügt, die Zeichenebene liegt als
+  letztes Kind darüber – bewusst **ohne z-index**, denn ein eigener Stapelkontext würde das
+  Multiplizieren des Textmarkers mit der Seite verhindern.
+- Textmarker: Striche werden deckend auf ihre eigene Ebene gemalt (Überlappungen dunkeln
+  daher nicht nach); die Ebene als Ganzes ist zu 40 % deckend und `mix-blend-mode: multiply`,
+  sodass Text darunter dunkel bleibt.
+- **Live-Ebene:** Der entstehende Strich liegt auf einem dritten Canvas (`desynchronized: true`,
+  Low-Latency-Hinweis an Chromium) und wird bei jeder Bewegung **komplett** neu gezeichnet;
+  gelöscht wird nur sein umgebendes Rechteck. Beim Textmarker liegt die Live-Ebene unter dem
+  Stift und sieht aus wie die Textmarker-Ebene. Am Strichende wird er einmal auf die Ebene
+  seines Werkzeugs gezeichnet; die Live-Ebene bleibt 4 s für den nächsten Strich bestehen.
+
+### Glatte Darstellung (`ink/draw.ts`)
+
+- Die gespeicherten Punkte bleiben roh. Erst beim Zeichnen werden Position (2×) und Breite
+  (4×) mit einem 1-2-1-Filter geglättet (Endpunkte fest) und Lücken über 2 Geräte-Pixel mit
+  Catmull-Rom-Punkten aufgefüllt (`renderPoints`).
+- Ein Strich mit wechselnder Breite ist **eine** gefüllte Fläche (`outlinePath`): Kreise an allen
+  Punkten plus Trapeze entlang der äußeren Tangenten benachbarter Kreise, alle im selben
+  Umlaufsinn, einmal mit `nonzero` gefüllt. Früher wurde jede Teilstrecke als eigener Strich
+  mit runden Enden gezeichnet; bei Druckschwankungen sah das wie eine Perlenkette aus.
+- Gleichbleibende Breite (Textmarker, Druckstufe „Keine“): ein einziger Pfad mit runden Ecken.
+- Bei Zoom ändert sich die Größe der Ebene; dann wird die Seite aus den Vektoren neu gezeichnet.
+  Während der Zoom-Geste skaliert die Ebene per CSS mit.
+
+### Eingabe (`ink/pen-input.ts`)
+
+- Pointer Events auf der Seitenansicht. **Finger** (`touch`) werden nicht angefasst: Sie
+  scrollen nativ und zoomen über die Touch-Gesten der Seitenansicht. **Stift und Maus** zeichnen.
+- Bei `pointerdown` wird die Seite bestimmt und Pointer Capture gesetzt. Lage und Skalierung
+  der Seite (`getBoundingClientRect`, inklusive CSS-Skalierung der Zoom-Geste) werden bei
+  **jeder** Bewegung neu bestimmt, damit ein gleichzeitiger Zoom den Strich nicht versetzt.
+  Der entstehende Strich ist der Zeichenebene als „live“ bekannt und wird bei einem Neuzeichnen
+  (z. B. Zoom mitten im Strich) mitgezeichnet. In `pointermove` werden alle Punkte aus
+  `getCoalescedEvents()` angehängt und der Strich sofort auf der Live-Ebene neu gezeichnet –
+  kein Neuzeichnen der Seite, kein Warten auf `requestAnimationFrame`. Am Ende wird er ohne
+  Neuzeichnen der Seite übernommen.
+- Radierer: Werkzeug „Radierer“, Radierer-Ende (`buttons & 32`) oder Seitentaste
+  (`buttons & 2`), entschieden beim Aufsetzen. Modus „ganze Striche“ oder „teilweise“ aus dem
+  Werkzeugzustand. Wirkradius 10 CSS-Pixel; zwischen zwei Ereignissen wird im Abstand des
+  halben Radius nachgeprüft. Ein `.eraser-cursor` (fest positionierter Kreis, per
+  `transform` verschoben) zeigt Lage und Radius, solange radiert wird bzw. würde.
+- Hand-Werkzeug: Stift und Maus verschieben den Ausschnitt selbst (`scrollTo`), denn Edge
+  scrollt mit dem Stift nicht nativ.
+- **Handballenerkennung:** Bei jedem Stift-Ereignis (Schweben in Bewegung, Aufsetzen) ruft
+  `PenInput` `viewer.setPenNear(true)` auf. Die Seitenansicht setzt dann `touch-action: none`
+  (kein Scrollen durch Finger oder Stift). Die Sperre endet **500 ms nach dem letzten
+  Stift-Ereignis** (ruhig schwebender Stift zählt nicht) bzw. 150 ms nach `pointerleave`,
+  nie während eines Strichs. Eine Berührung, die bei aktivem Stift beginnt, gilt bis zum
+  Abheben aller Finger als Handballen (`palmTouch`) und löst keinen Zwei-Finger-Zoom aus.
+  Eine bereits laufende Zoom-Geste wird durch den Stift **nicht** abgebrochen (früher ließ ein
+  Stift am Rand des Erkennungsbereichs die Geste immer wieder neu ansetzen → Ruckeln).
+- Kommt der Stift, während die Seite vom Finger-Scrollen noch nachschwingt, stoppt die
+  Seitenansicht den Schwung (kurz `overflow: hidden`).
+- Testschalter: `?lowlatency=0` in der Adresse schaltet `desynchronized` an der Live-Ebene ab.
+- Geht ein `pointerup` verloren, wird der Strich beim nächsten Aufsetzen abgeschlossen.
+
+### Werkzeugzustand
+
+`ToolState` (Werkzeug, Farben, je drei Schnellwahl-Stärken pro Werkzeug aus festen Listen,
+Radiermodus, eigene Farbe) gilt für alle Tabs und wird
+in `localStorage` gemerkt (fehlertolerant). Zeichnungen und Verlauf gehören zum Tab.
+Bis Etappe 4 gehen Zeichnungen beim Schließen verloren; Tab und Fenster fragen vorher nach.
+
 ## Offline-Cache
 
 - Workbox legt beim Installieren **alle** Build-Dateien in den Precache
@@ -129,6 +231,9 @@ Folgt in Etappe 3 (Präsentationsfenster).
 ## Tests und Prüfungen
 
 - `npm run test` – Vitest mit jsdom, Testdateien liegen als `*.test.ts` neben dem Code.
-  Getestet wird die DOM-freie Logik (Layout, Zoom, LRU-Cache, Render-Warteschlange, Tabs).
+  Getestet wird die DOM-freie Logik (Layout, Zoom, LRU-Cache, Render-Warteschlange, Tabs,
+  Strichmodell, Radierer-Treffer, Verlauf, Werkzeugeinstellungen, Stifttasten).
+- Stifttest in der Systemprüfung (leere Ansicht): zeigt Druck, Neigung, Tasten, Abtastrate
+  und protokolliert Tastatur- und Fokus-Ereignisse – für Prüfungen auf dem echten Surface.
 - `npm run lint` – `tsc --noEmit` (strikt) und ESLint mit `typescript-eslint`
 - `node scripts/make-test-pdf.mjs <Ordner>` – erzeugt Test-PDFs für Leistungstests

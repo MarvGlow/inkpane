@@ -41,5 +41,7 @@ Framework-Rendering ausgebremst wird und der Code überschaubar bleibt.
 - Die App muss einmalig über eine HTTPS-Adresse (z. B. GitHub Pages) oder `localhost`
   ausgeliefert werden, um installiert zu werden; danach läuft sie offline
 - Stiftlatenz wird in Etappe 2 bewertet; ist sie unbefriedigend, wird eine neue Entscheidung
-  (z. B. Tauri oder nativ) geprüft
-- Nicht nutzbare Stiftfunktionen werden in der Spezifikation dokumentiert
+  (z. B. Tauri oder nativ) geprüft. **Ergebnis (30.11.2026):** Auf dem Surface Pro mit Slim Pen 2
+  ist keine Verzögerung merklich; die Entscheidung bleibt bestehen
+- Nicht nutzbare Stiftfunktionen werden in der Spezifikation dokumentiert (Stand Etappe 2:
+  obere Taste und Haptik nicht nutzbar, siehe SPEC 3.4)

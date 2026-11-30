@@ -4,6 +4,7 @@ import { anchoredScroll, layoutPages, mostVisiblePage, pagesInRange, type PageLa
 import { LruCache } from './lru';
 import { outputScale, releaseCanvas, renderPageCanvas } from './render-page';
 import type { RenderJob, RenderScheduler } from './render-scheduler';
+import type { PageHost } from '../ink/ink-overlay';
 import { PDF_TO_CSS, clampZoom, fitPageZoom, fitWidthZoom, type ZoomMode } from './zoom';
 
 const GAP = 16;
@@ -39,7 +40,7 @@ interface ZoomPreview {
  * Platzhalter vorhanden; gerendert werden nur sichtbare Seiten (plus wenige im Voraus).
  * Gerenderte Seiten liegen in einem LRU-Cache, verdrängte Canvas werden sofort freigegeben.
  */
-export class DocumentViewer {
+export class DocumentViewer implements PageHost {
   readonly element: HTMLDivElement;
   private readonly sizer: HTMLDivElement;
   private readonly pages: HTMLDivElement;
@@ -53,6 +54,11 @@ export class DocumentViewer {
   private preview: ZoomPreview | null = null;
   private wheelTimer = 0;
   private pinch: { distance: number; mid: Point } | null = null;
+  private penNear = false;
+  /** Die aktuelle Berührung begann, während der Stift aktiv war (Handballen): kein Zoom */
+  private palmTouch = false;
+  private lastScrollAt = 0;
+  private readonly rangeListeners = new Set<(first: number, last: number) => void>();
   private readonly cache = new LruCache<number, RenderedPage>(12, (_, rendered) => {
     releaseCanvas(rendered.canvas);
   });
@@ -72,7 +78,14 @@ export class DocumentViewer {
     this.sizer = h('div', { class: 'viewer-sizer' }, this.pages);
     this.element = h('div', { class: 'viewer', tabindex: '0', role: 'document', 'aria-label': doc.name }, this.sizer);
 
-    this.element.addEventListener('scroll', () => this.scheduleUpdate(), { passive: true });
+    this.element.addEventListener(
+      'scroll',
+      () => {
+        this.lastScrollAt = performance.now();
+        this.scheduleUpdate();
+      },
+      { passive: true },
+    );
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.element);
     this.unsubscribeSizes = doc.onPageSizesChanged(() => this.handleResize());
@@ -86,6 +99,53 @@ export class DocumentViewer {
   onChange(listener: (state: ViewState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Meldet nach jedem Scrollen bzw. Layout die Seiten im sichtbaren Bereich plus Vorlauf
+   * (nur im aktiven Tab und nicht während einer Zoom-Geste).
+   */
+  onPagesShown(listener: (first: number, last: number) => void): () => void {
+    this.rangeListeners.add(listener);
+    return () => this.rangeListeners.delete(listener);
+  }
+
+  pageElement(index: number): HTMLElement | undefined {
+    return this.slots[index];
+  }
+
+  cssPerPoint(index: number): number {
+    const size = this.doc.pageSizes[index];
+    const width = this.layout.widths[index];
+    return size && width ? width / size.width : this.zoom * PDF_TO_CSS;
+  }
+
+  pageCssSize(index: number): { width: number; height: number } {
+    return { width: this.layout.widths[index] ?? 0, height: this.layout.heights[index] ?? 0 };
+  }
+
+  /**
+   * Handballenerkennung: Berührungen, die beginnen, während der Stift aktiv ist, scrollen und
+   * zoomen nicht (CSS `touch-action: none`, Zwei-Finger-Zoom ignoriert). Eine bereits laufende
+   * Finger-Geste wird nicht abgebrochen. Kommt der Stift, während die Seite noch nachschwingt,
+   * wird der Schwung gestoppt.
+   */
+  setPenNear(near: boolean): void {
+    if (near === this.penNear) return;
+    this.penNear = near;
+    this.element.classList.toggle('pen-near', near);
+    if (near) this.stopMomentum();
+  }
+
+  /** Beendet ein Nachschwingen des Finger-Scrollens. */
+  private stopMomentum(): void {
+    if (performance.now() - this.lastScrollAt > 150 || this.pinch) return;
+    const { scrollLeft, scrollTop } = this.element;
+    // Kurz `overflow: hidden` bricht die Schwung-Animation in Chromium zuverlässig ab
+    this.element.style.overflow = 'hidden';
+    void this.element.offsetHeight;
+    this.element.style.overflow = '';
+    this.element.scrollTo({ left: scrollLeft, top: scrollTop, behavior: 'instant' });
   }
 
   /** Nur der aktive Tab rendert. */
@@ -149,6 +209,7 @@ export class DocumentViewer {
     this.scheduler.setJobs('main', []);
     this.cache.clear();
     this.listeners.clear();
+    this.rangeListeners.clear();
     this.element.remove();
   }
 
@@ -229,6 +290,9 @@ export class DocumentViewer {
     for (let i = range[0]; i <= range[1]; i++) if (i !== this.currentPage) order.push(i);
     for (let i = 1; i <= PREFETCH_AFTER; i++) if (range[1] + i < count) order.push(range[1] + i);
     for (let i = 1; i <= PREFETCH_BEFORE; i++) if (range[0] - i >= 0) order.push(range[0] - i);
+    const first = Math.max(0, range[0] - PREFETCH_BEFORE);
+    const last = Math.min(count - 1, range[1] + PREFETCH_AFTER);
+    for (const listener of this.rangeListeners) listener(first, last);
 
     // Genug Platz im Cache, damit nichts Sichtbares verdrängt wird
     this.cache.setCapacity(Math.max(12, order.length + 4));
@@ -257,8 +321,9 @@ export class DocumentViewer {
         const canvas = await renderPageCanvas(this.doc.proxy, index, scale, signal);
         if (!canvas) return;
         canvas.className = 'page-canvas';
-        // Neues Canvas zuerst einhängen, dann das alte freigeben: kein Aufblitzen
-        this.slots[index]!.append(canvas);
+        // Neues Canvas zuerst einhängen, dann das alte freigeben: kein Aufblitzen.
+        // Vorne einfügen, damit die Zeichenebene darüber bleibt.
+        this.slots[index]!.prepend(canvas);
         this.cache.set(index, { canvas, scale });
       },
     };
@@ -295,7 +360,8 @@ export class DocumentViewer {
     el.addEventListener(
       'touchstart',
       (event) => {
-        if (event.touches.length !== 2) return;
+        if (this.penNear) this.palmTouch = true;
+        if (event.touches.length !== 2 || this.palmTouch) return;
         const [a, b] = [event.touches[0]!, event.touches[1]!];
         const mid = this.localPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
         this.pinch = { distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), mid };
@@ -320,6 +386,7 @@ export class DocumentViewer {
       { passive: false },
     );
     const endPinch = (event: TouchEvent): void => {
+      if (event.touches.length === 0) this.palmTouch = false;
       if (!this.pinch || event.touches.length >= 2) return;
       this.pinch = null;
       this.commitPreview();

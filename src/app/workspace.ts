@@ -1,5 +1,6 @@
 import type { Shell } from './shell';
 import { ViewControls } from './view-controls';
+import { InkControls } from './ink-controls';
 import { installFileDrop, pickPdfFiles, type PickResult } from './open-files';
 import { showToast } from './toast';
 import { PdfDocument, type DocumentSource } from '../pdf/document';
@@ -9,6 +10,10 @@ import { DocumentViewer } from '../pdf/viewer';
 import { nextZoomStep } from '../pdf/zoom';
 import { TabBar } from '../tabs/tab-bar';
 import { TabList } from '../tabs/tab-list';
+import { InkDocument } from '../ink/ink-document';
+import { InkOverlay } from '../ink/ink-overlay';
+import { PenInput } from '../ink/pen-input';
+import { ToolState } from '../ink/tool-state';
 
 interface OpenTab {
   id: string;
@@ -16,6 +21,9 @@ interface OpenTab {
   scheduler: RenderScheduler;
   viewer: DocumentViewer;
   thumbs: ThumbnailStrip;
+  ink: InkDocument;
+  overlay: InkOverlay;
+  pen: PenInput;
 }
 
 /** Verbindet Tabs, Seitenansichten, Miniaturen und Werkzeugleiste. */
@@ -23,6 +31,8 @@ export class Workspace {
   private readonly tabs = new TabList<OpenTab>();
   private readonly tabBar: TabBar;
   private readonly controls: ViewControls;
+  private readonly tools = new ToolState();
+  private readonly inkControls: InkControls;
   private sidebarOpen = window.matchMedia('(min-width: 900px)').matches;
 
   constructor(private readonly shell: Shell) {
@@ -46,11 +56,21 @@ export class Workspace {
     });
     shell.controlsHost.append(this.controls.element);
 
+    this.inkControls = new InkControls(this.tools, {
+      undo: () => this.tabs.active?.ink.undo(),
+      redo: () => this.tabs.active?.ink.redo(),
+    });
+    shell.inkbarHost.append(this.inkControls.element);
+
     for (const button of shell.openButtons) button.addEventListener('click', () => void this.pickAndOpen());
     installFileDrop(shell.dropOverlay, (result) => void this.openResult(result));
     window.addEventListener('keydown', (event) => this.handleKey(event));
     // Browser-Zoom der ganzen App verhindern; die Seitenansicht zoomt selbst
     window.addEventListener('wheel', (event) => event.ctrlKey && event.preventDefault(), { passive: false });
+    // Zeichnungen werden erst ab Etappe 4 gespeichert: vor dem Schließen des Fensters warnen
+    window.addEventListener('beforeunload', (event) => {
+      if (this.tabs.all.some((t) => !t.ink.isEmpty)) event.preventDefault();
+    });
 
     this.refresh();
   }
@@ -102,7 +122,14 @@ export class Workspace {
       viewer.goToPage(index);
       viewer.focus();
     });
-    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs };
+    const ink = new InkDocument();
+    const overlay = new InkOverlay(viewer, ink);
+    viewer.onPagesShown((first, last) => overlay.sync(first, last));
+    const pen = new PenInput(viewer, overlay, ink, this.tools);
+    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, overlay, pen };
+    ink.onStateChanged((state) => {
+      if (this.tabs.active === tab) this.inkControls.updateInk(state);
+    });
     viewer.onChange((state) => {
       if (this.tabs.active !== tab) return;
       thumbs.setCurrent(state.page);
@@ -127,10 +154,20 @@ export class Workspace {
   }
 
   async close(id: string): Promise<void> {
+    const target = this.tabs.all.find((t) => t.id === id);
+    if (
+      target &&
+      !target.ink.isEmpty &&
+      !window.confirm(`„${target.doc.name}“ enthält Zeichnungen, die noch nicht gespeichert werden können. Trotzdem schließen?`)
+    ) {
+      return;
+    }
     const wasActive = this.tabs.active?.id === id;
     if (wasActive) this.deactivateCurrent();
     const tab = this.tabs.remove(id);
     if (!tab) return;
+    tab.pen.destroy();
+    tab.overlay.destroy();
     tab.viewer.destroy();
     tab.thumbs.destroy();
     tab.scheduler.destroy();
@@ -180,6 +217,7 @@ export class Workspace {
     this.shell.viewerHost.hidden = tab === null;
     this.shell.sidebar.hidden = tab === null || !this.sidebarOpen;
     this.controls.update(tab?.viewer.state ?? null, this.sidebarOpen);
+    this.inkControls.updateInk(tab?.ink.state ?? null);
     document.title = tab ? `${tab.doc.name} – Inkpane` : 'Inkpane';
   }
 
@@ -202,6 +240,17 @@ export class Workspace {
       return;
     }
 
+    const target = event.target instanceof Element ? event.target : null;
+    const inField = !!target?.closest('input, textarea, select, [contenteditable]');
+    const ink = this.tabs.active?.ink;
+    if (ctrl && !inField && ink && ['z', 'y'].includes(event.key.toLowerCase())) {
+      event.preventDefault();
+      const redo = event.key.toLowerCase() === 'y' || event.shiftKey;
+      if (redo) ink.redo();
+      else ink.undo();
+      return;
+    }
+
     const viewer = this.tabs.active?.viewer;
     if (ctrl && ['+', '=', '-', '0'].includes(event.key)) {
       event.preventDefault(); // statt Browser-Zoom
@@ -219,8 +268,7 @@ export class Workspace {
       return;
     }
 
-    const target = event.target as HTMLElement | null;
-    if (!viewer || ctrl || event.altKey || target?.closest('input, textarea, select, [contenteditable]')) return;
+    if (!viewer || ctrl || event.altKey || inField) return;
     // Bild auf/ab und Pfeiltasten links/rechts blättern seitenweise (auch Presenter-Fernbedienungen)
     switch (event.key) {
       case 'PageDown':

@@ -1,0 +1,129 @@
+import type { StrokeTool } from './stroke';
+
+export type Tool = 'hand' | StrokeTool | 'eraser';
+
+export interface ColorChoice {
+  value: string;
+  label: string;
+}
+
+export const PEN_COLORS: ColorChoice[] = [
+  { value: '#1a1a1a', label: 'Schwarz' },
+  { value: '#1d4ed8', label: 'Blau' },
+  { value: '#dc2626', label: 'Rot' },
+  { value: '#15803d', label: 'Grün' },
+];
+
+/** Kräftige Farben; die Ebene wird halbtransparent und multiplizierend dargestellt. */
+export const HIGHLIGHTER_COLORS: ColorChoice[] = [
+  { value: '#ffd400', label: 'Gelb' },
+  { value: '#3ddc56', label: 'Grün' },
+  { value: '#ff3fa4', label: 'Pink' },
+  { value: '#2fa8ff', label: 'Blau' },
+  { value: '#ff8a00', label: 'Orange' },
+];
+
+/** Deckkraft der Textmarker-Ebene (Spezifikation: ca. 30–40 %) */
+export const HIGHLIGHTER_OPACITY = 0.4;
+
+/**
+ * Wählbare Grundbreiten in PDF-Punkten (1 pt = 1/72 Zoll ≈ 0,35 mm auf der Seite; bei 100 %
+ * Zoom ≈ 1,33 Bildschirmpixel). Drei davon liegen als Schnellwahl in der Zeichenleiste.
+ */
+export const PEN_SIZE_CHOICES = [0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12] as const;
+export const HIGHLIGHTER_SIZE_CHOICES = [4, 6, 8, 10, 12, 14, 16, 20, 24, 30] as const;
+/** Anzahl der Schnellwahl-Stärken je Werkzeug (Spezifikation: 3, mit einem Tipp erreichbar) */
+export const QUICK_SIZE_COUNT = 3;
+
+export type EraserMode = 'stroke' | 'partial';
+
+export type PressureLevel = 'strong' | 'medium' | 'light' | 'none';
+
+/** Druckempfindlichkeit des Stifts: Spannweite der Breite um die Grundbreite */
+export const PRESSURE_LEVELS: { level: PressureLevel; label: string; spread: number; hint: string }[] = [
+  { level: 'strong', label: 'Stark', spread: 0.8, hint: '20–180 %' },
+  { level: 'medium', label: 'Mittel', spread: 0.6, hint: '40–160 %' },
+  { level: 'light', label: 'Leicht', spread: 0.35, hint: '65–135 %' },
+  { level: 'none', label: 'Keine', spread: 0, hint: 'immer gleich breit' },
+];
+
+/** Radius des Radierers in CSS-Pixeln (unabhängig vom Zoom gleich groß unter dem Stift) */
+export const ERASER_RADIUS_PX = 10;
+
+/** Punkte, die näher als dieser Abstand (CSS-Pixel) am vorigen liegen, werden verworfen */
+export const MIN_POINT_DISTANCE_PX = 0.4;
+
+export interface ToolSettings {
+  tool: Tool;
+  penColor: string;
+  /** Schnellwahl-Stärken des Stifts (PDF-Punkte) und welche davon gewählt ist */
+  penSizes: number[];
+  penSize: number;
+  highlighterColor: string;
+  highlighterSizes: number[];
+  highlighterSize: number;
+  /** Ganze Striche entfernen oder nur den berührten Teil */
+  eraserMode: EraserMode;
+  /** Druckempfindlichkeit des Stifts */
+  pressure: PressureLevel;
+  /** frei gewählte Stiftfarbe (fünfter Farbknopf) */
+  customColor: string;
+}
+
+export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
+  tool: 'pen',
+  penColor: PEN_COLORS[0]!.value,
+  penSizes: [1, 2, 4],
+  penSize: 1,
+  highlighterColor: HIGHLIGHTER_COLORS[0]!.value,
+  highlighterSizes: [8, 14, 20],
+  highlighterSize: 1,
+  eraserMode: 'stroke',
+  pressure: 'medium',
+  customColor: '#7c3aed',
+};
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Liest gespeicherte Einstellungen tolerant ein; Unbekanntes fällt auf den Standard zurück. */
+export function parseToolSettings(raw: unknown): ToolSettings {
+  const d = DEFAULT_TOOL_SETTINGS;
+  if (!raw || typeof raw !== 'object') return { ...d };
+  const r = raw as Record<string, unknown>;
+  const color = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v : fallback);
+  const size = (v: unknown, fallback: number): number =>
+    typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < QUICK_SIZE_COUNT ? v : fallback;
+  const sizes = (v: unknown, choices: readonly number[], fallback: number[]): number[] =>
+    Array.isArray(v) && v.length === QUICK_SIZE_COUNT && v.every((n) => choices.includes(n as number))
+      ? [...(v as number[])]
+      : [...fallback];
+  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'eraser'];
+  return {
+    tool: tools.includes(r.tool as Tool) ? (r.tool as Tool) : d.tool,
+    penColor: color(r.penColor, d.penColor),
+    penSizes: sizes(r.penSizes, PEN_SIZE_CHOICES, d.penSizes),
+    penSize: size(r.penSize, d.penSize),
+    highlighterColor: color(r.highlighterColor, d.highlighterColor),
+    highlighterSizes: sizes(r.highlighterSizes, HIGHLIGHTER_SIZE_CHOICES, d.highlighterSizes),
+    highlighterSize: size(r.highlighterSize, d.highlighterSize),
+    eraserMode: r.eraserMode === 'partial' ? 'partial' : 'stroke',
+    pressure: PRESSURE_LEVELS.some((l) => l.level === r.pressure) ? (r.pressure as PressureLevel) : d.pressure,
+    customColor: color(r.customColor, d.customColor),
+  };
+}
+
+/** Farbe und Grundbreite (PDF-Punkte) für ein Strichwerkzeug. */
+export function strokeStyle(settings: ToolSettings, tool: StrokeTool): { color: string; width: number; spread: number } {
+  return tool === 'pen'
+    ? {
+        color: settings.penColor,
+        width: settings.penSizes[settings.penSize] ?? 2,
+        spread: PRESSURE_LEVELS.find((l) => l.level === settings.pressure)?.spread ?? 0.6,
+      }
+    : { color: settings.highlighterColor, width: settings.highlighterSizes[settings.highlighterSize] ?? 14, spread: 0 };
+}
+
+/** Anzeige einer Stärke, z. B. „2,5 pt“. */
+export function formatSize(size: number): string {
+  return `${size.toLocaleString('de-DE')} pt`;
+}

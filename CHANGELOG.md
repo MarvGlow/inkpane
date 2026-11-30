@@ -3,6 +3,48 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.3.0] – 30.11.2026 – Etappe 2: Zeichnen
+
+### Hinzugefügt
+
+- Zeichenleiste mit den Werkzeugen Ansehen, Stift, Textmarker und Radierer
+- Glatte Striche: Linie und Druck werden geglättet, ein Strich ist eine einzige Fläche mit
+  stufenlos wechselnder Breite (vorher wirkten Striche wie Ketten unterschiedlich großer Punkte);
+  schon der entstehende Strich wird geglättet angezeigt
+- Stift: druckempfindlich in vier Stufen (Stark 20–180 %, Mittel als Standard, Leicht, Keine), Schwarz,
+  Blau, Rot, Grün und eine frei
+  wählbare Farbe, drei Schnellwahl-Stärken; zweites Tippen öffnet eine feine Auswahl
+  (Stift 0,5–12 pt, Textmarker 4–30 pt)
+- Textmarker: Gelb, Grün, Pink, Blau, Orange; halbtransparent, Text bleibt lesbar,
+  Überlappungen dunkeln nicht nach
+- Radierer mit zwei Modi: ganze Striche oder teilweise (Strich wird zerteilt); ein Kreis zeigt
+  Lage und Wirkradius; Radierer-Ende und Seitentaste des Stifts radieren direkt
+- Hand-Werkzeug verschiebt den Ausschnitt mit Stift und Maus
+- Pipetten-Knopf neben der eigenen Farbe: Farbe von einer beliebigen Stelle des Bildschirms
+  übernehmen (EyeDropper-API); auch die Pipette im Farbdialog wird jetzt übernommen
+- Handballen-Sperre endet ca. 0,5 s nach der letzten Stiftbewegung (vorher erst, wenn der Stift
+  den Erkennungsbereich verließ); Finger scrollen und zoomen kurz nach dem Zeichnen wieder
+- Der Stift bricht eine laufende Zoom-Geste nicht mehr ab (Ruckeln beim Zoomen kurz nach dem
+  Zeichnen) und stoppt das Nachschwingen des Finger-Scrollens
+- Zoomen während eines Strichs versetzt den Strich nicht mehr und lässt ihn nicht kurz
+  verschwinden
+- Zeichen-Canvas entstehen nur auf Seiten mit Zeichnungen (spart viel Grafikspeicher und
+  vermeidet Ruckeln direkt nach dem Zoomen)
+- Handballenerkennung: Solange der Stift in der Nähe ist, scrollen und zoomen Finger nicht
+- Rückgängig/Wiederholen je Dokument (20 Schritte) über Knöpfe, Strg+Z, Strg+Y, Strg+Umschalt+Z
+- Zeichnungen bleiben beim Zoomen scharf (Vektoren in PDF-Koordinaten)
+- Gewähltes Werkzeug, Farben und Stärken werden gemerkt
+- Stifttest in der Systemprüfung: Druck, Neigung, Tasten, Abtastrate, Tastatur-/Fokus-Protokoll
+- Rückfrage beim Schließen eines Tabs bzw. Fensters mit Zeichnungen (Speichern folgt)
+- Tests für Strichmodell, Radierer, Verlauf, Werkzeugeinstellungen und Stifttasten
+
+### Geändert
+
+- Die Maus zeichnet mit den Zeichenwerkzeugen; zum reinen Ansehen gibt es das Hand-Werkzeug
+- Spezifikation 0.2: Teilradieren, feine Stärken und die auf dem Surface geprüften
+  Stifttasten (obere Taste und Haptik nicht nutzbar) dokumentiert; Stiftlatenz geprüft,
+  Entscheidung 001 bestätigt
+
 ## [0.2.0] – 30.11.2026 – Etappe 1: Anzeigen
 
 ### Hinzugefügt

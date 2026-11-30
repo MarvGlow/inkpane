@@ -1,6 +1,6 @@
 # Inkpane – Spezifikation
 
-Stand: 30.11.2026 · Version der Spezifikation: 0.1
+Stand: 30.11.2026 · Version der Spezifikation: 0.2
 
 ## 1. Ziel
 
@@ -56,29 +56,53 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 
 ### 3.4 Zeichenwerkzeuge
 
-- **Stift:** druckempfindlich, Grundfarben (Schwarz, Blau, Rot, Grün) plus frei wählbare Farbe,
-  3 Strichstärken mit einem Tipp erreichbar
+- **Stift:** druckempfindlich in vier Stufen (Stark: 20–180 % der Grundbreite; Mittel:
+  40–160 %, Standard; Leicht: 65–135 %; Keine: immer gleich breit), wählbar im
+  Stärke-Auswahlfeld; die Stufe gilt für neue Striche. Striche werden geglättet und als glatte
+  Fläche mit stufenlos wechselnder Breite dargestellt,
+  Grundfarben (Schwarz, Blau, Rot, Grün) plus frei wählbare Farbe (Farbdialog oder Pipette vom
+  Bildschirm), 3 Strichstärken mit einem
+  Tipp erreichbar. Jede der drei ist frei belegbar: Zweites Tippen auf die gewählte Stärke öffnet
+  eine feine Auswahl (Stift 0,5–12 pt, Textmarker 4–30 pt; pt = Punkt auf der Seite ≈ 0,35 mm,
+  damit bleibt die Stärke relativ zur Seite beim Zoomen gleich)
 - **Textmarker:** halbopak (ca. 30–40 % Deckkraft), Gelb, Grün, Pink, Blau, Orange; Striche
   übermalen den Text nicht deckend und dunkeln bei Überlappung nicht unnatürlich nach
-- **Radierer:** Striche ganz entfernen; automatisch aktiv beim Umdrehen des Stifts (Radierer-Ende)
+- **Radierer:** zwei Modi, umschaltbar in der Zeichenleiste – **Ganze Striche** (berührte
+  Striche ganz entfernen, Standard) oder **Teilweise** (nur den berührten Teil entfernen, der
+  Strich zerfällt in Teilstücke). Automatisch aktiv beim Umdrehen des Stifts (Radierer-Ende);
+  es gilt der gewählte Modus. Ein Kreis zeigt Lage und Wirkradius des Radierers
 - **Laserpointer:** leuchtender Punkt mit kurzer Nachleuchtspur, wird nicht gespeichert, ist im
   Präsentationsfenster sichtbar
 - **Zoom:** Zwei-Finger-Zoom in der Bedienansicht; Lupen-/Zoomfunktion, die einen Ausschnitt
   auch im Präsentationsfenster vergrößert zeigt
 - **Seitentaste des Stifts:** frei belegbar (Standard: Radierer, solange gedrückt)
-- Hinweis: Die obere Taste des Slim Pen 2 (Bluetooth-Klick) und das haptische Feedback sind für
-  Web-Apps voraussichtlich nicht nutzbar; das wird in Etappe 2 geprüft und dokumentiert
+- **Ansehen (Hand):** Werkzeug ohne Zeichnen; Stift und Maus verschieben damit den Ausschnitt
+  (Finger scrollen ohnehin)
+- **Stifttasten (auf dem Surface geprüft, 30.11.2026):**
+  - Radierer-Ende und Seitentaste kommen als Pointer-Ereignis an (`buttons` 32 bzw. 2) und
+    radieren. Die Seitentaste wirkt, wenn sie **vor dem Aufsetzen** gedrückt ist; während eines
+    Strichs gedrückt, ändert sie nichts (kein Werkzeugwechsel mitten im Strich). Ein
+    Kontextmenü durch den Rechtsklick der Seitentaste wird auf der Seite unterdrückt
+  - Die **obere Taste** (Bluetooth-Klick) ist für Inkpane **nicht nutzbar**: Windows wertet sie
+    selbst aus und öffnet ein anderes Programm bzw. Menü (Inkpane verliert kurz den Fokus);
+    der Browser erhält weder Pointer- noch Tastaturereignis
+  - **Haptisches Feedback** gibt es für Web-Apps nicht (keine Browser-API für Stifthaptik)
 
 ### 3.5 Eingabe und Handballenerkennung
 
-- Nur der **Stift zeichnet**; Finger scrollen, blättern und zoomen
-- Berührungen, während der Stift in der Nähe ist (Hover), werden ignoriert
+- Nur der **Stift zeichnet**; Finger scrollen, blättern und zoomen. Die Maus zeichnet ebenfalls
+  (Notbetrieb ohne Stift, Test am Rechner)
+- Berührungen, die beginnen, während der Stift aktiv ist (schwebt in Bewegung oder zeichnet),
+  werden ignoriert. Die Sperre endet ca. 0,5 s nach der letzten Stiftbewegung, damit Finger
+  kurz nach dem Zeichnen wieder scrollen und zoomen. Eine laufende Finger-Geste bricht der
+  Stift nicht ab; ein Nachschwingen des Scrollens stoppt er
 - Optional: Einstellung „Mit Finger zeichnen“ für den Notfall
 
 ### 3.6 Rückgängig und Wiederholen
 
 - Je geöffnetem Dokument die **letzten 20 Schritte** (einstellbar 10–50)
 - Ein Schritt = ein Strich, eine Radierung, eine Seitenoperation
+- Bedienung über Knöpfe in der Zeichenleiste sowie Strg+Z, Strg+Y und Strg+Umschalt+Z
 - Die Strichdaten sind Vektoren und klein; die Begrenzung dient vor allem der Übersicht
 
 ### 3.7 Seiten bearbeiten

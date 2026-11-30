@@ -1,0 +1,344 @@
+import { h } from '../app/dom';
+import type { InkDocument } from './ink-document';
+import type { InkOverlay, PageHost } from './ink-overlay';
+import { appendPoint, createStroke, hitsStroke, pointCount, splitStroke, type Stroke } from './stroke';
+import type { ToolState } from './tool-state';
+import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
+
+/**
+ * Handballen-Sperre: Sie gilt, solange der Stift aktiv ist, und endet
+ * - PEN_IDLE_MS nach dem letzten Stift-Ereignis (Schweben ohne Bewegung zählt nicht als aktiv),
+ * - bzw. PEN_LEAVE_MS, nachdem der Stift den Erkennungsbereich verlassen hat.
+ * Während eines Strichs bleibt sie bestehen.
+ */
+const PEN_IDLE_MS = 500;
+const PEN_LEAVE_MS = 150;
+
+/** Pointer-Tasten (`PointerEvent.buttons`) */
+const BUTTON_BARREL = 2;
+const BUTTON_ERASER = 32;
+
+/** Die Seitenansicht, auf der gezeichnet wird. */
+export interface DrawingSurface extends PageHost {
+  readonly element: HTMLElement;
+  setPenNear(near: boolean): void;
+  focus(): void;
+}
+
+interface PageGesture {
+  pointerId: number;
+  page: number;
+  slot: HTMLElement;
+  /**
+   * Lage der Seite auf dem Bildschirm und PDF-Punkte pro CSS-Pixel. Wird bei jeder Bewegung
+   * neu bestimmt, damit ein gleichzeitiger Zoom (Geste, Strg+Rad, Knopf) den Strich nicht
+   * versetzt.
+   */
+  left: number;
+  top: number;
+  ptPerCss: number;
+}
+
+interface DrawGesture extends PageGesture {
+  kind: 'draw';
+  stroke: Stroke;
+  /** Punktzahl beim letzten Zeichnen */
+  drawn: number;
+}
+
+interface EraseGesture extends PageGesture {
+  kind: 'erase';
+  mode: EraserMode;
+  /** Striche, die vor der Geste da waren und entfernt wurden */
+  removed: Map<number, Stroke>;
+  /** Teilstücke, die in der Geste entstanden sind (und noch existieren) */
+  added: Map<number, Stroke>;
+  /** letzter Radierpunkt (PDF-Punkte) */
+  last: { x: number; y: number } | null;
+}
+
+interface PanGesture {
+  kind: 'pan';
+  pointerId: number;
+  startX: number;
+  startY: number;
+  scrollLeft: number;
+  scrollTop: number;
+}
+
+type Gesture = DrawGesture | EraseGesture | PanGesture;
+
+/**
+ * Stift- und Mauseingabe auf der Seitenansicht. Finger (`pointerType === 'touch'`) werden
+ * nicht angefasst: Sie scrollen nativ bzw. zoomen über die Gesten der Seitenansicht.
+ *
+ * Für geringe Latenz wird jeder Punkt direkt im Event-Handler gezeichnet (nur die neue
+ * Teilstrecke); `getCoalescedEvents()` liefert die volle Abtastrate des Stifts.
+ */
+export class PenInput {
+  private gesture: Gesture | null = null;
+  private leaveTimer = 0;
+  private readonly abort = new AbortController();
+  /** Kreis, der Lage und Wirkradius des Radierers zeigt */
+  private readonly eraserCursor: HTMLDivElement;
+
+  constructor(
+    private readonly surface: DrawingSurface,
+    private readonly overlay: InkOverlay,
+    private readonly ink: InkDocument,
+    private readonly tools: ToolState,
+  ) {
+    const el = surface.element;
+    this.eraserCursor = h('div', { class: 'eraser-cursor', hidden: true, 'aria-hidden': 'true' });
+    this.eraserCursor.style.width = this.eraserCursor.style.height = `${2 * ERASER_RADIUS_PX}px`;
+    el.append(this.eraserCursor);
+
+    const options = { signal: this.abort.signal };
+    el.addEventListener('pointerdown', (e) => this.handleDown(e), options);
+    el.addEventListener('pointermove', (e) => this.handleMove(e), options);
+    el.addEventListener('pointerup', (e) => this.handleUp(e), options);
+    el.addEventListener('pointercancel', (e) => this.handleUp(e), options);
+    el.addEventListener('lostpointercapture', (e) => this.handleUp(e), options);
+    el.addEventListener('pointerleave', (e) => this.handleLeave(e), options);
+    // Seitentaste löst unter Windows einen Rechtsklick aus – kein Kontextmenü auf der Seite
+    el.addEventListener('contextmenu', (e) => e.preventDefault(), options);
+    this.applyTool();
+    const unsubscribe = tools.onChange(() => this.applyTool());
+    this.abort.signal.addEventListener('abort', unsubscribe);
+  }
+
+  destroy(): void {
+    clearTimeout(this.leaveTimer);
+    this.abort.abort();
+    this.eraserCursor.remove();
+  }
+
+  private applyTool(): void {
+    this.surface.element.dataset.tool = this.tools.settings.tool;
+    if (this.tools.settings.tool !== 'eraser') this.eraserCursor.hidden = true;
+  }
+
+  /** Stift ist aktiv (schwebt in Bewegung oder berührt). */
+  private markPenNear(): void {
+    this.surface.setPenNear(true);
+    this.releasePenNearAfter(PEN_IDLE_MS);
+  }
+
+  /** Hebt die Handballen-Sperre nach `ms` auf, sofern dann kein Strich läuft. */
+  private releasePenNearAfter(ms: number): void {
+    clearTimeout(this.leaveTimer);
+    this.leaveTimer = window.setTimeout(() => {
+      if (this.gesture && this.gesture.kind !== 'pan') this.releasePenNearAfter(PEN_IDLE_MS);
+      else this.surface.setPenNear(false);
+    }, ms);
+  }
+
+  private handleLeave(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || this.gesture) return;
+    this.eraserCursor.hidden = true;
+    if (event.pointerType === 'pen') this.releasePenNearAfter(PEN_LEAVE_MS);
+  }
+
+  /** Zeigt den Radierkreis, wenn dieser Zeiger gerade radiert bzw. radieren würde. */
+  private updateEraserCursor(event: PointerEvent): void {
+    const erasing =
+      event.pointerType !== 'touch' &&
+      (this.gesture?.kind === 'erase' || isEraserButton(event) || (this.tools.settings.tool === 'eraser' && !this.gesture));
+    const onPage = !!(event.target as Element | null)?.closest('.page') || this.gesture?.kind === 'erase';
+    this.eraserCursor.hidden = !(erasing && onPage);
+    if (!this.eraserCursor.hidden) {
+      this.eraserCursor.style.transform = `translate(${event.clientX - ERASER_RADIUS_PX}px, ${event.clientY - ERASER_RADIUS_PX}px)`;
+    }
+  }
+
+  private handleDown(event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'pen') this.markPenNear();
+    if (this.gesture) {
+      // Ein zweiter Zeiger stört den laufenden Strich nicht. Ist der alte Zeiger aber verloren
+      // gegangen (kein pointerup), wird sein Strich abgeschlossen statt hängen zu bleiben.
+      const stale = event.pointerId === this.gesture.pointerId || !this.surface.element.hasPointerCapture(this.gesture.pointerId);
+      if (!stale) return;
+      this.finish();
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+    const settings = this.tools.settings;
+    const erasing = isEraserButton(event) || settings.tool === 'eraser';
+    if (!erasing && settings.tool === 'hand') {
+      this.startPan(event);
+      return;
+    }
+
+    const slot = (event.target as Element | null)?.closest<HTMLElement>('.page');
+    const page = slot ? Number(slot.dataset.page) - 1 : -1;
+    if (!slot || page < 0) return;
+
+    event.preventDefault();
+    this.surface.focus();
+    this.capture(event.pointerId);
+
+    const base: PageGesture = { pointerId: event.pointerId, page, slot, left: 0, top: 0, ptPerCss: 1 };
+    this.locate(base);
+
+    if (erasing) {
+      this.gesture = { ...base, kind: 'erase', mode: settings.eraserMode, removed: new Map(), added: new Map(), last: null };
+    } else {
+      const strokeTool = settings.tool === 'highlighter' ? 'highlighter' : 'pen';
+      const style = strokeStyle(settings, strokeTool);
+      this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0 };
+    }
+    this.updateEraserCursor(event);
+    this.addPoints([event]);
+  }
+
+  private handleMove(event: PointerEvent): void {
+    const gesture = this.gesture;
+    if (!gesture) {
+      if (event.pointerType === 'pen') this.markPenNear();
+      this.updateEraserCursor(event);
+      return;
+    }
+    if (event.pointerId !== gesture.pointerId) return;
+    if (gesture.kind === 'pan') {
+      this.surface.element.scrollTo({
+        left: gesture.scrollLeft - (event.clientX - gesture.startX),
+        top: gesture.scrollTop - (event.clientY - gesture.startY),
+      });
+      return;
+    }
+    this.updateEraserCursor(event);
+    this.locate(gesture);
+    const coalesced = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
+    this.addPoints(coalesced.length > 0 ? coalesced : [event]);
+  }
+
+  private handleUp(event: PointerEvent): void {
+    const gesture = this.gesture;
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    if (event.type === 'pointerup') {
+      if (gesture.kind !== 'pan') this.locate(gesture);
+      this.addPoints([event]);
+    }
+    this.finish();
+    this.updateEraserCursor(event);
+  }
+
+  /** Aktuelle Lage und Skalierung der Seite (berücksichtigt auch die CSS-Skalierung beim Zoomen). */
+  private locate(g: PageGesture): void {
+    const rect = g.slot.getBoundingClientRect();
+    const pageWidthPt = this.surface.pageCssSize(g.page).width / this.surface.cssPerPoint(g.page);
+    g.left = rect.left;
+    g.top = rect.top;
+    g.ptPerCss = rect.width > 0 && pageWidthPt > 0 ? pageWidthPt / rect.width : g.ptPerCss;
+  }
+
+  private capture(pointerId: number): void {
+    try {
+      this.surface.element.setPointerCapture(pointerId);
+    } catch {
+      // Zeiger schon wieder weg; dann ohne Capture weiter
+    }
+  }
+
+  /** Hand-Werkzeug: Stift bzw. Maus verschieben den Ausschnitt (Finger scrollen ohnehin nativ). */
+  private startPan(event: PointerEvent): void {
+    event.preventDefault();
+    this.surface.focus();
+    this.capture(event.pointerId);
+    const el = this.surface.element;
+    this.gesture = {
+      kind: 'pan',
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+    };
+    el.classList.add('panning');
+  }
+
+  /** Schließt die laufende Geste ab: Strich übernehmen bzw. Radieren als einen Schritt merken. */
+  private finish(): void {
+    const gesture = this.gesture;
+    if (!gesture) return;
+    this.gesture = null;
+    switch (gesture.kind) {
+      case 'pan':
+        this.surface.element.classList.remove('panning');
+        break;
+      case 'draw':
+        // Der Strich ist schon gezeichnet; nur noch ins Dokument übernehmen
+        this.overlay.endLive(gesture.page);
+        if (gesture.stroke.points.length > 0) this.ink.addStroke(gesture.page, gesture.stroke, true);
+        break;
+      case 'erase':
+        this.ink.commitChange(gesture.page, [...gesture.removed.values()], [...gesture.added.values()]);
+        break;
+    }
+  }
+
+  private addPoints(events: PointerEvent[]): void {
+    const g = this.gesture;
+    if (g?.kind === 'draw') this.addStrokePoints(g, events);
+    else if (g?.kind === 'erase') this.erase(g, events);
+  }
+
+  private addStrokePoints(g: DrawGesture, events: PointerEvent[]): void {
+    const minDistance = MIN_POINT_DISTANCE_PX * g.ptPerCss;
+    for (const e of events) {
+      const pressure = e.pointerType === 'pen' ? e.pressure : 0.5;
+      appendPoint(g.stroke, (e.clientX - g.left) * g.ptPerCss, (e.clientY - g.top) * g.ptPerCss, pressure, minDistance);
+    }
+    const count = pointCount(g.stroke);
+    if (count > g.drawn) {
+      this.overlay.drawLive(g.page, g.stroke);
+      g.drawn = count;
+    }
+  }
+
+  private erase(g: EraseGesture, events: PointerEvent[]): void {
+    const radius = ERASER_RADIUS_PX * g.ptPerCss;
+    const forget = (stroke: Stroke): void => {
+      // Ein in dieser Geste entstandenes Teilstück verschwindet einfach wieder
+      if (!g.added.delete(stroke.id)) g.removed.set(stroke.id, stroke);
+    };
+
+    for (const e of events) {
+      const x = (e.clientX - g.left) * g.ptPerCss;
+      const y = (e.clientY - g.top) * g.ptPerCss;
+      // Schnelle Bewegungen: auch zwischen zwei Ereignissen im Abstand des halben Radius prüfen
+      for (const [px, py] of eraserSamples(g.last ?? { x, y }, { x, y }, radius / 2)) {
+        if (g.mode === 'stroke') {
+          const ids = this.ink.strokes(g.page).filter((s) => hitsStroke(s, px, py, radius)).map((s) => s.id);
+          if (ids.length > 0) this.ink.replaceNow(g.page, ids).forEach(forget);
+          continue;
+        }
+        for (const stroke of [...this.ink.strokes(g.page)]) {
+          if (!hitsStroke(stroke, px, py, radius)) continue;
+          const pieces = splitStroke(stroke, px, py, radius);
+          if (!pieces) continue;
+          this.ink.replaceNow(g.page, [stroke.id], pieces).forEach(forget);
+          for (const piece of pieces) g.added.set(piece.id, piece);
+        }
+      }
+      g.last = { x, y };
+    }
+  }
+}
+
+/** Prüfpunkte auf der Strecke von `from` nach `to` (ohne `from`, mit `to`) im Abstand ≤ `step`. */
+export function eraserSamples(from: { x: number; y: number }, to: { x: number; y: number }, step: number): [number, number][] {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  const n = Math.max(1, Math.ceil(distance / Math.max(step, 1e-6)));
+  return Array.from({ length: n }, (_, i) => {
+    const t = (i + 1) / n;
+    return [from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t];
+  });
+}
+
+/** Radierer-Ende des Stifts oder gedrückte Seitentaste (Standardbelegung: radieren). */
+export function isEraserButton(event: Pick<PointerEvent, 'pointerType' | 'button' | 'buttons'>): boolean {
+  if (event.pointerType !== 'pen') return false;
+  return (event.buttons & (BUTTON_ERASER | BUTTON_BARREL)) !== 0 || event.button === 5 || event.button === 2;
+}

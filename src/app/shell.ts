@@ -1,6 +1,7 @@
 import { h } from './dom';
 import { icon } from './icons';
 import { detectCapabilities } from './capabilities';
+import { createPenTest } from '../ink/pen-test';
 import { offlineStatusText, type OfflineState } from '../pwa/status';
 
 /** Feste Bereiche der Bedienansicht, die der Workspace befüllt. */
@@ -10,6 +11,8 @@ export interface Shell {
   /** Knöpfe „PDF öffnen“ (Werkzeugleiste und leere Ansicht) */
   readonly openButtons: HTMLButtonElement[];
   readonly controlsHost: HTMLElement;
+  /** Zeile für die Zeichenleiste */
+  readonly inkbarHost: HTMLElement;
   readonly tabbarHost: HTMLElement;
   readonly sidebar: HTMLElement;
   readonly viewerHost: HTMLElement;
@@ -41,6 +44,7 @@ export function createShell(root: HTMLElement): Shell {
   const emptyOpen = h('button', { type: 'button', class: 'btn btn-accent btn-large' }, icon('open'), h('span', {}, 'PDF öffnen'));
   const controlsHost = h('div', { class: 'toolbar-controls' });
   const tabbarHost = h('div', { class: 'tabbar-host' });
+  const inkbarHost = h('div', { class: 'inkbar-host' });
   const sidebar = h('aside', { class: 'sidebar', hidden: true });
   const viewerHost = h('div', { class: 'viewer-host' });
   const dropOverlay = h('div', { class: 'drop-overlay', hidden: true }, h('div', {}, 'PDF hier ablegen'));
@@ -58,6 +62,7 @@ export function createShell(root: HTMLElement): Shell {
       h('p', { class: 'hint' }, 'Diese Browser-Funktionen braucht Inkpane. Ziel ist Microsoft Edge.'),
       capabilityList,
     ),
+    createPenTest(),
   );
 
   root.replaceChildren(
@@ -70,6 +75,7 @@ export function createShell(root: HTMLElement): Shell {
       controlsHost,
       h('div', { class: 'toolbar-spacer' }),
     ),
+    inkbarHost,
     tabbarHost,
     h('main', { class: 'workspace' }, sidebar, viewerHost, emptyState),
     h('footer', { class: 'statusbar' }, statusDot, statusText, updateButton),
@@ -87,6 +93,7 @@ export function createShell(root: HTMLElement): Shell {
     },
     openButtons: [toolbarOpen, emptyOpen],
     controlsHost,
+    inkbarHost,
     tabbarHost,
     sidebar,
     viewerHost,
