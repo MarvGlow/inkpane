@@ -14,6 +14,9 @@
   --error: #ef4444;
   --radius: 10px;
   --touch: 48px; /* Mindestgröße für Stift- und Fingerziele */
+  --btn: 40px; /* Knöpfe in Werkzeug- und Tab-Leiste */
+  --canvas-bg: #475569; /* Fläche hinter den PDF-Seiten */
+  --page-shadow: 0 1px 3px rgb(0 0 0 / 0.45), 0 4px 14px rgb(0 0 0 / 0.25);
 }
 
 @media (prefers-color-scheme: light) {
@@ -25,6 +28,8 @@
     --text: #0f172a;
     --text-muted: #475569;
     --accent: #2563eb;
+    --canvas-bg: #cbd5e1;
+    --page-shadow: 0 1px 3px rgb(15 23 42 / 0.25), 0 4px 14px rgb(15 23 42 / 0.12);
   }
 }
 
@@ -45,12 +50,18 @@ body {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  /* Kein Browser-Zoom der ganzen App per Geste; die Seitenansicht zoomt selbst */
+  touch-action: pan-x pan-y;
 }
 
 #app {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100%;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 .toolbar {
@@ -65,7 +76,9 @@ body {
   app-region: drag;
 }
 
-.toolbar button {
+.toolbar button,
+.toolbar input,
+.toolbar-controls {
   app-region: no-drag;
 }
 
@@ -85,14 +98,19 @@ body {
 }
 
 .workspace {
-  display: grid;
-  place-items: center;
-  overflow: auto;
-  padding: 24px;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .empty-state {
+  flex: 1;
+  align-self: center;
   max-width: 560px;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 24px;
+  overflow: auto;
   text-align: center;
 }
 
@@ -105,6 +123,10 @@ body {
 .empty-state p {
   margin: 0 0 24px;
   color: var(--text-muted);
+}
+
+.empty-state .btn-large {
+  margin: 0 auto 32px;
 }
 
 .system-check {
@@ -189,7 +211,12 @@ body {
   background: var(--error);
 }
 
+/* ── Knöpfe und Icons ──────────────────────────────────────────────────── */
+
 .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 32px;
   padding: 0 14px;
   border: 1px solid var(--border);
@@ -201,8 +228,344 @@ body {
 }
 
 .btn-accent {
-  margin-left: auto;
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+
+.statusbar .btn-accent {
+  margin-left: auto;
+}
+
+.btn-tool {
+  min-height: var(--btn);
+}
+
+.btn-large {
+  min-height: var(--touch);
+  padding: 0 24px;
+  font-size: 1.05rem;
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--btn);
+  height: var(--btn);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-btn:not(:disabled):hover,
+.zoom-label:hover {
+  background: var(--surface-2);
+}
+
+.icon-btn[aria-pressed='true'] {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--accent);
+}
+
+/* ── Werkzeugleiste: Seiten- und Zoomsteuerung ─────────────────────────── */
+
+.toolbar-controls {
+  display: flex;
+  min-width: 0;
+}
+
+.view-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.page-input {
+  width: 3.4em;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  user-select: text;
+}
+
+.page-count {
+  min-width: 3.5em;
+  padding: 0 6px 0 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-label {
+  min-width: 4.2em;
+  height: var(--btn);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* ── Tabs ──────────────────────────────────────────────────────────────── */
+
+.tabbar {
+  display: flex;
+  gap: 2px;
+  padding: 4px 8px 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 120px;
+  max-width: 260px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  color: var(--text-muted);
+}
+
+.tab.active {
+  margin-bottom: -1px;
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.tab-label {
+  flex: 1;
+  min-width: 0;
+  height: var(--btn);
+  padding: 0 4px 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.tab-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tab-close .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.tab-close:hover {
+  background: var(--surface-2);
+}
+
+/* ── Seitenübersicht (Miniaturen) ──────────────────────────────────────── */
+
+.sidebar {
+  display: flex;
+  flex: none;
+  width: 148px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.thumbs {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.thumbs-sizer {
+  position: relative;
+}
+
+.thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.thumb-page {
+  background: #fff;
+  border-radius: 1px;
+  box-shadow: var(--page-shadow);
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+
+.thumb.current .thumb-page {
+  outline-color: var(--accent);
+}
+
+.thumb.current .thumb-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.thumb-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.thumb-label {
+  font-size: 0.8rem;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Seitenansicht ─────────────────────────────────────────────────────── */
+
+.viewer-host {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.viewer {
+  flex: 1;
+  overflow: auto;
+  background: var(--canvas-bg);
+  /* Ein Finger scrollt nativ, zwei Finger zoomen (eigene Geste, siehe viewer.ts) */
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.viewer-sizer {
+  position: relative;
+}
+
+.viewer-pages {
+  position: absolute;
+  inset: 0;
+}
+
+.page {
+  position: absolute;
+  background: #fff;
+  box-shadow: var(--page-shadow);
+}
+
+.page-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Drag & Drop, Hinweise ─────────────────────────────────────────────── */
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(15 23 42 / 0.55);
+  pointer-events: none;
+}
+
+.drop-overlay > div {
+  padding: 28px 40px;
+  border: 3px dashed var(--accent);
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 52px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.toast {
+  max-width: min(560px, 90vw);
+  padding: 12px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+
+.toast-error {
+  border-color: var(--error);
+}
+
+@media (max-width: 760px) {
+  .toolbar h1,
+  .btn-tool span {
+    display: none;
+  }
 }

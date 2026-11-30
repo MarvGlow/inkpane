@@ -7,3 +7,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .claude/settings.local.json
+
+# Aus node_modules/pdfjs-dist kopiert (scripts/copy-pdfjs-assets.mjs)
+public/pdfjs/

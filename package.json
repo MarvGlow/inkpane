@@ -1,17 +1,20 @@
 {
   "name": "inkpane",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Schlankes PDF-Präsentations- und Zeichenwerkzeug für Surface Pro und Slim Pen 2",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/copy-pdfjs-assets.mjs",
     "build": "tsc --noEmit && vite build",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "tsc --noEmit && eslint .",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "assets:pdfjs": "node scripts/copy-pdfjs-assets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -24,5 +27,9 @@
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-window": "^7.4.1"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438"
   }
 }

@@ -1,13 +1,23 @@
 import { h } from './dom';
+import { icon } from './icons';
 import { detectCapabilities } from './capabilities';
 import { offlineStatusText, type OfflineState } from '../pwa/status';
 
+/** Feste Bereiche der Bedienansicht, die der Workspace befüllt. */
 export interface Shell {
   setOfflineState(state: OfflineState): void;
   onUpdateRequested(handler: () => void): void;
+  /** Knöpfe „PDF öffnen“ (Werkzeugleiste und leere Ansicht) */
+  readonly openButtons: HTMLButtonElement[];
+  readonly controlsHost: HTMLElement;
+  readonly tabbarHost: HTMLElement;
+  readonly sidebar: HTMLElement;
+  readonly viewerHost: HTMLElement;
+  readonly emptyState: HTMLElement;
+  readonly dropOverlay: HTMLElement;
 }
 
-/** Baut die Bedienansicht auf. Ab Etappe 1 kommen Tabs, Seitenansicht und Miniaturen dazu. */
+/** Baut die Bedienansicht auf: Werkzeugleiste, Tab-Leiste, Arbeitsfläche, Statusleiste. */
 export function createShell(root: HTMLElement): Shell {
   const statusText = h('span', { class: 'status-text' });
   const statusDot = h('span', { class: 'status-dot', 'aria-hidden': 'true' });
@@ -27,32 +37,43 @@ export function createShell(root: HTMLElement): Shell {
     ),
   );
 
+  const toolbarOpen = h('button', { type: 'button', class: 'btn btn-tool', title: 'PDF öffnen (Strg+O)' }, icon('open'), h('span', {}, 'Öffnen'));
+  const emptyOpen = h('button', { type: 'button', class: 'btn btn-accent btn-large' }, icon('open'), h('span', {}, 'PDF öffnen'));
+  const controlsHost = h('div', { class: 'toolbar-controls' });
+  const tabbarHost = h('div', { class: 'tabbar-host' });
+  const sidebar = h('aside', { class: 'sidebar', hidden: true });
+  const viewerHost = h('div', { class: 'viewer-host' });
+  const dropOverlay = h('div', { class: 'drop-overlay', hidden: true }, h('div', {}, 'PDF hier ablegen'));
+
+  const emptyState = h(
+    'section',
+    { class: 'empty-state' },
+    h('h2', {}, 'Noch kein Dokument geöffnet'),
+    h('p', {}, 'PDF über den Knopf öffnen oder einfach in dieses Fenster ziehen.'),
+    emptyOpen,
+    h(
+      'details',
+      { class: 'system-check' },
+      h('summary', {}, 'Systemprüfung'),
+      h('p', { class: 'hint' }, 'Diese Browser-Funktionen braucht Inkpane. Ziel ist Microsoft Edge.'),
+      capabilityList,
+    ),
+  );
+
   root.replaceChildren(
     h(
       'header',
       { class: 'toolbar' },
       h('img', { class: 'logo', src: './icons/icon-192.png', alt: '' }),
       h('h1', {}, 'Inkpane'),
+      toolbarOpen,
+      controlsHost,
       h('div', { class: 'toolbar-spacer' }),
     ),
-    h(
-      'main',
-      { class: 'workspace' },
-      h(
-        'section',
-        { class: 'empty-state' },
-        h('h2', {}, 'Noch kein Dokument geöffnet'),
-        h('p', {}, 'PDFs öffnen, anzeigen und präsentieren folgt in den nächsten Etappen.'),
-        h(
-          'details',
-          { class: 'system-check' },
-          h('summary', {}, 'Systemprüfung'),
-          h('p', { class: 'hint' }, 'Diese Browser-Funktionen braucht Inkpane. Ziel ist Microsoft Edge.'),
-          capabilityList,
-        ),
-      ),
-    ),
+    tabbarHost,
+    h('main', { class: 'workspace' }, sidebar, viewerHost, emptyState),
     h('footer', { class: 'statusbar' }, statusDot, statusText, updateButton),
+    dropOverlay,
   );
 
   return {
@@ -64,5 +85,12 @@ export function createShell(root: HTMLElement): Shell {
     onUpdateRequested(handler) {
       updateButton.addEventListener('click', handler);
     },
+    openButtons: [toolbarOpen, emptyOpen],
+    controlsHost,
+    tabbarHost,
+    sidebar,
+    viewerHost,
+    emptyState,
+    dropOverlay,
   };
 }

@@ -37,8 +37,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Die komplette App vorab cachen – inklusive später PDF.js-Worker, CMaps und Schriften
-        globPatterns: ['**/*.{html,js,mjs,css,png,svg,ico,woff2,ttf,pfb,bcmap,wasm,json}'],
+        // Die komplette App vorab cachen – inklusive PDF.js-Worker, CMaps, Schriften,
+        // WASM-Decoder und Farbprofile (aus public/pdfjs/, siehe scripts/copy-pdfjs-assets.mjs)
+        globPatterns: ['**/*.{html,js,mjs,css,png,svg,ico,woff2,ttf,pfb,bcmap,wasm,icc,json}'],
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
