@@ -1,7 +1,8 @@
 // Schlichte Strich-Icons (24×24, currentColor), direkt eingebettet – keine externen Dateien.
 const PATHS = {
   open: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10v6 M9 13h6',
-  sidebar: 'M4 5h16v14H4z M9 5v14',
+  save: 'M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z M8 4v5h7V4 M8 20v-6h8v6',
+  sidebar:'M4 5h16v14H4z M9 5v14',
   prev: 'M15 6l-6 6 6 6',
   next: 'M9 6l6 6-6 6',
   minus: 'M6 12h12',

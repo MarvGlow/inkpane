@@ -1,12 +1,13 @@
 # Inkpane – Architektur
 
-Stand: Etappe 3 (Präsentieren) · 01.12.2026
+Stand: Etappe 4 (Speichern) · 01.12.2026
 
 ## Überblick
 
 Inkpane ist eine Single-Page-App ohne UI-Framework (siehe `decisions/001-web-app.md`).
 Vite bündelt TypeScript und CSS; `vite-plugin-pwa` (Workbox, Modus `generateSW`) erzeugt
-Service Worker und Web-App-Manifest. PDFs zeigt `pdfjs-dist` (v6) an.
+Service Worker und Web-App-Manifest. PDFs zeigt `pdfjs-dist` (v6) an, geschrieben werden sie mit
+`pdf-lib` (in einem Web Worker).
 
 ```
 index.html ──► src/main.ts
@@ -16,6 +17,7 @@ index.html ──► src/main.ts
                  │    ├─ app/view-controls.ts  Seiten- und Zoomsteuerung
                  │    ├─ app/ink-controls.ts   Zeichenleiste (Werkzeuge, Farben, Stärken, Rückgängig)
                  │    ├─ app/present-controls.ts  Präsentieren, Einfrieren, Einstellungen, Anzeige „eingefroren“
+                 │    ├─ app/recovery-list.ts  leere Ansicht: nicht gespeicherte Zeichnungen
                  │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
@@ -27,7 +29,9 @@ index.html ──► src/main.ts
                  │         ├─ pdf/thumbnails.ts      ThumbnailStrip: Miniaturen
                  │         ├─ ink/ink-document.ts    InkDocument: Striche je Seite, Rückgängig/Wiederholen
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
-                 │         └─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
+                 │         ├─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
+                 │         └─ save/persistence.ts    DocumentPersistence: Kopie speichern, Wiederöffnen, Zwischenspeicher
+                 │              └─ save/save-client.ts → save/save-worker.ts (Web Worker, pdf-lib)
                  └─ pwa/register.ts         Service-Worker-Registrierung
 
 present.html ──► src/present/present-main.ts   Präsentationsfenster (eigenes Bundle, eigener Prozess)
@@ -43,6 +47,7 @@ present.html ──► src/present/present-main.ts   Präsentationsfenster (eige
 | `src/ink/` | Strichmodell, Zeichenebenen, Stifteingabe, Werkzeuge, Verlauf, Stifttest |
 | `src/tabs/` | Geöffnete Dokumente als Tabs |
 | `src/present/` | Präsentationsfenster, Fensterkommunikation, Bildschirmwahl, Einfrieren |
+| `src/save/` | Speichern: Strichdaten-Format, PDF-Anmerkungen, Save-Worker (pdf-lib), Zwischenspeicher (IndexedDB) |
 | `src/pwa/` | Offline-Cache, Updates |
 | `src/types/` | Typen für Browser-APIs, die in `lib.dom.d.ts` fehlen (File System Access) |
 | `src/styles/` | CSS (Systemschrift, helles und dunkles Design über `prefers-color-scheme`) |
@@ -50,12 +55,6 @@ present.html ──► src/present/present-main.ts   Präsentationsfenster (eige
 | `public/pdfjs/` | Kopie der PDF.js-Ressourcen (nicht im Git, siehe unten) |
 | `scripts/` | Icons erzeugen, PDF.js-Ressourcen kopieren, Test-PDFs erzeugen |
 | `docs/` | Spezifikation, Architektur, Roadmap, Entscheidungen |
-
-Geplante Module späterer Etappen (Namen vorläufig):
-
-| Etappe | Modul | Aufgabe |
-|--------|-------|---------|
-| 4 | `src/save/` | Export mit `pdf-lib`, PDF-Anmerkungen, eingebettete Strichdaten |
 
 ## PDF anzeigen
 
@@ -120,7 +119,7 @@ PDF.js-Dokument freigegeben.
   (PDF-Punkte) und Punkte als flaches
   Array `x, y, Druck, …`. Koordinaten sind **PDF-Punkte relativ zur linken oberen Ecke der
   angezeigten Seite** (Drehung bereits angewandt). Damit sind Striche zoomunabhängig; für die
-  PDF-Anmerkungen in Etappe 4 werden sie über den PDF.js-Viewport umgerechnet.
+  PDF-Anmerkungen werden sie über den PDF.js-Viewport umgerechnet (siehe „Speichern“).
 - Stiftbreite = Grundbreite × (1 + spread × (2 × Druck − 1)); Druck 0,5 (Maus) ergibt die
   Grundbreite. `spread` (Druckempfindlichkeit: 0,8 / 0,6 / 0,35 / 0) wird **am Strich**
   gespeichert, damit vorhandene Striche bei einer Änderung der Einstellung gleich bleiben.
@@ -207,7 +206,8 @@ PDF.js-Dokument freigegeben.
 `ToolState` (Werkzeug, Farben, je drei Schnellwahl-Stärken pro Werkzeug aus festen Listen,
 Radiermodus, eigene Farbe) gilt für alle Tabs und wird
 in `localStorage` gemerkt (fehlertolerant). Zeichnungen und Verlauf gehören zum Tab.
-Bis Etappe 4 gehen Zeichnungen beim Schließen verloren; Tab und Fenster fragen vorher nach.
+`InkDocument` zählt jede Änderung (`revision`); `dirty` heißt „seit dem Speichern bzw. Laden
+geändert“. Tab und Fenster fragen beim Schließen nur dann nach.
 
 ## Offline-Cache
 
@@ -253,7 +253,7 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 
 | Richtung | Nachricht | Inhalt |
 |----------|-----------|--------|
-| → Präsentation | `doc` | Dokument-ID, Name und die `File` selbst (einmal je Dokument) |
+| → Präsentation | `doc` | Dokument-ID, Name und die angezeigte Datei `displayFile` (einmal je Dokument; bei einer Inkpane-Kopie ohne deren Anmerkungen) |
 | → Präsentation | `show` | Dokument, Seite, Scrollstand in der Seite (`focus` 0–1) oder `null` |
 | → Präsentation | `ink` | alle Striche der gezeigten Seite |
 | → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
@@ -292,18 +292,88 @@ behält das Präsentationsfenster das Dokument, bis es nicht mehr gezeigt wird. 
 überträgt den aktuellen Stand der Bedienansicht. Die Bedienansicht zeigt den Zustand mit einem
 Rahmen in `--freeze` um die Arbeitsfläche und einem Hinweis oben.
 
+## Speichern (`src/save/`)
+
+Siehe auch `decisions/003-speichern.md`.
+
+### Ablauf beim Speichern (`DocumentPersistence.save`, Knopf bzw. Strg+S)
+
+1. **Ziel klären** (zuerst, solange die Nutzeraktion gilt): bereits gewähltes Ziel dieser
+   Sitzung, sonst die geöffnete Inkpane-Kopie selbst (Schreibberechtigung per
+   `requestPermission`), sonst `showSaveFilePicker` mit `startIn` = Handle des Originals und
+   `suggestedName` = `<Original>_inkpane.pdf`. Wählt man im Dialog das Original, wird
+   abgebrochen. Ohne File System Access API wird heruntergeladen.
+2. **Umrechnen:** Für jede Seite mit Strichen liefert PDF.js die Viewport-Matrix bei Maßstab 1;
+   ihre Umkehrung rechnet Anzeige-Punkte (oben links, Drehung angewandt) in Nutzerkoordinaten
+   (CropBox-Versatz und `/Rotate` inklusive).
+3. **Schreiben im Save-Worker** (`save-worker.ts`, pdf-lib): Grundlage sind die Bytes, die
+   PDF.js anzeigt (`proxy.getData()`). Vorhandene Inkpane-Anmerkungen und der alte Anhang werden
+   entfernt (samt Erscheinungsbild-Streams, damit nichts verwaist), dann je Strich eine
+   Ink-Anmerkung angelegt und die Strichdaten angehängt. Die Bytes gehen per Transfer hin und
+   zurück.
+4. **Datei schreiben** mit `createWritable()` (Edge schreibt in eine Zwischendatei und ersetzt
+   erst beim Schließen). Danach `InkDocument.markSaved(revision)` mit dem Zählerstand vom
+   **Beginn** des Speicherns – wer währenddessen weiterzeichnet, bleibt „ungespeichert“.
+
+### Anmerkungen (`appearance.ts`, `pdf-writer.ts`)
+
+- `/Subtype /Ink`, `/InkList` (Rohpunkte), `/C` Farbe, `/BS /W` Grundbreite, `/F 4` (drucken),
+  `/NM (inkpane-…)`, eigener Schlüssel `/Inkpane true`, `/Contents` „Stift (Inkpane)“ bzw.
+  „Textmarker (Inkpane)“.
+- Erscheinungsbild (`/AP /N`, Form-XObject, BBox = Rect, Koordinaten = Nutzerkoordinaten):
+  dieselbe geglättete Mittellinie wie auf dem Bildschirm (`renderPoints`). Stift mit
+  wechselnder Breite: Kreise (je vier Bézierkurven) plus Tangenten-Trapeze wie `outlinePath`,
+  einmal `f` (nonzero). Kreise nur an Enden, Knicken (> 6°) und Breitenwechseln; Punktabstand
+  mindestens 0,8 pt – das hält die Datei klein. Gleichbleibende Breite (Textmarker, Stufe
+  „Keine“): ein Pfad mit runden Enden (`1 J 1 j`, `S`).
+- Textmarker: ExtGState mit `/BM /Multiply` und 40 % Deckkraft im Erscheinungsbild (nicht als
+  `/CA` der Anmerkung, sonst wirkte die Deckkraft in manchen Programmen doppelt).
+
+### Eingebettete Strichdaten (`ink-data.ts`)
+
+- Anhang `inkpane-strokes.json` im Namensbaum `/Names /EmbeddedFiles` (sortiert eingefügt; bei
+  einem Baum mit Unterknoten als eigenes Blatt), Flate-komprimiert, mit Beschreibung.
+- JSON `{ format: 'inkpane-ink', version: 1, pageCount, pages: [{ page, strokes: [{ tool,
+  color, width, spread, z, points }] }] }` in Anzeige-Koordinaten wie im Strichmodell,
+  Koordinaten auf 0,01 pt gerundet. `parseInk` prüft jeden Strich und verwirft Kaputtes; die
+  Striche bekommen neue IDs, die Reihenfolge bleibt.
+
+### Wiederöffnen (`PdfDocument.open`)
+
+PDF.js lädt die Datei und liest die Anhänge. Gibt es `inkpane-strokes.json`, entfernt der
+Save-Worker die Inkpane-Anmerkungen und den Anhang, und PDF.js lädt die bereinigten Bytes neu
+(nur bei Kopien; Originale kosten nichts extra). Diese Bytes sind auch `displayFile` für das
+Präsentationsfenster – die Datei selbst wird beim Speichern überschrieben und ist danach nicht
+mehr lesbar. `DocumentPersistence.restore` lädt die Striche mit `InkDocument.load` (ohne
+Verlauf, nicht „ungespeichert“).
+
+### Zwischenspeichern (`recovery.ts`)
+
+- IndexedDB `inkpane`, Speicher `recovery`, Schlüssel `recoveryKey` (PDF.js-Fingerabdruck,
+  Name, Größe). Wert: Name, Zeit, Strichdaten, ggf. Datei-Handle.
+- Geschrieben 1,5 s nach der letzten Änderung, sofort bei `visibilitychange` (verdeckt) und
+  `beforeunload`; gelöscht nach erfolgreichem Speichern, beim Schließen ohne Speichern und bei
+  „Verwerfen“. Zugriffe laufen nacheinander (eine Promise-Kette je Dokument).
+- Beim Öffnen eines Dokuments mit Eintrag werden die Striche geladen (als ungespeichert) und
+  ein Hinweis mit „Verwerfen“ gezeigt. Die leere Ansicht listet alle Einträge; „Öffnen“ nutzt
+  den gemerkten Handle (Leseberechtigung wird nachgefragt).
+
 ## Auslieferung
 
 GitHub Pages über `.github/workflows/deploy.yml` (Lint, Tests, Build, Veröffentlichung bei
 jedem Push auf `main`), siehe `decisions/002-github-pages.md`. Vite baut zwei Seiten
-(`index.html`, `present.html`), beide liegen im Precache.
+(`index.html`, `present.html`) und den Save-Worker; alles liegt im Precache.
 
 ## Tests und Prüfungen
 
 - `npm run test` – Vitest mit jsdom, Testdateien liegen als `*.test.ts` neben dem Code.
   Getestet wird die DOM-freie Logik (Layout, Zoom, LRU-Cache, Render-Warteschlange, Tabs,
   Strichmodell, Radierer-Treffer, Verlauf, Werkzeugeinstellungen, Stifttasten, Einpassen und
-  Scrollstand der Präsentation, Bildschirmwahl).
+  Scrollstand der Präsentation, Bildschirmwahl, Strichdaten-Format, Umrechnung und
+  Erscheinungsbild, Schreiben/Entfernen der Anmerkungen und des Anhangs mit pdf-lib,
+  „ungespeichert“-Zustand).
+- Speichern im Claude-Browser: `showSaveFilePicker` wird durch eine Datei im Origin Private
+  File System ersetzt; die Kopie lässt sich im PDF-Viewer von Chromium (wie Edge) ansehen.
 - Präsentieren im Claude-Browser: Der Browser-Bereich kann keine Popups öffnen. Geprüft wird mit
   zwei Tabs (Bedienansicht mit abgefangenem `window.open`, Präsentationsfenster mit derselben
   Sitzungs-ID im zweiten Tab).

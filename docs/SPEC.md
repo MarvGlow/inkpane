@@ -1,6 +1,6 @@
 # Inkpane – Spezifikation
 
-Stand: 01.12.2026 · Version der Spezifikation: 0.3
+Stand: 01.12.2026 · Version der Spezifikation: 0.4
 
 ## 1. Ziel
 
@@ -121,12 +121,19 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 
 - Das **Original wird nie verändert**
 - Gespeichert wird eine Kopie im selben Ordner, Name: `<Original>_inkpane.pdf`
-  (existiert sie schon, wird sie aktualisiert)
-- Zeichnungen werden als **echte PDF-Anmerkungen** (Ink-/Highlight-Annotationen) geschrieben,
-  damit sie in Edge, Acrobat usw. sichtbar sind
+  (existiert sie schon, wird sie aktualisiert). Beim ersten Speichern eines Originals öffnet
+  sich der Speichern-Dialog im Ordner des Originals mit diesem Namen (ein Klick); danach
+  speichert Strg+S ohne Dialog. Eine geöffnete Inkpane-Kopie wird direkt aktualisiert
+  (siehe `decisions/003-speichern.md`)
+- Zeichnungen werden als **echte PDF-Anmerkungen** (Ink-Annotationen mit eigenem
+  Erscheinungsbild, auch für den Textmarker) geschrieben, damit sie in Edge, Acrobat usw.
+  sichtbar sind
 - Zusätzlich werden die Inkpane-Strichdaten in der Kopie eingebettet, sodass sie beim erneuten
   Öffnen in Inkpane **wieder bearbeitbar** sind
-- Automatisches Zwischenspeichern (lokal in der App), damit bei Absturz nichts verloren geht
+- Automatisches Zwischenspeichern (lokal in der App), damit bei Absturz nichts verloren geht;
+  beim erneuten Öffnen werden ungespeicherte Zeichnungen wiederhergestellt (verwerfbar), die
+  leere Ansicht listet sie auf
+- Ungespeicherte Zeichnungen sind am Tab markiert; Schließen fragt nur dann nach
 - Speichern über Knopf und Strg+S
 
 ### 3.9 Offline und Installation

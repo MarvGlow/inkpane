@@ -10,6 +10,10 @@ export interface Shell {
   onUpdateRequested(handler: () => void): void;
   /** Knöpfe „PDF öffnen“ (Werkzeugleiste und leere Ansicht) */
   readonly openButtons: HTMLButtonElement[];
+  /** Knopf „Speichern“ (Kopie mit Zeichnungen) */
+  readonly saveButton: HTMLButtonElement;
+  /** In der leeren Ansicht: Liste nicht gespeicherter Zeichnungen */
+  readonly recoveryHost: HTMLElement;
   readonly controlsHost: HTMLElement;
   /** rechts in der Werkzeugleiste: Präsentieren, Einfrieren */
   readonly presentHost: HTMLElement;
@@ -45,6 +49,13 @@ export function createShell(root: HTMLElement): Shell {
   );
 
   const toolbarOpen = h('button', { type: 'button', class: 'btn btn-tool', title: 'PDF öffnen (Strg+O)' }, icon('open'), h('span', {}, 'Öffnen'));
+  const saveButton = h(
+    'button',
+    { type: 'button', class: 'btn btn-tool', title: 'Kopie mit Zeichnungen speichern (Strg+S)', disabled: true },
+    icon('save'),
+    h('span', {}, 'Speichern'),
+  );
+  const recoveryHost = h('div', { class: 'recovery-host' });
   const emptyOpen = h('button', { type: 'button', class: 'btn btn-accent btn-large' }, icon('open'), h('span', {}, 'PDF öffnen'));
   const controlsHost = h('div', { class: 'toolbar-controls' });
   const presentHost = h('div', { class: 'toolbar-present' });
@@ -60,6 +71,7 @@ export function createShell(root: HTMLElement): Shell {
     h('h2', {}, 'Noch kein Dokument geöffnet'),
     h('p', {}, 'PDF über den Knopf öffnen oder einfach in dieses Fenster ziehen.'),
     emptyOpen,
+    recoveryHost,
     h(
       'details',
       { class: 'system-check' },
@@ -79,6 +91,7 @@ export function createShell(root: HTMLElement): Shell {
       h('img', { class: 'logo', src: './icons/icon-192.png', alt: '' }),
       h('h1', {}, 'Inkpane'),
       toolbarOpen,
+      saveButton,
       controlsHost,
       h('div', { class: 'toolbar-spacer' }),
       presentHost,
@@ -100,6 +113,8 @@ export function createShell(root: HTMLElement): Shell {
       updateButton.addEventListener('click', handler);
     },
     openButtons: [toolbarOpen, emptyOpen],
+    saveButton,
+    recoveryHost,
     controlsHost,
     presentHost,
     workspace,

@@ -8,8 +8,26 @@ interface OpenFilePickerOptions {
   types?: { description?: string; accept: Record<string, string[]> }[];
 }
 
+interface SaveFilePickerOptions {
+  id?: string;
+  suggestedName?: string;
+  excludeAcceptAllOption?: boolean;
+  startIn?: string | FileSystemHandle;
+  types?: { description?: string; accept: Record<string, string[]> }[];
+}
+
 interface Window {
   showOpenFilePicker?(options?: OpenFilePickerOptions): Promise<FileSystemFileHandle[]>;
+  showSaveFilePicker?(options?: SaveFilePickerOptions): Promise<FileSystemFileHandle>;
+}
+
+interface FileSystemHandlePermissionDescriptor {
+  mode?: 'read' | 'readwrite';
+}
+
+interface FileSystemHandle {
+  queryPermission?(descriptor?: FileSystemHandlePermissionDescriptor): Promise<PermissionState>;
+  requestPermission?(descriptor?: FileSystemHandlePermissionDescriptor): Promise<PermissionState>;
 }
 
 interface DataTransferItem {

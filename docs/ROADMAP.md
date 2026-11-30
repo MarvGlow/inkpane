@@ -8,8 +8,8 @@ Stand: 01.12.2026
 | 1 | Anzeigen | ✅ abgeschlossen (30.11.2026) |
 | 2 | Zeichnen | ✅ abgeschlossen (30.11.2026) |
 | 3 | Präsentieren | ✅ abgeschlossen (01.12.2026), Prüfung auf Surface und Smartboard steht aus |
-| 4 | Speichern | ⏳ als Nächstes |
-| 5 | Seiten | offen |
+| 4 | Speichern | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
+| 5 | Seiten | ⏳ als Nächstes |
 | 6 | Extras | offen |
 | 7 | Feinschliff | offen |
 
@@ -96,14 +96,39 @@ Stand: 01.12.2026
 - Gefunden und behoben: Ohne Frames (verdeckte Bedienansicht) wurde nichts übertragen →
   Zeitgeber als Rückfall
 
+## Etappe 4 – Speichern (abgeschlossen)
+
+- Knopf „Speichern“ und Strg+S: Kopie `<Original>_inkpane.pdf`; beim ersten Speichern öffnet
+  sich der Speichern-Dialog im Ordner des Originals mit diesem Namen, danach ohne Dialog.
+  Eine geöffnete Kopie wird direkt aktualisiert. Das Original wird nie überschrieben (auch nicht,
+  wenn man es im Dialog auswählt) – `decisions/003-speichern.md`
+- Je Strich eine Ink-Anmerkung mit eigenem Erscheinungsbild: geglättet, wechselnde Breite,
+  Textmarker 40 % deckend und multiplizierend; Umrechnung über den PDF.js-Viewport (Drehung,
+  CropBox)
+- Strichdaten als Anhang `inkpane-strokes.json`; beim Wiederöffnen werden Inkpane-Anmerkungen
+  vor der Anzeige entfernt und die Striche bearbeitbar geladen; erneutes Speichern ersetzt
+  statt zu verdoppeln, fremde Anmerkungen bleiben
+- pdf-lib läuft in einem Web Worker (eigenes Bundle, im Precache)
+- Zwischenspeichern in IndexedDB (1,5 s nach der letzten Änderung, beim Verlassen sofort);
+  Wiederherstellen beim Öffnen mit „Verwerfen“, Liste in der leeren Ansicht
+- Tab-Markierung für ungespeicherte Zeichnungen; Schließen von Tab und Fenster fragt nur dann
+- Tests: Datenformat, Umrechnung, Erscheinungsbild, Schreiben/Entfernen mit pdf-lib, Zustand
+  „ungespeichert“ (insgesamt 85 Tests)
+- Im Browser geprüft (Speichern-Dialog durch das Origin Private File System ersetzt): Speichern
+  mit Strg+S, Kopie im PDF-Viewer von Chromium (wie Edge) – Seite normal, um 90° gedreht und mit
+  verschobener CropBox an der richtigen Stelle, Strichbreite und Textmarker wie in Inkpane;
+  Wiederöffnen ohne doppelte Striche, „Absturz“ (Neuladen ohne Speichern) mit Liste in der
+  leeren Ansicht und Wiederherstellen, erneutes Speichern ohne Verdoppeln
+
 ## Nächste Schritte
 
-1. **Auf dem Surface prüfen** (vor Etappe 4): GitHub Pages einschalten, App von
-   `https://marvglow.github.io/inkpane/` installieren, mit Smartboard/Beamer präsentieren –
-   Bildschirmwahl, Vollbild per Tippen, Schärfe, Zeichnen live, Einfrieren, Stiftgefühl in
-   der Bedienansicht während das Präsentationsfenster rendert
-2. Etappe 4 – Speichern: Kopie `<Original>_inkpane.pdf` mit Ink-/Highlight-Annotationen
-   (`pdf-lib`), eingebettete Strichdaten, Wiederöffnen, automatisches Zwischenspeichern
+1. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
+   `https://marvglow.github.io/inkpane/` installieren, mit Smartboard/Beamer präsentieren
+   (siehe „Noch zu prüfen“); Speichern: Dialog startet im Ordner des Originals, Strg+S danach
+   ohne Dialog, Kopie in Edge und ggf. Acrobat ansehen, Kopie wieder in Inkpane öffnen und
+   weiterzeichnen, Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
+2. Etappe 5 – Seiten: Duplizieren, leere Seite, löschen, verschieben (Speichern muss dann die
+   Seitenstruktur der Kopie mitschreiben)
 
 ## Bekannte Grenzen / später
 
@@ -114,8 +139,13 @@ Stand: 01.12.2026
 - Messungen im ausgeblendeten Browser-Bereich von Claude sind unbrauchbar: Dort feuert
   `requestAnimationFrame` nur einmal pro Sekunde, und PDF.js wartet darauf (ca. 1 s pro Seite)
 
-- Zeichnungen gehen beim Schließen noch verloren (Speichern in Etappe 4); Tab und Fenster
-  fragen vorher nach
+- Speichern: Überlappende Textmarker-Striche dunkeln in anderen Programmen leicht nach (jede
+  Anmerkung ist für sich halbtransparent); in Inkpane nicht
+- Speichern: Das Ziel der Kopie gilt nur für die Sitzung; nach einem Neustart fragt der Dialog
+  wieder (Edge bietet dann das Ersetzen an). Ein Hinweis „Es gibt schon eine Kopie mit
+  Zeichnungen – diese öffnen?“ beim Öffnen des Originals wäre möglich (Handle merken)
+- Verschlüsselte PDFs (ohne Passwort zu öffnen, aber mit Rechtebeschränkung) lassen sich nicht
+  als Kopie speichern
 - Miniaturen zeigen die Zeichnungen noch nicht (mit Etappe 5, Seiten, erledigen)
 - „Mit Finger zeichnen“ (optional) ist noch nicht umgesetzt (Einstellungen, Etappe 6)
 - Eine Radiergeste wirkt nur auf der Seite, auf der sie beginnt

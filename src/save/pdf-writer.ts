@@ -1,0 +1,278 @@
+import {
+  PDFArray,
+  PDFBool,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFRef,
+  PDFStream,
+  PDFString,
+  type PDFContext,
+  type PDFObject,
+} from 'pdf-lib';
+import { strokeToAnnotation, type Matrix } from './appearance';
+import { INK_ATTACHMENT_NAME } from './ink-data';
+import type { Stroke } from '../ink/stroke';
+
+/**
+ * Schreibt und entfernt Inkpane-Anmerkungen mit pdf-lib. Läuft im Save-Worker, damit das
+ * Einlesen großer PDFs die Stifteingabe nicht blockiert.
+ */
+
+export interface PageInk {
+  /** 0-basiert */
+  pageIndex: number;
+  /** Anzeige-Koordinaten (PDF-Punkte, oben links) → Nutzerkoordinaten der Seite */
+  toPdf: Matrix;
+  strokes: Stroke[];
+}
+
+/** Wird beim Laden geschützter PDFs geworfen (pdf-lib kann sie nicht schreiben). */
+export class EncryptedPdfError extends Error {
+  constructor() {
+    super('Das PDF ist verschlüsselt.');
+    this.name = 'EncryptedPdfError';
+  }
+}
+
+const KEY_MARK = PDFName.of('Inkpane');
+const NM_PREFIX = 'inkpane-';
+
+async function load(bytes: Uint8Array): Promise<PDFDocument> {
+  try {
+    return await PDFDocument.load(bytes, { updateMetadata: false });
+  } catch (error) {
+    if (error instanceof Error && /encrypt/i.test(error.message)) throw new EncryptedPdfError();
+    throw error;
+  }
+}
+
+/**
+ * Entfernt alles, was Inkpane in eine Kopie geschrieben hat: die Anmerkungen (samt
+ * Erscheinungsbildern) und den Anhang mit den Strichdaten. Gibt `null` zurück, wenn es nichts
+ * zu entfernen gab (dann bleiben die Originalbytes unangetastet).
+ */
+export async function stripInkpane(bytes: Uint8Array): Promise<Uint8Array | null> {
+  const doc = await load(bytes);
+  const removedAnnots = removeInkpaneAnnotations(doc);
+  const removedFiles = removeInkAttachment(doc);
+  if (!removedAnnots && !removedFiles) return null;
+  return doc.save();
+}
+
+/**
+ * Baut die Kopie: vorhandene Inkpane-Daten entfernen (falls die Basis selbst eine Kopie ist),
+ * je Strich eine Ink-Anmerkung mit Erscheinungsbild anlegen und die Strichdaten anhängen.
+ */
+export async function writeCopy(base: Uint8Array, pages: readonly PageInk[], inkJson: Uint8Array): Promise<Uint8Array> {
+  const doc = await load(base);
+  removeInkpaneAnnotations(doc);
+  removeInkAttachment(doc);
+  const now = new Date();
+  const allPages = doc.getPages();
+  for (const { pageIndex, toPdf, strokes } of pages) {
+    const page = allPages[pageIndex];
+    if (!page) continue;
+    for (const stroke of strokes) {
+      const ref = createInkAnnotation(doc.context, page.ref, stroke, toPdf, now);
+      if (ref) page.node.addAnnot(ref);
+    }
+  }
+  attachInkData(doc, inkJson, now);
+  doc.setModificationDate(now);
+  return doc.save();
+}
+
+function createInkAnnotation(context: PDFContext, pageRef: PDFRef, stroke: Stroke, toPdf: Matrix, now: Date): PDFRef | null {
+  const data = strokeToAnnotation(stroke, toPdf);
+  if (!data) return null;
+  const highlighter = data.tool === 'highlighter';
+  const resources = highlighter
+    ? context.obj({ ExtGState: { GS0: { Type: 'ExtGState', BM: 'Multiply', ca: 0.4, CA: 0.4 } } })
+    : context.obj({});
+  const appearance = context.flateStream(data.content, {
+    Type: 'XObject',
+    Subtype: 'Form',
+    BBox: data.rect,
+    Resources: resources,
+  });
+  const apRef = context.register(appearance);
+  const annot = context.obj({
+    Type: 'Annot',
+    Subtype: 'Ink',
+    Rect: data.rect,
+    InkList: [data.inkList],
+    C: data.rgb,
+    BS: { Type: 'Border', W: Math.round(data.width * 100) / 100, S: 'S' },
+    // Drucken
+    F: 4,
+    P: pageRef,
+    AP: { N: apRef },
+  });
+  annot.set(PDFName.of('NM'), PDFString.of(`${NM_PREFIX}${stroke.id}-${now.getTime().toString(36)}`));
+  annot.set(PDFName.of('M'), PDFString.fromDate(now));
+  annot.set(PDFName.of('Contents'), PDFHexString.fromText(highlighter ? 'Textmarker (Inkpane)' : 'Stift (Inkpane)'));
+  annot.set(KEY_MARK, PDFBool.True);
+  return context.register(annot);
+}
+
+/** Inkpane-Anmerkung? Erkannt am eigenen Schlüssel oder an der Kennung (NM). */
+function isInkpaneAnnot(dict: PDFDict): boolean {
+  if (dict.has(KEY_MARK)) return true;
+  const nm = dict.lookup(PDFName.of('NM'));
+  return (nm instanceof PDFString || nm instanceof PDFHexString) && nm.decodeText().startsWith(NM_PREFIX);
+}
+
+function removeInkpaneAnnotations(doc: PDFDocument): boolean {
+  const context = doc.context;
+  let removedAny = false;
+  for (const page of doc.getPages()) {
+    const annots = page.node.Annots();
+    if (!annots) continue;
+    for (let i = annots.size() - 1; i >= 0; i--) {
+      const entry = annots.get(i);
+      const dict = entry instanceof PDFRef ? context.lookup(entry) : entry;
+      if (!(dict instanceof PDFDict) || !isInkpaneAnnot(dict)) continue;
+      annots.remove(i);
+      deleteAppearance(context, dict);
+      if (entry instanceof PDFRef) context.delete(entry);
+      removedAny = true;
+    }
+    if (annots.size() === 0) page.node.delete(PDFName.of('Annots'));
+  }
+  return removedAny;
+}
+
+/** Löscht die Erscheinungsbild-Streams einer Anmerkung, damit keine verwaisten Objekte bleiben. */
+function deleteAppearance(context: PDFContext, annot: PDFDict): void {
+  const ap = annot.lookup(PDFName.of('AP'));
+  if (!(ap instanceof PDFDict)) return;
+  for (const key of ['N', 'R', 'D']) {
+    const raw = ap.get(PDFName.of(key));
+    if (raw instanceof PDFRef) {
+      const target = context.lookup(raw);
+      if (target instanceof PDFDict) deleteRefs(context, target);
+      context.delete(raw);
+    } else if (raw instanceof PDFDict) {
+      deleteRefs(context, raw);
+    }
+  }
+}
+
+/** Für Zustands-Wörterbücher im Erscheinungsbild: referenzierte Streams löschen. */
+function deleteRefs(context: PDFContext, dict: PDFDict): void {
+  for (const [, value] of dict.entries()) {
+    if (value instanceof PDFRef && context.lookup(value) instanceof PDFStream) context.delete(value);
+  }
+}
+
+// ---- Anhang mit den Strichdaten (Namensbaum /Names /EmbeddedFiles) ----
+
+function embeddedFilesRoot(doc: PDFDocument, create: boolean): PDFDict | null {
+  const catalog = doc.catalog;
+  let names = catalog.lookup(PDFName.of('Names'));
+  if (!(names instanceof PDFDict)) {
+    if (!create) return null;
+    names = doc.context.obj({});
+    catalog.set(PDFName.of('Names'), names);
+  }
+  const namesDict = names as PDFDict;
+  let files = namesDict.lookup(PDFName.of('EmbeddedFiles'));
+  if (!(files instanceof PDFDict)) {
+    if (!create) return null;
+    files = doc.context.obj({ Names: [] });
+    namesDict.set(PDFName.of('EmbeddedFiles'), files);
+  }
+  return files as PDFDict;
+}
+
+function nameText(value: PDFObject | undefined): string | null {
+  return value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : null;
+}
+
+function removeInkAttachment(doc: PDFDocument): boolean {
+  const root = embeddedFilesRoot(doc, false);
+  if (!root) return false;
+  const removed: PDFRef[] = [];
+  const visit = (node: PDFDict, depth: number): void => {
+    if (depth > 20) return;
+    const names = node.lookup(PDFName.of('Names'));
+    if (names instanceof PDFArray) {
+      for (let i = names.size() - 2; i >= 0; i -= 2) {
+        if (nameText(names.get(i)) !== INK_ATTACHMENT_NAME) continue;
+        const spec = names.get(i + 1);
+        names.remove(i + 1);
+        names.remove(i);
+        if (spec instanceof PDFRef) removed.push(spec);
+      }
+    }
+    const kids = node.lookup(PDFName.of('Kids'));
+    if (kids instanceof PDFArray) {
+      for (let i = 0; i < kids.size(); i++) {
+        const kid = kids.lookup(i);
+        if (kid instanceof PDFDict) visit(kid, depth + 1);
+      }
+    }
+  };
+  visit(root, 0);
+  if (removed.length === 0) return false;
+
+  const context = doc.context;
+  for (const ref of removed) {
+    const spec = context.lookup(ref);
+    if (spec instanceof PDFDict) {
+      const ef = spec.lookup(PDFName.of('EF'));
+      if (ef instanceof PDFDict) {
+        const file = ef.get(PDFName.of('F'));
+        if (file instanceof PDFRef) context.delete(file);
+      }
+    }
+    context.delete(ref);
+  }
+  // Verweise in /AF (Associated Files) ebenfalls entfernen
+  const af = doc.catalog.lookup(PDFName.of('AF'));
+  if (af instanceof PDFArray) {
+    for (let i = af.size() - 1; i >= 0; i--) {
+      const entry = af.get(i);
+      if (entry instanceof PDFRef && removed.some((r) => r === entry || r.toString() === entry.toString())) af.remove(i);
+    }
+  }
+  return true;
+}
+
+function attachInkData(doc: PDFDocument, json: Uint8Array, now: Date): void {
+  const context = doc.context;
+  // Kopie im eigenen Realm: pdf-lib prüft mit instanceof (Test-Umgebung, Worker-Übergabe)
+  const fileStream = context.flateStream(new Uint8Array(json), {
+    Type: 'EmbeddedFile',
+    Subtype: 'application/json',
+    Params: { Size: json.length, ModDate: PDFString.fromDate(now) },
+  });
+  const fileRef = context.register(fileStream);
+  const spec = context.obj({ Type: 'Filespec', EF: { F: fileRef } });
+  spec.set(PDFName.of('F'), PDFString.of(INK_ATTACHMENT_NAME));
+  spec.set(PDFName.of('UF'), PDFHexString.fromText(INK_ATTACHMENT_NAME));
+  spec.set(PDFName.of('Desc'), PDFHexString.fromText('Inkpane-Strichdaten (damit die Zeichnungen in Inkpane bearbeitbar bleiben)'));
+  const specRef = context.register(spec);
+
+  const root = embeddedFilesRoot(doc, true)!;
+  const key = PDFHexString.fromText(INK_ATTACHMENT_NAME);
+  const names = root.lookup(PDFName.of('Names'));
+  if (names instanceof PDFArray) {
+    // Namensbaum ist sortiert: an passender Stelle einfügen
+    let index = 0;
+    while (index < names.size() && (nameText(names.get(index)) ?? '') < INK_ATTACHMENT_NAME) index += 2;
+    names.insert(index, specRef);
+    names.insert(index, key);
+    return;
+  }
+  const kids = root.lookup(PDFName.of('Kids'));
+  if (kids instanceof PDFArray) {
+    // Baum mit Unterknoten: eigenes Blatt anhängen (Leser durchlaufen alle Blätter)
+    const leaf = context.obj({ Names: [key, specRef], Limits: [key, key] });
+    kids.push(context.register(leaf));
+    return;
+  }
+  root.set(PDFName.of('Names'), context.obj([key, specRef]));
+}

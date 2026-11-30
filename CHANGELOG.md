@@ -3,6 +3,28 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.5.0] – 01.12.2026 – Etappe 4: Speichern
+
+### Hinzugefügt
+
+- Knopf „Speichern“ und Strg+S: Zeichnungen werden als Kopie `<Original>_inkpane.pdf`
+  gespeichert; das Original bleibt unverändert. Beim ersten Speichern öffnet sich der
+  Speichern-Dialog im Ordner des Originals mit diesem Namen, danach speichert Strg+S ohne Dialog
+- Die Kopie enthält echte PDF-Anmerkungen: Striche und Textmarker sehen in Edge, Acrobat und
+  anderen Programmen aus wie in Inkpane (auch auf gedrehten Seiten) und werden mitgedruckt
+- Die Strichdaten sind in der Kopie eingebettet: Öffnet man sie wieder in Inkpane, lassen sich
+  die Zeichnungen weiter bearbeiten; Speichern aktualisiert dann die Kopie selbst
+- Automatisches Zwischenspeichern: Nicht gespeicherte Zeichnungen überstehen einen Absturz und
+  werden beim nächsten Öffnen der Datei wiederhergestellt (mit „Verwerfen“); die leere Ansicht
+  listet sie auf
+- Ein Punkt am Tab zeigt nicht gespeicherte Zeichnungen
+- Entscheidungsnotiz 003 (Speichern), Tests für Datenformat, Anmerkungen und Wiederöffnen
+
+### Geändert
+
+- Schließen von Tab und Fenster fragt nur noch bei nicht gespeicherten Zeichnungen nach
+- Hinweise unten können einen Knopf tragen (z. B. „Verwerfen“)
+
 ## [0.4.0] – 01.12.2026 – Etappe 3: Präsentieren
 
 ### Hinzugefügt

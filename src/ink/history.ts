@@ -40,6 +40,11 @@ export class History {
     this.trim();
   }
 
+  clear(): void {
+    this.done.length = 0;
+    this.undone.length = 0;
+  }
+
   /** Nimmt einen bereits ausgeführten Schritt auf; die Wiederholen-Liste verfällt. */
   push(entry: HistoryEntry): void {
     this.done.push(entry);

@@ -5,6 +5,8 @@ export interface InkState {
   canUndo: boolean;
   canRedo: boolean;
   strokeCount: number;
+  /** Änderungen seit dem letzten Speichern bzw. Laden */
+  dirty: boolean;
 }
 
 type PageListener = (page: number) => void;
@@ -21,13 +23,64 @@ export class InkDocument {
   private readonly stateListeners = new Set<StateListener>();
   private readonly contentListeners = new Set<PageListener>();
   private count = 0;
+  /** Zählt jede Änderung der Striche; `savedRevision` ist der Stand beim Speichern/Laden */
+  private revision = 0;
+  private savedRevision = 0;
 
   constructor(historyLimit?: number) {
     this.history = new History(historyLimit);
   }
 
   get state(): InkState {
-    return { canUndo: this.history.canUndo, canRedo: this.history.canRedo, strokeCount: this.count };
+    return {
+      canUndo: this.history.canUndo,
+      canRedo: this.history.canRedo,
+      strokeCount: this.count,
+      dirty: this.dirty,
+    };
+  }
+
+  get dirty(): boolean {
+    return this.revision !== this.savedRevision;
+  }
+
+  /** Änderungszähler, z. B. um nach dem Speichern zu prüfen, ob inzwischen gezeichnet wurde. */
+  get currentRevision(): number {
+    return this.revision;
+  }
+
+  /** Stand beim Speichern merken (`revision`: Zählerstand zu Beginn des Speicherns). */
+  markSaved(revision = this.revision): void {
+    this.savedRevision = revision;
+    this.emitState();
+  }
+
+  /** Alle Seiten mit Strichen (für Speichern und Zwischenspeichern). */
+  allPages(): ReadonlyMap<number, readonly Stroke[]> {
+    return new Map([...this.pages].filter(([, strokes]) => strokes.length > 0));
+  }
+
+  /**
+   * Ersetzt alle Striche (Wiederöffnen einer Kopie, Wiederherstellen). Der Verlauf beginnt neu.
+   * `dirty`: Der geladene Stand ist noch nicht gespeichert (wiederhergestellte Zeichnungen).
+   */
+  load(pages: ReadonlyMap<number, readonly Stroke[]>, dirty = false): void {
+    const touched = new Set([...this.pages.keys(), ...pages.keys()]);
+    this.pages.clear();
+    this.count = 0;
+    for (const [page, strokes] of pages) {
+      if (strokes.length === 0) continue;
+      this.pages.set(page, [...strokes].sort(compareStrokes));
+      this.count += strokes.length;
+    }
+    this.history.clear();
+    this.revision++;
+    if (!dirty) this.savedRevision = this.revision;
+    for (const page of touched) {
+      this.emitContent(page, false);
+      this.emitPage(page);
+    }
+    this.emitState();
   }
 
   get isEmpty(): boolean {
@@ -165,7 +218,8 @@ export class InkDocument {
     for (const listener of this.pageListeners) listener(page);
   }
 
-  private emitContent(page: number): void {
+  private emitContent(page: number, count = true): void {
+    if (count) this.revision++;
     for (const listener of this.contentListeners) listener(page);
   }
 

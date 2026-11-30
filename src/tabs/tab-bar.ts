@@ -14,7 +14,7 @@ export class TabBar {
     this.element = h('div', { class: 'tabbar', role: 'tablist', 'aria-label': 'Geöffnete Dokumente' });
   }
 
-  render(tabs: readonly { id: string; name: string }[], activeId: string | null): void {
+  render(tabs: readonly { id: string; name: string; dirty?: boolean }[], activeId: string | null): void {
     this.element.hidden = tabs.length === 0;
     this.element.replaceChildren(
       ...tabs.map((tab) => {
@@ -26,7 +26,7 @@ export class TabBar {
             class: 'tab-label',
             role: 'tab',
             'aria-selected': String(active),
-            title: tab.name,
+            title: tab.dirty ? `${tab.name} – nicht gespeicherte Zeichnungen` : tab.name,
           },
           tab.name.replace(/\.pdf$/i, ''),
         );
@@ -34,7 +34,7 @@ export class TabBar {
         const close = h('button', { type: 'button', class: 'tab-close', 'aria-label': `${tab.name} schließen` }, icon('close'));
         close.addEventListener('click', () => this.handlers.onClose(tab.id));
 
-        const el = h('div', { class: active ? 'tab active' : 'tab' }, label, close);
+        const el = h('div', { class: ['tab', active ? 'active' : '', tab.dirty ? 'dirty' : ''].filter(Boolean).join(' ') }, label, close);
         // Mittlere Maustaste schließt wie im Browser
         el.addEventListener('auxclick', (event) => {
           if (event.button === 1) this.handlers.onClose(tab.id);

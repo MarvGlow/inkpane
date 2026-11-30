@@ -1,0 +1,184 @@
+import { renderPoints, tangentQuad, type RenderPoint } from '../ink/draw';
+import { POINT_STRIDE, widthAt, type Stroke } from '../ink/stroke';
+
+/**
+ * Umrechnung der Striche in PDF-Anmerkungen: Geometrie und Inhalt des Erscheinungsbilds
+ * (Appearance Stream). Ohne pdf-lib, damit es testbar bleibt und im Worker wie im Test läuft.
+ */
+
+/** Affine Matrix [a, b, c, d, e, f] wie in PDF: x' = a·x + c·y + e, y' = b·x + d·y + f */
+export type Matrix = readonly [number, number, number, number, number, number];
+
+export function invertMatrix(m: Matrix): Matrix {
+  const [a, b, c, d, e, f] = m;
+  const det = a * d - b * c;
+  if (det === 0) throw new Error('Matrix nicht invertierbar');
+  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+}
+
+export function applyMatrix(m: Matrix, x: number, y: number): [number, number] {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+/** Längenfaktor der Matrix (Seiten werden nur gedreht und gleichmäßig skaliert). */
+export function matrixScale(m: Matrix): number {
+  return Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+}
+
+/** Eine fertig umgerechnete Anmerkung: alles in PDF-Nutzerkoordinaten der Seite. */
+export interface InkAnnotationData {
+  tool: Stroke['tool'];
+  /** Farbe 0–1 */
+  rgb: [number, number, number];
+  /** Grundbreite in Nutzerkoordinaten */
+  width: number;
+  /** [x1, y1, x2, y2] */
+  rect: [number, number, number, number];
+  /** Punktfolge für /InkList */
+  inkList: number[];
+  /** Inhalt des Erscheinungsbilds (Koordinaten = Nutzerkoordinaten) */
+  content: string;
+}
+
+/** Feinheit der geglätteten Mittellinie: Punktabstand höchstens 2 / OVERSAMPLE PDF-Punkte */
+const OVERSAMPLE = 4;
+/** Kreis aus vier Bézierkurven */
+const KAPPA = 0.5522847498;
+/** Mindestabstand (PDF-Punkte) der Umrisspunkte im Erscheinungsbild */
+const MIN_SPACING = 0.8;
+/** Ab diesem Knick (Bogenmaß, ≈ 6°) bekommt ein Punkt einen Kreis */
+const MAX_TURN = 0.1;
+
+export function hexToRgb(color: string): [number, number, number] {
+  const n = Number.parseInt(color.slice(1, 7), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** Zahl für den Inhaltsstrom: höchstens drei Nachkommastellen, ohne überflüssige Nullen. */
+export function num(value: number): string {
+  const rounded = Math.round(value * 1000) / 1000;
+  return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+/**
+ * Baut die Anmerkung für einen Strich. `toPdf` rechnet Seitenkoordinaten der Anzeige
+ * (PDF-Punkte, Ursprung oben links, Drehung angewandt) in Nutzerkoordinaten um – die Umkehrung
+ * der PDF.js-Viewport-Matrix bei Maßstab 1.
+ */
+export function strokeToAnnotation(stroke: Stroke, toPdf: Matrix): InkAnnotationData | null {
+  if (stroke.points.length < POINT_STRIDE) return null;
+  const scale = matrixScale(toPdf);
+  const rgb = hexToRgb(stroke.color);
+  const color = rgb.map(num).join(' ');
+
+  // Geglättete Mittellinie wie auf dem Bildschirm (in Anzeige-Punkten)
+  const points = renderPoints(stroke, OVERSAMPLE).map((p) => ({ x: p.x / OVERSAMPLE, y: p.y / OVERSAMPLE, r: p.r / OVERSAMPLE }));
+  const constantWidth = stroke.tool === 'highlighter' || stroke.spread === 0;
+
+  let body: string;
+  if (constantWidth) {
+    const lineWidth = widthAt(stroke, 0.5) * scale;
+    if (points.length === 1) {
+      body = `${color} rg\n${circle(points[0]!.x, points[0]!.y, lineWidth / scale / 2, toPdf)}f\n`;
+    } else {
+      const path = points
+        .map((p, i) => {
+          const [x, y] = applyMatrix(toPdf, p.x, p.y);
+          return `${num(x)} ${num(y)} ${i === 0 ? 'm' : 'l'}`;
+        })
+        .join('\n');
+      body = `${color} RG\n${num(lineWidth)} w 1 J 1 j\n${path}\nS\n`;
+    }
+  } else {
+    body = `${color} rg\n${outline(points, toPdf)}f\n`;
+  }
+
+  // Grenzen aus der tatsächlichen Form (inklusive halber Breite)
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const halfConstant = constantWidth ? widthAt(stroke, 0.5) / 2 : 0;
+  for (const p of points) {
+    const [x, y] = applyMatrix(toPdf, p.x, p.y);
+    const r = (constantWidth ? halfConstant : p.r) * scale;
+    minX = Math.min(minX, x - r);
+    minY = Math.min(minY, y - r);
+    maxX = Math.max(maxX, x + r);
+    maxY = Math.max(maxY, y + r);
+  }
+  const pad = 1;
+  const rect: [number, number, number, number] = [minX - pad, minY - pad, maxX + pad, maxY + pad];
+
+  const inkList: number[] = [];
+  for (let i = 0; i < stroke.points.length; i += POINT_STRIDE) {
+    const [x, y] = applyMatrix(toPdf, stroke.points[i]!, stroke.points[i + 1]!);
+    inkList.push(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
+  }
+
+  const content = stroke.tool === 'highlighter' ? `/GS0 gs\n${body}` : body;
+  return { tool: stroke.tool, rgb, width: widthAt(stroke, 0.5) * scale, rect, inkList, content };
+}
+
+/** Kreis als Pfad (Anzeige-Koordinaten → Nutzerkoordinaten), im Umlaufsinn von `arc` auf dem Bildschirm. */
+function circle(cx: number, cy: number, r: number, m: Matrix): string {
+  const k = KAPPA * r;
+  const pt = (x: number, y: number): string => {
+    const [px, py] = applyMatrix(m, x, y);
+    return `${num(px)} ${num(py)}`;
+  };
+  return (
+    `${pt(cx + r, cy)} m\n` +
+    `${pt(cx + r, cy + k)} ${pt(cx + k, cy + r)} ${pt(cx, cy + r)} c\n` +
+    `${pt(cx - k, cy + r)} ${pt(cx - r, cy + k)} ${pt(cx - r, cy)} c\n` +
+    `${pt(cx - r, cy - k)} ${pt(cx - k, cy - r)} ${pt(cx, cy - r)} c\n` +
+    `${pt(cx + k, cy - r)} ${pt(cx + r, cy - k)} ${pt(cx + r, cy)} c\nh\n`
+  );
+}
+
+/**
+ * Umriss mit wechselnder Breite wie `outlinePath` auf dem Bildschirm: Kreise an allen Punkten
+ * plus Trapeze entlang der äußeren Tangenten, alle im selben Umlaufsinn (Füllregel nonzero).
+ * Punkte, die fast auf dem vorigen liegen, werden ausgelassen, um die Datei klein zu halten.
+ */
+export function outline(points: readonly RenderPoint[], m: Matrix): string {
+  const kept: RenderPoint[] = [];
+  for (const p of points) {
+    const last = kept[kept.length - 1];
+    if (last && Math.hypot(p.x - last.x, p.y - last.y) < MIN_SPACING && Math.abs(p.r - last.r) < 0.05) continue;
+    kept.push(p);
+  }
+  const lastPoint = points[points.length - 1];
+  if (lastPoint && kept[kept.length - 1] !== lastPoint) {
+    if (kept.length > 1 && Math.hypot(lastPoint.x - kept[kept.length - 1]!.x, lastPoint.y - kept[kept.length - 1]!.y) < MIN_SPACING / 2) kept.pop();
+    kept.push(lastPoint);
+  }
+
+  // Kreise nur an den Enden und dort, wo zwischen den Trapezen sichtbare Lücken entstünden
+  // (Knick oder Breitenwechsel); auf geraden Stücken schließen die Trapeze lückenlos aneinander.
+  let out = '';
+  for (let i = 0; i < kept.length; i++) {
+    const p = kept[i]!;
+    const prev = kept[i - 1];
+    const next = kept[i + 1];
+    let needed = !prev || !next;
+    if (!needed && prev && next) {
+      const a1 = Math.atan2(p.y - prev.y, p.x - prev.x);
+      const a2 = Math.atan2(next.y - p.y, next.x - p.x);
+      let turn = Math.abs(a2 - a1);
+      if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      needed = turn > MAX_TURN || Math.abs(p.r - prev.r) > 0.03 || Math.abs(next.r - p.r) > 0.03;
+    }
+    if (needed) out += circle(p.x, p.y, p.r, m);
+  }
+  for (let i = 1; i < kept.length; i++) {
+    const quad = tangentQuad(kept[i - 1]!, kept[i]!);
+    if (!quad) continue;
+    for (let k = 0; k < 8; k += 2) {
+      const [x, y] = applyMatrix(m, quad[k]!, quad[k + 1]!);
+      out += `${num(x)} ${num(y)} ${k === 0 ? 'm' : 'l'}\n`;
+    }
+    out += 'h\n';
+  }
+  return out;
+}

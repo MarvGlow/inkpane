@@ -295,7 +295,7 @@ export class Presenter {
     const tab = this.tab;
     const view = tab ? this.currentView(tab) : null;
     if (tab && view && !this.sentDocs.has(view.docId)) {
-      this.post({ type: 'doc', id: tab.doc.id, name: tab.doc.name, file: tab.doc.source.file });
+      this.post({ type: 'doc', id: tab.doc.id, name: tab.doc.name, file: tab.doc.displayFile });
       this.sentDocs.add(view.docId);
     }
     const last = this.lastView;
@@ -332,7 +332,7 @@ export class Presenter {
     const view = this.lastView ?? null;
     if (!tab || !view || tab.doc.id !== view.docId) return { doc: null, view: null, strokes: [] };
     return {
-      doc: { id: tab.doc.id, name: tab.doc.name, file: tab.doc.source.file },
+      doc: { id: tab.doc.id, name: tab.doc.name, file: tab.doc.displayFile },
       view,
       strokes: [...tab.ink.strokes(view.page)],
     };

@@ -153,7 +153,7 @@ describe('InkDocument', () => {
     ink.onPageChanged((p) => changed.push(p));
     ink.addStroke(0, line([[0, 0]]), true);
     expect(changed).toEqual([]);
-    expect(ink.state).toEqual({ canUndo: true, canRedo: false, strokeCount: 1 });
+    expect(ink.state).toEqual({ canUndo: true, canRedo: false, strokeCount: 1, dirty: true });
   });
 
   it('fasst eine Radiergeste zu einem Schritt zusammen und stellt die Reihenfolge wieder her', () => {

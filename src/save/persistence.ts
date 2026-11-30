@@ -1,0 +1,274 @@
+import type { PdfDocument } from '../pdf/document';
+import type { InkDocument } from '../ink/ink-document';
+import { invertMatrix, type Matrix } from './appearance';
+import { encodeInk, parseInk, serializeInk } from './ink-data';
+import type { PageInk } from './pdf-writer';
+import { deleteRecovery, getRecovery, putRecovery } from './recovery';
+
+/** Ergebnis eines Speicherversuchs */
+export type SaveOutcome = { status: 'saved'; fileName: string } | { status: 'cancelled' } | { status: 'failed'; message: string };
+
+/** Hinweise an die Oberfläche (Toast), optional mit Knopf */
+export type Notify = (message: string, kind: 'info' | 'error', action?: { label: string; run: () => void }) => void;
+
+/** Name der Kopie: `<Original>_inkpane.pdf` (aus einer Kopie wird nicht `_inkpane_inkpane`). */
+export function copyName(name: string): string {
+  const base = name.replace(/\.pdf$/i, '');
+  return /_inkpane$/i.test(base) ? `${base}.pdf` : `${base}_inkpane.pdf`;
+}
+
+const PICKER_TYPES = [{ description: 'PDF-Dokument', accept: { 'application/pdf': ['.pdf'] } }];
+/** Wartezeit nach der letzten Änderung, bis lokal zwischengespeichert wird */
+const AUTOSAVE_DELAY_MS = 1500;
+
+/**
+ * Speichern und Zwischenspeichern eines geöffneten Dokuments:
+ * - lädt beim Öffnen eingebettete Strichdaten bzw. wiederhergestellte Zeichnungen,
+ * - schreibt die Kopie `<Original>_inkpane.pdf` (nie das Original),
+ * - speichert ungespeicherte Zeichnungen laufend lokal (IndexedDB).
+ */
+export class DocumentPersistence {
+  /** Ziel der Kopie, sobald einmal gespeichert wurde (bzw. die geöffnete Kopie selbst) */
+  private target: FileSystemFileHandle | null = null;
+  private saving: Promise<SaveOutcome> | null = null;
+  private autosaveTimer = 0;
+  /** Reihenfolge der IndexedDB-Zugriffe sicherstellen */
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly unsubscribe: () => void;
+  private destroyed = false;
+
+  constructor(
+    private readonly doc: PdfDocument,
+    private readonly ink: InkDocument,
+    private readonly notify: Notify,
+  ) {
+    this.unsubscribe = ink.onContentChanged(() => this.scheduleAutosave());
+  }
+
+  /** Name, unter dem zuletzt gespeichert wurde (für die Statusanzeige) */
+  get targetName(): string | null {
+    return this.target?.name ?? null;
+  }
+
+  /**
+   * Beim Öffnen: eingebettete Strichdaten laden, danach ggf. ungespeicherte Zeichnungen aus dem
+   * lokalen Zwischenspeicher wiederherstellen (mit Knopf zum Verwerfen).
+   */
+  async restore(): Promise<void> {
+    let entry;
+    try {
+      entry = await getRecovery(this.doc.recoveryKey);
+    } catch (error) {
+      console.warn('Zwischenspeicher nicht lesbar', error);
+    }
+    if (this.destroyed) return;
+    this.loadEmbedded();
+    if (!entry) return;
+    const pages = parseInk(JSON.stringify(entry.ink));
+    if (!pages || pages.size === 0) {
+      void this.enqueue(() => deleteRecovery(this.doc.recoveryKey));
+      return;
+    }
+    this.ink.load(pages, true);
+    const time = new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    this.notify(`Nicht gespeicherte Zeichnungen in „${this.doc.name}“ wiederhergestellt (Stand ${time}).`, 'info', {
+      label: 'Verwerfen',
+      run: () => {
+        this.loadEmbedded();
+        void this.enqueue(() => deleteRecovery(this.doc.recoveryKey));
+      },
+    });
+  }
+
+  /** Lädt den Stand der Datei selbst: eingebettete Striche oder leer. */
+  private loadEmbedded(): void {
+    if (!this.doc.embeddedInk) {
+      if (!this.ink.isEmpty) this.ink.load(new Map());
+      return;
+    }
+    const pages = parseInk(this.doc.embeddedInk);
+    if (!pages) {
+      this.notify(`Die Zeichnungen in „${this.doc.name}“ konnten nicht gelesen werden.`, 'error');
+      return;
+    }
+    for (const page of [...pages.keys()]) if (page >= this.doc.pageCount) pages.delete(page);
+    this.ink.load(pages);
+  }
+
+  /** Speichert die Kopie. Mehrfaches Auslösen während des Speicherns wartet auf denselben Vorgang. */
+  save(): Promise<SaveOutcome> {
+    this.saving ??= this.runSave().finally(() => {
+      this.saving = null;
+    });
+    return this.saving;
+  }
+
+  get isSaving(): boolean {
+    return this.saving !== null;
+  }
+
+  private async runSave(): Promise<SaveOutcome> {
+    // Zuerst das Ziel klären: Dateidialog und Berechtigungsabfrage brauchen die Nutzeraktion
+    let target: FileSystemFileHandle | null | undefined;
+    try {
+      target = await this.resolveTarget();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return { status: 'cancelled' };
+      if (error instanceof OriginalTargetError) return { status: 'failed', message: error.message };
+      console.error(error);
+      return { status: 'failed', message: 'Kein Speicherort verfügbar.' };
+    }
+    if (target === undefined) return { status: 'cancelled' };
+
+    const revision = this.ink.currentRevision;
+    let bytes: Uint8Array;
+    try {
+      bytes = await this.buildCopy();
+    } catch (error) {
+      console.error(error);
+      const encrypted = error instanceof Error && error.name === 'EncryptedPdfError';
+      return {
+        status: 'failed',
+        message: encrypted
+          ? 'Dieses PDF ist geschützt (verschlüsselt) und kann nicht als Kopie gespeichert werden.'
+          : 'Die Kopie konnte nicht erstellt werden.',
+      };
+    }
+
+    const fileName = target?.name ?? copyName(this.doc.name);
+    try {
+      if (target) {
+        const writable = await target.createWritable();
+        await writable.write(bytes as Uint8Array<ArrayBuffer>);
+        await writable.close();
+        this.target = target;
+      } else {
+        download(bytes, fileName);
+      }
+    } catch (error) {
+      console.error(error);
+      return { status: 'failed', message: `„${fileName}“ konnte nicht geschrieben werden.` };
+    }
+
+    this.ink.markSaved(revision);
+    if (!this.ink.dirty) {
+      window.clearTimeout(this.autosaveTimer);
+      void this.enqueue(() => deleteRecovery(this.doc.recoveryKey));
+    }
+    return { status: 'saved', fileName };
+  }
+
+  /**
+   * Ziel der Kopie: bereits gewähltes Ziel, die geöffnete Inkpane-Kopie selbst oder der
+   * Speichern-Dialog (im Ordner des Originals, Name vorgeschlagen). `null`: kein Dateizugriff
+   * möglich, es wird heruntergeladen. `undefined`: abgebrochen.
+   */
+  private async resolveTarget(): Promise<FileSystemFileHandle | null | undefined> {
+    const own = this.doc.isInkpaneCopy ? this.doc.source.handle : undefined;
+    const known = this.target ?? own;
+    if (known) {
+      if (await ensureWritePermission(known)) return known;
+      if (this.target) return undefined;
+      // Kopie darf nicht beschrieben werden: neues Ziel wählen lassen
+    }
+
+    if (typeof window.showSaveFilePicker !== 'function') return null;
+    const handle = await window.showSaveFilePicker({
+      id: 'inkpane-save',
+      suggestedName: copyName(this.doc.name),
+      startIn: this.doc.source.handle ?? 'documents',
+      types: PICKER_TYPES,
+    });
+    // Das Original nie überschreiben – auch nicht, wenn es im Dialog ausgewählt wird
+    const original = this.doc.source.handle;
+    if (original && !this.doc.isInkpaneCopy && (await handle.isSameEntry(original).catch(() => false))) {
+      throw new OriginalTargetError();
+    }
+    return handle;
+  }
+
+  /** Erzeugt die Bytes der Kopie im Save-Worker. */
+  private async buildCopy(): Promise<Uint8Array> {
+    const pages: PageInk[] = [];
+    for (const [pageIndex, strokes] of this.ink.allPages()) {
+      if (pageIndex >= this.doc.pageCount) continue;
+      const page = await this.doc.proxy.getPage(pageIndex + 1);
+      const viewport = page.getViewport({ scale: 1 });
+      const toPdf = invertMatrix(viewport.transform as unknown as Matrix);
+      pages.push({ pageIndex, toPdf, strokes: strokes.map((s) => ({ ...s, points: [...s.points] })) });
+    }
+    const data = serializeInk(this.doc.pageCount, this.ink.allPages());
+    const base = await this.doc.proxy.getData();
+    const { writeCopyInWorker } = await import('./save-client');
+    return writeCopyInWorker(base, pages, encodeInk(data));
+  }
+
+  private scheduleAutosave(): void {
+    window.clearTimeout(this.autosaveTimer);
+    this.autosaveTimer = window.setTimeout(() => this.flush(), AUTOSAVE_DELAY_MS);
+  }
+
+  /** Schreibt den Zwischenspeicher sofort (z. B. vor dem Schließen des Fensters). */
+  flush(): void {
+    window.clearTimeout(this.autosaveTimer);
+    if (this.destroyed) return;
+    const key = this.doc.recoveryKey;
+    if (!this.ink.dirty) {
+      void this.enqueue(() => deleteRecovery(key));
+      return;
+    }
+    const entry = {
+      key,
+      name: this.doc.name,
+      updated: Date.now(),
+      ink: serializeInk(this.doc.pageCount, this.ink.allPages()),
+      handle: this.doc.source.handle,
+    };
+    void this.enqueue(() => putRecovery(entry));
+  }
+
+  /** Zeichnungen bewusst verwerfen (Tab ohne Speichern geschlossen). */
+  discard(): void {
+    window.clearTimeout(this.autosaveTimer);
+    const key = this.doc.recoveryKey;
+    void this.enqueue(() => deleteRecovery(key));
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    window.clearTimeout(this.autosaveTimer);
+    this.unsubscribe();
+  }
+
+  private enqueue(task: () => Promise<unknown>): Promise<unknown> {
+    this.queue = this.queue.then(task).catch((error: unknown) => console.warn('Zwischenspeicher', error));
+    return this.queue;
+  }
+}
+
+class OriginalTargetError extends Error {
+  constructor() {
+    super('Das Original wird nie überschrieben – bitte einen anderen Dateinamen wählen.');
+  }
+}
+
+async function ensureWritePermission(handle: FileSystemFileHandle): Promise<boolean> {
+  const descriptor = { mode: 'readwrite' } as const;
+  if (!handle.queryPermission || !handle.requestPermission) return true;
+  if ((await handle.queryPermission(descriptor)) === 'granted') return true;
+  try {
+    return (await handle.requestPermission(descriptor)) === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+/** Rückfall ohne File System Access API: als Download speichern. */
+function download(bytes: Uint8Array, fileName: string): void {
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

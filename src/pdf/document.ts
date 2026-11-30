@@ -1,11 +1,23 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { Size } from './layout';
+import { INK_ATTACHMENT_NAME } from '../save/ink-data';
 
-/** Herkunft einer geöffneten Datei. Der Handle wird in Etappe 4 zum Speichern der Kopie gebraucht. */
+/** Herkunft einer geöffneten Datei. Über den Handle wird beim Speichern der Ordner des Originals vorgeschlagen bzw. eine Kopie direkt aktualisiert. */
 export interface DocumentSource {
   name: string;
   file: File;
   handle?: FileSystemFileHandle;
+}
+
+async function findEmbeddedInk(proxy: PDFDocumentProxy): Promise<Uint8Array | null> {
+  const attachments = await proxy.getAttachments();
+  if (!attachments) return null;
+  for (const [id, attachment] of attachments) {
+    if (attachment.filename !== INK_ATTACHMENT_NAME) continue;
+    const content = attachment.content ?? (await proxy.getAttachmentContent(id));
+    if (content && content.length > 0) return content;
+  }
+  return null;
 }
 
 /** Ein geöffnetes PDF mit den Seitengrößen in PDF-Punkten (Drehung bereits berücksichtigt). */
@@ -21,6 +33,10 @@ export class PdfDocument {
     readonly source: DocumentSource,
     readonly proxy: PDFDocumentProxy,
     firstPage: Size,
+    /** Was angezeigt wird (bei einer Inkpane-Kopie ohne deren Anmerkungen) */
+    readonly displayFile: File,
+    /** Eingebettete Inkpane-Strichdaten (JSON) oder `null` */
+    readonly embeddedInk: Uint8Array | null,
   ) {
     this.pageCount = proxy.numPages;
     this.pageSizes = Array.from({ length: this.pageCount }, () => ({ ...firstPage }));
@@ -30,15 +46,50 @@ export class PdfDocument {
     return this.source.name;
   }
 
+  /**
+   * Öffnet ein PDF. Ist es eine von Inkpane gespeicherte Kopie (eingebettete Strichdaten), werden
+   * die Inkpane-Anmerkungen vor der Anzeige entfernt – sonst erschienen die Striche doppelt, einmal
+   * im PDF und einmal als bearbeitbare Zeichnung. Die Strichdaten liegen dann in `embeddedInk`.
+   */
   static async open(source: DocumentSource): Promise<PdfDocument> {
     const { loadPdf } = await import('./pdfjs');
     const data = new Uint8Array(await source.file.arrayBuffer());
-    const proxy = await loadPdf(data);
+    let proxy = await loadPdf(data);
+    let displayFile: File = source.file;
+    let embeddedInk: Uint8Array | null = null;
+
+    try {
+      embeddedInk = await findEmbeddedInk(proxy);
+    } catch (error) {
+      console.warn('Anhänge konnten nicht gelesen werden', error);
+    }
+    if (embeddedInk) {
+      const { stripInkpaneInWorker } = await import('../save/save-client');
+      const stripped = await stripInkpaneInWorker(await proxy.getData());
+      if (stripped) {
+        // Für das Präsentationsfenster und als Grundlage beim Speichern (die Datei selbst wird
+        // beim Speichern überschrieben und ist danach nicht mehr lesbar)
+        displayFile = new File([stripped.slice()], source.name, { type: 'application/pdf' });
+        await proxy.loadingTask.destroy();
+        proxy = await loadPdf(stripped);
+      }
+    }
+
     const first = await proxy.getPage(1);
     const viewport = first.getViewport({ scale: 1 });
-    const doc = new PdfDocument(source, proxy, { width: viewport.width, height: viewport.height });
+    const doc = new PdfDocument(source, proxy, { width: viewport.width, height: viewport.height }, displayFile, embeddedInk);
     void doc.loadAllPageSizes();
     return doc;
+  }
+
+  /** Kennung für das Zwischenspeichern (PDF.js-Fingerabdruck plus Name). */
+  get recoveryKey(): string {
+    return `${this.proxy.fingerprints[0] ?? 'ohne'}|${this.source.name}|${this.source.file.size}`;
+  }
+
+  /** Von Inkpane gespeicherte Kopie (enthält eingebettete Strichdaten)? */
+  get isInkpaneCopy(): boolean {
+    return this.embeddedInk !== null;
   }
 
   /** Meldet, wenn sich Seitengrößen nach dem Nachladen geändert haben. */

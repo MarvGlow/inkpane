@@ -16,6 +16,8 @@ import { PenInput } from '../ink/pen-input';
 import { ToolState } from '../ink/tool-state';
 import { Presenter } from '../present/presenter';
 import { PresentControls } from './present-controls';
+import { DocumentPersistence } from '../save/persistence';
+import { RecoveryList } from './recovery-list';
 
 interface OpenTab {
   id: string;
@@ -26,6 +28,7 @@ interface OpenTab {
   ink: InkDocument;
   overlay: InkOverlay;
   pen: PenInput;
+  persistence: DocumentPersistence;
 }
 
 /** Verbindet Tabs, Seitenansichten, Miniaturen und Werkzeugleiste. */
@@ -36,6 +39,7 @@ export class Workspace {
   private readonly tools = new ToolState();
   private readonly inkControls: InkControls;
   private readonly presenter: Presenter;
+  private readonly recoveryList: RecoveryList;
   private sidebarOpen = window.matchMedia('(min-width: 900px)').matches;
 
   constructor(private readonly shell: Shell) {
@@ -75,13 +79,20 @@ export class Workspace {
     shell.presentHost.append(new PresentControls(this.presenter, shell.workspace).element);
 
     for (const button of shell.openButtons) button.addEventListener('click', () => void this.pickAndOpen());
+    shell.saveButton.addEventListener('click', () => void this.saveActive());
+    this.recoveryList = new RecoveryList(shell.recoveryHost, (source) => void this.open(source));
     installFileDrop(shell.dropOverlay, (result) => void this.openResult(result));
     window.addEventListener('keydown', (event) => this.handleKey(event));
     // Browser-Zoom der ganzen App verhindern; die Seitenansicht zoomt selbst
     window.addEventListener('wheel', (event) => event.ctrlKey && event.preventDefault(), { passive: false });
-    // Zeichnungen werden erst ab Etappe 4 gespeichert: vor dem Schließen des Fensters warnen
+    // Vor dem Schließen des Fensters: Zwischenspeicher sofort schreiben und bei ungespeicherten
+    // Zeichnungen nachfragen
     window.addEventListener('beforeunload', (event) => {
-      if (this.tabs.all.some((t) => !t.ink.isEmpty)) event.preventDefault();
+      for (const tab of this.tabs.all) tab.persistence.flush();
+      if (this.tabs.all.some((t) => t.ink.dirty)) event.preventDefault();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') for (const tab of this.tabs.all) tab.persistence.flush();
     });
 
     this.refresh();
@@ -138,10 +149,18 @@ export class Workspace {
     const overlay = new InkOverlay(viewer, ink);
     viewer.onPagesShown((first, last) => overlay.sync(first, last));
     const pen = new PenInput(viewer, overlay, ink, this.tools);
-    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, overlay, pen };
+    const persistence = new DocumentPersistence(doc, ink, (message, kind, action) => showToast(message, kind, 6000, action));
+    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, overlay, pen, persistence };
+    let wasDirty = false;
     ink.onStateChanged((state) => {
       if (this.tabs.active === tab) this.inkControls.updateInk(state);
+      if (state.dirty !== wasDirty) {
+        wasDirty = state.dirty;
+        this.renderTabs();
+      }
     });
+    // Eingebettete Strichdaten (Kopie) bzw. ungespeicherte Zeichnungen laden
+    await persistence.restore();
     viewer.onChange((state) => {
       if (this.tabs.active !== tab) return;
       thumbs.setCurrent(state.page);
@@ -169,10 +188,18 @@ export class Workspace {
     const target = this.tabs.all.find((t) => t.id === id);
     if (
       target &&
-      !target.ink.isEmpty &&
-      !window.confirm(`„${target.doc.name}“ enthält Zeichnungen, die noch nicht gespeichert werden können. Trotzdem schließen?`)
+      target.ink.dirty &&
+      !window.confirm(`„${target.doc.name}“ enthält ungespeicherte Zeichnungen. Ohne Speichern schließen?`)
     ) {
       return;
+    }
+    if (target) {
+      if (target.persistence.isSaving) {
+        showToast('Bitte warten, bis das Speichern abgeschlossen ist.');
+        return;
+      }
+      target.persistence.discard();
+      target.persistence.destroy();
     }
     const wasActive = this.tabs.active?.id === id;
     if (wasActive) this.deactivateCurrent();
@@ -220,12 +247,33 @@ export class Workspace {
     this.refresh();
   }
 
+  private renderTabs(): void {
+    this.tabBar.render(
+      this.tabs.all.map((t) => ({ id: t.id, name: t.doc.name, dirty: t.ink.dirty })),
+      this.tabs.active?.id ?? null,
+    );
+  }
+
+  /** Speichert die Kopie des aktiven Dokuments und meldet das Ergebnis. */
+  async saveActive(): Promise<void> {
+    const tab = this.tabs.active;
+    if (!tab) return;
+    const button = this.shell.saveButton;
+    button.classList.add('saving');
+    try {
+      const outcome = await tab.persistence.save();
+      if (outcome.status === 'saved') showToast(`Gespeichert als „${outcome.fileName}“.`);
+      else if (outcome.status === 'failed') showToast(outcome.message, 'error', 8000);
+    } finally {
+      button.classList.remove('saving');
+    }
+  }
+
   private refresh(): void {
     const tab = this.tabs.active;
-    this.tabBar.render(
-      this.tabs.all.map((t) => ({ id: t.id, name: t.doc.name })),
-      tab?.id ?? null,
-    );
+    this.renderTabs();
+    this.shell.saveButton.disabled = tab === null;
+    if (tab === null) void this.recoveryList.refresh();
     this.shell.emptyState.hidden = tab !== null;
     this.shell.viewerHost.hidden = tab === null;
     this.shell.sidebar.hidden = tab === null || !this.sidebarOpen;
@@ -251,6 +299,11 @@ export class Workspace {
     if (ctrl && event.key.toLowerCase() === 'o') {
       event.preventDefault();
       void this.pickAndOpen();
+      return;
+    }
+    if (ctrl && event.key.toLowerCase() === 's') {
+      event.preventDefault(); // nie „Seite speichern unter“ des Browsers
+      void this.saveActive();
       return;
     }
 
