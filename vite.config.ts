@@ -7,6 +7,13 @@ export default defineConfig({
   build: {
     target: 'es2023',
     sourcemap: true,
+    rolldownOptions: {
+      // Zwei Seiten: Bedienansicht und Präsentationsfenster (eigenes, schlankes Bundle)
+      input: {
+        main: 'index.html',
+        present: 'present.html',
+      },
+    },
   },
   plugins: [
     VitePWA({

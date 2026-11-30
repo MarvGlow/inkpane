@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 2 (Zeichnen) · 30.11.2026
+Stand: Etappe 3 (Präsentieren) · 01.12.2026
 
 ## Überblick
 
@@ -15,6 +15,8 @@ index.html ──► src/main.ts
                  │    ├─ app/open-files.ts  Dateidialog (File System Access API) und Drag & Drop
                  │    ├─ app/view-controls.ts  Seiten- und Zoomsteuerung
                  │    ├─ app/ink-controls.ts   Zeichenleiste (Werkzeuge, Farben, Stärken, Rückgängig)
+                 │    ├─ app/present-controls.ts  Präsentieren, Einfrieren, Einstellungen, Anzeige „eingefroren“
+                 │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
                  │    ├─ tabs/tab-bar.ts    Tab-Leiste
@@ -27,6 +29,9 @@ index.html ──► src/main.ts
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
                  │         └─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
                  └─ pwa/register.ts         Service-Worker-Registrierung
+
+present.html ──► src/present/present-main.ts   Präsentationsfenster (eigenes Bundle, eigener Prozess)
+                   └─ present/presentation-view.ts  eine Seite eingepasst, PDF.js, Zeichenebene
 ```
 
 ## Verzeichnisse
@@ -37,6 +42,7 @@ index.html ──► src/main.ts
 | `src/pdf/` | PDF.js-Anbindung, Layout, Zoom, Rendern, Seitenansicht, Miniaturen |
 | `src/ink/` | Strichmodell, Zeichenebenen, Stifteingabe, Werkzeuge, Verlauf, Stifttest |
 | `src/tabs/` | Geöffnete Dokumente als Tabs |
+| `src/present/` | Präsentationsfenster, Fensterkommunikation, Bildschirmwahl, Einfrieren |
 | `src/pwa/` | Offline-Cache, Updates |
 | `src/types/` | Typen für Browser-APIs, die in `lib.dom.d.ts` fehlen (File System Access) |
 | `src/styles/` | CSS (Systemschrift, helles und dunkles Design über `prefers-color-scheme`) |
@@ -49,7 +55,6 @@ Geplante Module späterer Etappen (Namen vorläufig):
 
 | Etappe | Modul | Aufgabe |
 |--------|-------|---------|
-| 3 | `src/present/` | Präsentationsfenster, Fensterkommunikation, Einfrieren |
 | 4 | `src/save/` | Export mit `pdf-lib`, PDF-Anmerkungen, eingebettete Strichdaten |
 
 ## PDF anzeigen
@@ -220,19 +225,88 @@ Bis Etappe 4 gehen Zeichnungen beim Schließen verloren; Tab und Fenster fragen 
 ## Installation
 
 Das Manifest (`vite.config.ts`) verwendet relative Pfade (`base: './'`), damit die App unter
-`localhost` und unter einem Unterpfad (z. B. GitHub Pages) installierbar ist.
+`localhost` und unter dem Unterpfad von GitHub Pages (`/inkpane/`) installierbar ist.
 `display_override: window-controls-overlay` erlaubt später eine Werkzeugleiste in der Titelleiste.
 Der Eintrag `file_handlers` für „Öffnen mit Inkpane“ folgt in Etappe 7.
 
-## Fenster-Kommunikation
+## Präsentationsfenster und Fenster-Kommunikation
 
-Folgt in Etappe 3 (Präsentationsfenster).
+### Öffnen
+
+- `Presenter.start()` (Klick auf „Präsentieren“) fragt über `window.getScreenDetails()` die
+  Bildschirme ab (Window Management API, beim ersten Mal Rückfrage von Edge) und wählt einen
+  anderen als den der Bedienansicht, bevorzugt einen externen (`present/screens.ts`).
+- `window.open('present.html#<Sitzung>', '_blank', 'noopener,popup,left=…,top=…,width=…,height=…,fullscreen')`
+  legt das Fenster genau über den externen Bildschirm. `fullscreen` (Fullscreen-Popups) wirkt
+  nur, wenn Edge es erlaubt; sonst schaltet ein Tippen/Klick oder eine Taste im
+  Präsentationsfenster per `requestFullscreen()` ins Vollbild (Edge verlangt eine Nutzeraktion
+  **in diesem** Fenster). Ohne zweiten Bildschirm öffnet sich ein normales Fenster.
+- **`noopener` mit Absicht:** Ein Popup mit Verbindung zum Opener läuft im selben Prozess und auf
+  demselben Main-Thread wie die Bedienansicht. Das Rendern einer Seite in Smartboard-Auflösung
+  würde dann die Stifteingabe blockieren. Ohne Opener bekommt das Fenster einen eigenen Prozess.
+- Die Sitzungs-ID steht im **Hash**, nicht in der Query: Workbox findet `present.html` mit
+  unbekannten Query-Parametern nicht im Precache und würde offline `index.html` liefern.
+
+### Protokoll (`present/protocol.ts`)
+
+Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
+
+| Richtung | Nachricht | Inhalt |
+|----------|-----------|--------|
+| → Präsentation | `doc` | Dokument-ID, Name und die `File` selbst (einmal je Dokument) |
+| → Präsentation | `show` | Dokument, Seite, Scrollstand in der Seite (`focus` 0–1) oder `null` |
+| → Präsentation | `ink` | alle Striche der gezeigten Seite |
+| → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
+| → Präsentation | `settings`, `forget`, `close` | Einpassen/Randfarbe, Tab geschlossen, Präsentation beenden |
+| ← Präsentation | `hello`, `ping`, `bye` | bereit (Bedienansicht schickt dann den vollen Stand), alle 2 s, geschlossen |
+| ← Präsentation | `fullscreen`, `key` | Vollbild an/aus, weitergereichte Blättertaste |
+
+- `Presenter` hört auf den aktiven Tab: Seitenwechsel (`viewer.onChange`), Scrollen,
+  `InkDocument.onContentChanged` (meldet auch stille Änderungen, z. B. den fertigen Strich) und
+  `InkOverlay.onLiveChanged`. Übertragen wird gebündelt einmal pro Frame; ein Zeitgeber (50 ms)
+  springt ein, wenn die Bedienansicht verdeckt ist und keine Frames bekommt.
+- Strichdaten sind klein; je Änderung wird die ganze Seite übertragen (bzw. der ganze
+  entstehende Strich). Das hält beide Seiten einfach und robust.
+- Kommt 7 s lang nichts vom Präsentationsfenster, gilt es als geschlossen. Schließt die
+  Bedienansicht, schickt sie `close`.
+
+### Darstellung (`present/presentation-view.ts`)
+
+- Das Präsentationsfenster lädt das PDF selbst mit PDF.js (gleiche Offline-Ressourcen).
+- `fitPage` berechnet die Lage: „Ganze Seite“ so groß wie möglich und mittig, „Breite“ volle
+  Breite, senkrecht verschoben nach `focus` (0 = Seitenanfang oben, 1 = Seitenende unten –
+  derselbe Wert wie der Scrollstand der Seite in der Bedienansicht). Der Rest ist Randfarbe.
+- Gerendert wird mit CSS-Größe × `devicePixelRatio` (begrenzt wie in der Seitenansicht). Ein
+  kleiner LRU-Cache (5 Seiten) hält auch die vorab gerenderte nächste und vorige Seite. Bis
+  eine neue Seite fertig ist, bleibt die alte samt Zeichnungen stehen.
+- Die Zeichenebene ist dieselbe `PageInkLayer` wie in der Bedienansicht (Textmarker
+  multiplizierend, Live-Ebene für den entstehenden Strich).
+- `cursor: none`, keine Bedienelemente; nur außerhalb des Vollbilds erscheint kurz ein Hinweis.
+
+### Einfrieren
+
+Eingefroren überträgt `Presenter` nichts mehr; das Präsentationsfenster behält einfach sein
+Bild. Ein Abbild (Dokument, Seite, Striche) wird gemerkt, damit ein neu geladenes
+Präsentationsfenster dasselbe zeigt. Wird der Tab des eingefrorenen Dokuments geschlossen,
+behält das Präsentationsfenster das Dokument, bis es nicht mehr gezeigt wird. „Freigeben“
+überträgt den aktuellen Stand der Bedienansicht. Die Bedienansicht zeigt den Zustand mit einem
+Rahmen in `--freeze` um die Arbeitsfläche und einem Hinweis oben.
+
+## Auslieferung
+
+GitHub Pages über `.github/workflows/deploy.yml` (Lint, Tests, Build, Veröffentlichung bei
+jedem Push auf `main`), siehe `decisions/002-github-pages.md`. Vite baut zwei Seiten
+(`index.html`, `present.html`), beide liegen im Precache.
 
 ## Tests und Prüfungen
 
 - `npm run test` – Vitest mit jsdom, Testdateien liegen als `*.test.ts` neben dem Code.
   Getestet wird die DOM-freie Logik (Layout, Zoom, LRU-Cache, Render-Warteschlange, Tabs,
-  Strichmodell, Radierer-Treffer, Verlauf, Werkzeugeinstellungen, Stifttasten).
+  Strichmodell, Radierer-Treffer, Verlauf, Werkzeugeinstellungen, Stifttasten, Einpassen und
+  Scrollstand der Präsentation, Bildschirmwahl).
+- Präsentieren im Claude-Browser: Der Browser-Bereich kann keine Popups öffnen. Geprüft wird mit
+  zwei Tabs (Bedienansicht mit abgefangenem `window.open`, Präsentationsfenster mit derselben
+  Sitzungs-ID im zweiten Tab).
 - Stifttest in der Systemprüfung (leere Ansicht): zeigt Druck, Neigung, Tasten, Abtastrate
   und protokolliert Tastatur- und Fokus-Ereignisse – für Prüfungen auf dem echten Surface.
 - `npm run lint` – `tsc --noEmit` (strikt) und ESLint mit `typescript-eslint`

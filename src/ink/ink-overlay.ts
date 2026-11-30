@@ -50,7 +50,7 @@ type Bounds = ReturnType<typeof drawStroke>;
  * gezeichnet (gelöscht wird nur sein Rechteck). So ist er schon während des Zeichnens
  * vollständig geglättet; am Ende wandert er einmal auf die Ebene seines Werkzeugs.
  */
-class PageInkLayer {
+export class PageInkLayer {
   readonly element: HTMLDivElement;
   private readonly canvases = new Map<CanvasKind, InkCanvas>();
   private width = 0;
@@ -102,6 +102,12 @@ class PageInkLayer {
     const { ctx } = this.ensureLive(stroke.tool);
     this.clearLive(ctx);
     this.liveBounds = drawStroke(ctx, stroke, this.scale);
+  }
+
+  /** Leert die Live-Ebene (ohne den Strich zu übernehmen). */
+  clearLiveLayer(): void {
+    const live = this.canvases.get('live');
+    if (live) this.clearLive(live.ctx);
   }
 
   /** Übernimmt den fertigen Strich auf die Ebene seines Werkzeugs und leert die Live-Ebene. */
@@ -183,6 +189,7 @@ export class InkOverlay {
   private readonly layers = new Map<number, PageInkLayer>();
   /** Striche, die gerade entstehen (noch nicht im Dokument), je Seite */
   private readonly live = new Map<number, Stroke>();
+  private readonly liveListeners = new Set<(page: number) => void>();
   private readonly unsubscribe: () => void;
 
   constructor(
@@ -225,6 +232,18 @@ export class InkOverlay {
   drawLive(page: number, stroke: Stroke): void {
     this.live.set(page, stroke);
     this.ensure(page)?.drawLive(stroke);
+    for (const listener of this.liveListeners) listener(page);
+  }
+
+  /** Der Strich, der auf der Seite gerade entsteht (falls vorhanden). */
+  liveStroke(page: number): Stroke | undefined {
+    return this.live.get(page);
+  }
+
+  /** Meldet, wenn sich der entstehende Strich einer Seite ändert oder endet. */
+  onLiveChanged(listener: (page: number) => void): () => void {
+    this.liveListeners.add(listener);
+    return () => this.liveListeners.delete(listener);
   }
 
   /**
@@ -235,6 +254,7 @@ export class InkOverlay {
     const stroke = this.live.get(page);
     this.live.delete(page);
     if (stroke && stroke.points.length > 0) this.ensure(page)?.commitLive(stroke);
+    for (const listener of this.liveListeners) listener(page);
   }
 
   redrawPage(page: number): void {
@@ -244,6 +264,7 @@ export class InkOverlay {
   destroy(): void {
     this.unsubscribe();
     this.live.clear();
+    this.liveListeners.clear();
     for (const layer of this.layers.values()) layer.destroy();
     this.layers.clear();
   }

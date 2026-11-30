@@ -1,6 +1,6 @@
 # Inkpane – Spezifikation
 
-Stand: 30.11.2026 · Version der Spezifikation: 0.2
+Stand: 01.12.2026 · Version der Spezifikation: 0.3
 
 ## 1. Ziel
 
@@ -36,13 +36,18 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Die Bedienansicht bleibt auf dem Surface normal bedienbar; Maus, Stift und andere Programme
   funktionieren weiter
 - Gibt es nur einen Bildschirm, öffnet sich die Präsentation als normales Fenster (Testbetrieb)
+- Vollbild ohne Zutun nur, wenn Edge es für Inkpane erlaubt; sonst genügt **ein Tippen oder
+  Klick im Präsentationsfenster** (oder F11) – Edge verlangt dafür eine Nutzeraktion in diesem
+  Fenster. Ein kurzer Hinweis erscheint nur, solange kein Vollbild aktiv ist
+- Blättertasten (Presenter-Fernbedienung), die im Präsentationsfenster ankommen, wirken in der
+  Bedienansicht
 - **Einpassen:** Die Seite wird unter Erhalt des Seitenverhältnisses so groß wie möglich
   dargestellt (z. B. A4 hochkant oder 4:3-Folie auf 16:9-Smartboard); freie Ränder in einer
-  einstellbaren Farbe (Standard: Schwarz). Inkpane übernimmt das selbst, weil Smartboards dies
-  nicht zuverlässig tun
+  einstellbaren Farbe (Schwarz, Dunkelgrau, Weiß; Standard: Schwarz). Inkpane übernimmt das
+  selbst, weil Smartboards dies nicht zuverlässig tun
 - Die Präsentation wird in voller Bildschirmauflösung gerendert (Pixeldichte berücksichtigen),
   damit Text auch auf großen Displays scharf ist
-- Optional: Breite einpassen (für hochkante Seiten), Ansicht folgt dann dem Scrollen
+- Breite einpassen (für hochkante Seiten), Ansicht folgt dann dem Scrollen innerhalb der Seite
 - Präsentationsfenster zeigt **keine** Werkzeugleisten, Tabs, Miniaturen oder Mauszeiger
 
 ### 3.3 Einfrieren
@@ -52,7 +57,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   auch in anderen Tabs
 - Knopf „Freigeben“: Das Präsentationsfenster springt zur aktuellen Ansicht der Bedienansicht
 - Eingefrorener Zustand ist in der Bedienansicht deutlich sichtbar (z. B. farbiger Rahmen)
-- Optional: Tastenkürzel zum Einfrieren/Freigeben
+- Optional: Tastenkürzel zum Einfrieren/Freigeben (mit den Tastenkürzeln in Etappe 6)
 
 ### 3.4 Zeichenwerkzeuge
 
@@ -128,6 +133,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 
 - Installierbar als App (Startmenü-Eintrag, eigenes Fenster, „Öffnen mit“ für PDFs)
 - Nach der Installation **ohne Internet** voll funktionsfähig
+- Ausgeliefert über **GitHub Pages** (`https://marvglow.github.io/inkpane/`); Internet nur für
+  Installation und Updates (siehe `decisions/002-github-pages.md`)
 - Alle Bibliotheken, der PDF.js-Worker und Schriften werden mitgeliefert, nichts aus dem Netz
 
 ## 4. Nicht-funktionale Anforderungen

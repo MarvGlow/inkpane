@@ -3,6 +3,32 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.4.0] – 01.12.2026 – Etappe 3: Präsentieren
+
+### Hinzugefügt
+
+- Knopf „Präsentieren“: öffnet ein Präsentationsfenster auf dem externen Bildschirm
+  (Bildschirmwahl über die Window Management API, Edge fragt beim ersten Mal); mit nur einem
+  Bildschirm als normales Fenster
+- Vollbild im Präsentationsfenster: direkt, sofern Edge es erlaubt, sonst genügt ein Tippen bzw.
+  Klick im Präsentationsfenster oder F11; ein kurzer Hinweis erscheint nur außerhalb des Vollbilds
+- Das Präsentationsfenster zeigt nur die aktuelle Seite – ohne Bedienelemente, Tabs, Miniaturen
+  und Mauszeiger – eingepasst unter Erhalt des Seitenverhältnisses, in voller Auflösung des
+  Bildschirms; Nachbarseiten werden vorab gerendert, beim Blättern blitzt nichts auf
+- Einstellungen (Knopf neben „Präsentieren“): „Ganze Seite“ oder „Breite“ (Ansicht folgt dem
+  Scrollen in der Bedienansicht), Farbe der freien Ränder (Schwarz, Dunkelgrau, Weiß); werden
+  gemerkt
+- Zeichnungen erscheinen live im Präsentationsfenster, auch der Strich, der gerade entsteht,
+  sowie Radieren und Rückgängig
+- „Einfrieren“/„Freigeben“: Das Präsentationsfenster hält Seite und Zeichnungen fest, während in
+  der Bedienansicht frei geblättert, gezeichnet und der Tab gewechselt wird; eingefroren zeigt
+  die Bedienansicht einen farbigen Rahmen und welche Seite die Präsentation zeigt
+- Blättertasten (z. B. einer Presenter-Fernbedienung), die im Präsentationsfenster ankommen,
+  werden an die Bedienansicht weitergereicht
+- Auslieferung über GitHub Pages: Workflow baut, prüft und veröffentlicht bei jedem Push auf
+  `main` (Entscheidung 002)
+- Tests für Einpassen, Scrollstand, Bildschirmwahl und Einstellungen
+
 ## [0.3.0] – 30.11.2026 – Etappe 2: Zeichnen
 
 ### Hinzugefügt

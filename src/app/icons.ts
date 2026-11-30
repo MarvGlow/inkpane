@@ -16,6 +16,11 @@ const PATHS = {
   undo: 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'M15 14l5-5-5-5 M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   pipette: 'M14.5 4.5l5 5 M16.5 2.5a2.1 2.1 0 0 1 3 3L17 8l-1 1-4-4 1-1z M12.5 7.5L5 15v4h4l7.5-7.5 M5 19l-2 2',
+  present: 'M3 4h18v12H3z M8 20h8 M12 16v4',
+  presentStop: 'M3 4h18v12H3z M8 20h8 M12 16v4 M9.5 7.5l5 5 M14.5 7.5l-5 5',
+  freeze: 'M12 3v18 M4.2 7.5l15.6 9 M19.8 7.5l-15.6 9 M9.5 4.5L12 6l2.5-1.5 M9.5 19.5L12 18l2.5 1.5',
+  release: 'M8 5l11 7-11 7z',
+  settings: 'M4 7h9 M17 7h3 M15 5v4 M4 12h3 M11 12h9 M9 10v4 M4 17h11 M19 17h1 M17 15v4',
 } as const;
 
 export type IconName = keyof typeof PATHS;

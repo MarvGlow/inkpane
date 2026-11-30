@@ -14,6 +14,8 @@ import { InkDocument } from '../ink/ink-document';
 import { InkOverlay } from '../ink/ink-overlay';
 import { PenInput } from '../ink/pen-input';
 import { ToolState } from '../ink/tool-state';
+import { Presenter } from '../present/presenter';
+import { PresentControls } from './present-controls';
 
 interface OpenTab {
   id: string;
@@ -33,6 +35,7 @@ export class Workspace {
   private readonly controls: ViewControls;
   private readonly tools = new ToolState();
   private readonly inkControls: InkControls;
+  private readonly presenter: Presenter;
   private sidebarOpen = window.matchMedia('(min-width: 900px)').matches;
 
   constructor(private readonly shell: Shell) {
@@ -61,6 +64,15 @@ export class Workspace {
       redo: () => this.tabs.active?.ink.redo(),
     });
     shell.inkbarHost.append(this.inkControls.element);
+
+    this.presenter = new Presenter({
+      notify: (message, kind) => showToast(message, kind, 8000),
+      key: (key) => {
+        const viewer = this.tabs.active?.viewer;
+        if (viewer) this.navigate(viewer, key);
+      },
+    });
+    shell.presentHost.append(new PresentControls(this.presenter, shell.workspace).element);
 
     for (const button of shell.openButtons) button.addEventListener('click', () => void this.pickAndOpen());
     installFileDrop(shell.dropOverlay, (result) => void this.openResult(result));
@@ -172,6 +184,7 @@ export class Workspace {
     tab.thumbs.destroy();
     tab.scheduler.destroy();
     this.showActive();
+    this.presenter.forgetDocument(tab.id);
     await tab.doc.destroy();
   }
 
@@ -219,6 +232,7 @@ export class Workspace {
     this.controls.update(tab?.viewer.state ?? null, this.sidebarOpen);
     this.inkControls.updateInk(tab?.ink.state ?? null);
     document.title = tab ? `${tab.doc.name} – Inkpane` : 'Inkpane';
+    this.presenter.setTab(tab);
   }
 
   private toggleSidebar(): void {
@@ -269,8 +283,15 @@ export class Workspace {
     }
 
     if (!viewer || ctrl || event.altKey || inField) return;
-    // Bild auf/ab und Pfeiltasten links/rechts blättern seitenweise (auch Presenter-Fernbedienungen)
-    switch (event.key) {
+    if (this.navigate(viewer, event.key)) event.preventDefault();
+  }
+
+  /**
+   * Bild auf/ab und Pfeiltasten links/rechts blättern seitenweise (auch Presenter-Fernbedienungen,
+   * ggf. aus dem Präsentationsfenster weitergereicht). Gibt zurück, ob die Taste verwendet wurde.
+   */
+  private navigate(viewer: DocumentViewer, key: string): boolean {
+    switch (key) {
       case 'PageDown':
       case 'ArrowRight':
         viewer.nextPage();
@@ -286,8 +307,8 @@ export class Workspace {
         viewer.goToPage(viewer.state.pageCount - 1);
         break;
       default:
-        return;
+        return false;
     }
-    event.preventDefault();
+    return true;
   }
 }

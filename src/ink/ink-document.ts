@@ -19,6 +19,7 @@ export class InkDocument {
   private readonly history: History;
   private readonly pageListeners = new Set<PageListener>();
   private readonly stateListeners = new Set<StateListener>();
+  private readonly contentListeners = new Set<PageListener>();
   private count = 0;
 
   constructor(historyLimit?: number) {
@@ -48,6 +49,15 @@ export class InkDocument {
   onPageChanged(listener: PageListener): () => void {
     this.pageListeners.add(listener);
     return () => this.pageListeners.delete(listener);
+  }
+
+  /**
+   * Meldet **jede** Änderung der Striche einer Seite – auch stille, die die Zeichenebene schon
+   * selbst gezeichnet hat (für das Präsentationsfenster).
+   */
+  onContentChanged(listener: PageListener): () => void {
+    this.contentListeners.add(listener);
+    return () => this.contentListeners.delete(listener);
   }
 
   onStateChanged(listener: StateListener): () => void {
@@ -131,6 +141,7 @@ export class InkDocument {
     while (index > 0 && compareStrokes(list[index - 1]!, stroke) > 0) index--;
     list.splice(index, 0, stroke);
     this.count++;
+    this.emitContent(page);
     if (!silent) this.emitPage(page);
   }
 
@@ -145,12 +156,17 @@ export class InkDocument {
       list.filter((s) => !wanted.has(s.id)),
     );
     this.count -= removed.length;
+    this.emitContent(page);
     if (!silent) this.emitPage(page);
     return removed;
   }
 
   private emitPage(page: number): void {
     for (const listener of this.pageListeners) listener(page);
+  }
+
+  private emitContent(page: number): void {
+    for (const listener of this.contentListeners) listener(page);
   }
 
   private emitState(): void {

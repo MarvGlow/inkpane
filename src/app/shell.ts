@@ -11,6 +11,10 @@ export interface Shell {
   /** Knöpfe „PDF öffnen“ (Werkzeugleiste und leere Ansicht) */
   readonly openButtons: HTMLButtonElement[];
   readonly controlsHost: HTMLElement;
+  /** rechts in der Werkzeugleiste: Präsentieren, Einfrieren */
+  readonly presentHost: HTMLElement;
+  /** Arbeitsfläche (für die Anzeige „eingefroren“) */
+  readonly workspace: HTMLElement;
   /** Zeile für die Zeichenleiste */
   readonly inkbarHost: HTMLElement;
   readonly tabbarHost: HTMLElement;
@@ -43,6 +47,7 @@ export function createShell(root: HTMLElement): Shell {
   const toolbarOpen = h('button', { type: 'button', class: 'btn btn-tool', title: 'PDF öffnen (Strg+O)' }, icon('open'), h('span', {}, 'Öffnen'));
   const emptyOpen = h('button', { type: 'button', class: 'btn btn-accent btn-large' }, icon('open'), h('span', {}, 'PDF öffnen'));
   const controlsHost = h('div', { class: 'toolbar-controls' });
+  const presentHost = h('div', { class: 'toolbar-present' });
   const tabbarHost = h('div', { class: 'tabbar-host' });
   const inkbarHost = h('div', { class: 'inkbar-host' });
   const sidebar = h('aside', { class: 'sidebar', hidden: true });
@@ -65,6 +70,8 @@ export function createShell(root: HTMLElement): Shell {
     createPenTest(),
   );
 
+  const workspace = h('main', { class: 'workspace' }, sidebar, viewerHost, emptyState);
+
   root.replaceChildren(
     h(
       'header',
@@ -74,10 +81,11 @@ export function createShell(root: HTMLElement): Shell {
       toolbarOpen,
       controlsHost,
       h('div', { class: 'toolbar-spacer' }),
+      presentHost,
     ),
     inkbarHost,
     tabbarHost,
-    h('main', { class: 'workspace' }, sidebar, viewerHost, emptyState),
+    workspace,
     h('footer', { class: 'statusbar' }, statusDot, statusText, updateButton),
     dropOverlay,
   );
@@ -93,6 +101,8 @@ export function createShell(root: HTMLElement): Shell {
     },
     openButtons: [toolbarOpen, emptyOpen],
     controlsHost,
+    presentHost,
+    workspace,
     inkbarHost,
     tabbarHost,
     sidebar,

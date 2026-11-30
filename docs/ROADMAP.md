@@ -1,14 +1,14 @@
 # Inkpane – Roadmap
 
-Stand: 30.11.2026
+Stand: 01.12.2026
 
 | # | Etappe | Status |
 |---|--------|--------|
 | 0 | Gerüst | ✅ abgeschlossen (30.11.2026) |
 | 1 | Anzeigen | ✅ abgeschlossen (30.11.2026) |
 | 2 | Zeichnen | ✅ abgeschlossen (30.11.2026) |
-| 3 | Präsentieren | ⏳ als Nächstes |
-| 4 | Speichern | offen |
+| 3 | Präsentieren | ✅ abgeschlossen (01.12.2026), Prüfung auf Surface und Smartboard steht aus |
+| 4 | Speichern | ⏳ als Nächstes |
 | 5 | Seiten | offen |
 | 6 | Extras | offen |
 | 7 | Feinschliff | offen |
@@ -74,15 +74,36 @@ Stand: 30.11.2026
   - Pipette im Farbdialog übernahm die Farbe nicht → `change`-Ereignis, eigener Pipetten-Knopf
   - Abschluss: Bedienung, Leistung und Strichbild „sehr zufrieden“
 
-## Nächste Schritte – Etappe 3 (Präsentieren)
+## Etappe 3 – Präsentieren (abgeschlossen)
 
-1. Vorher klären: Wo wird die App dauerhaft ausgeliefert (GitHub Pages?)
-2. Präsentationsfenster (`src/present/`) und Fensterkommunikation (z. B. `BroadcastChannel`)
-3. Bildschirmwahl mit der Window Management API, Vollbild auf dem externen Bildschirm
-4. Einpassen mit Randfarbe, Rendern in voller Auflösung, keine Bedienelemente und kein Cursor
-5. Zeichnungen live im Präsentationsfenster (Strichdaten übertragen, dort mit `ink/draw.ts`
-   zeichnen)
-6. Einfrieren/Freigeben mit deutlicher Anzeige in der Bedienansicht
+- Auslieferung über **GitHub Pages** entschieden (`decisions/002-github-pages.md`); Workflow
+  `.github/workflows/deploy.yml` prüft, baut und veröffentlicht bei jedem Push auf `main`
+- Präsentationsfenster als eigene Seite `present.html` (eigenes Bundle, 6 KB plus PDF.js),
+  geöffnet mit `noopener` → eigener Prozess, das Rendern dort bremst den Stift nicht
+- Bildschirmwahl über die Window Management API (externer Bildschirm bevorzugt), Fenster liegt
+  über dem ganzen Bildschirm; Vollbild direkt, wenn Edge es erlaubt, sonst per Tippen/Klick
+- Fensterkommunikation über `BroadcastChannel` mit Sitzungs-ID; das PDF wird einmal als `File`
+  übergeben, das Präsentationsfenster rendert selbst
+- Einpassen „Ganze Seite“ bzw. „Breite“ (folgt dem Scrollen), Randfarbe Schwarz/Dunkelgrau/Weiß,
+  volle Auflösung, Nachbarseiten vorab gerendert, kein Aufblitzen, kein Cursor
+- Zeichnungen live inklusive entstehendem Strich, Radieren und Rückgängig
+- Einfrieren/Freigeben mit cyanfarbenem Rahmen und Hinweis „Eingefroren – Präsentation zeigt …“
+- Blättertasten aus dem Präsentationsfenster wirken in der Bedienansicht
+- Im Browser geprüft (zwei Tabs, da der Claude-Browser keine Popups öffnet): A4 auf 4:3 und
+  16:9 eingepasst, 4:3-Folien, Blättern, Stift und Textmarker, entstehender Strich, Einfrieren
+  mit Blättern bis Seite 320, Freigeben mit Tabwechsel, weißer Rand, „Breite“ mit Scrollstand,
+  Bild ↓ aus dem Präsentationsfenster, Beenden schließt das Fenster
+- Gefunden und behoben: Ohne Frames (verdeckte Bedienansicht) wurde nichts übertragen →
+  Zeitgeber als Rückfall
+
+## Nächste Schritte
+
+1. **Auf dem Surface prüfen** (vor Etappe 4): GitHub Pages einschalten, App von
+   `https://marvglow.github.io/inkpane/` installieren, mit Smartboard/Beamer präsentieren –
+   Bildschirmwahl, Vollbild per Tippen, Schärfe, Zeichnen live, Einfrieren, Stiftgefühl in
+   der Bedienansicht während das Präsentationsfenster rendert
+2. Etappe 4 – Speichern: Kopie `<Original>_inkpane.pdf` mit Ink-/Highlight-Annotationen
+   (`pdf-lib`), eingebettete Strichdaten, Wiederöffnen, automatisches Zwischenspeichern
 
 ## Bekannte Grenzen / später
 
@@ -98,11 +119,21 @@ Stand: 30.11.2026
 - Miniaturen zeigen die Zeichnungen noch nicht (mit Etappe 5, Seiten, erledigen)
 - „Mit Finger zeichnen“ (optional) ist noch nicht umgesetzt (Einstellungen, Etappe 6)
 - Eine Radiergeste wirkt nur auf der Seite, auf der sie beginnt
+- Präsentation „Breite“ zeigt nur die aktuelle Seite (beim Scrollen über eine Seitengrenze
+  springt sie zur nächsten statt fließend weiterzulaufen)
+- Kein Tastenkürzel für Einfrieren/Freigeben (mit den Tastenkürzeln in Etappe 6)
+- Der Zoom der Bedienansicht wird nicht übertragen (bewusst). Präsentations-Zoom folgt in
+  Etappe 6, geplant als dritter Einpassmodus „Ausschnitt“: Das Präsentationsfenster zeigt
+  genau den sichtbaren Bereich der Bedienansicht und zoomt mit. Laserpointer ebenfalls Etappe 6
 
 ## Noch zu prüfen
 
-- Installation auf dem Surface aus Edge (über `npm run preview` bzw. später GitHub Pages)
-- Wo die App dauerhaft ausgeliefert wird (GitHub Pages?) – vor Etappe 3 entscheiden
+- Installation auf dem Surface von GitHub Pages
+- Präsentieren mit echtem zweiten Bildschirm: Berechtigungsabfrage, Lage des Fensters,
+  Vollbild (gibt es in Edge „Automatischer Vollbildmodus“ als Websiteberechtigung?), Schärfe
+  auf dem Smartboard, Presenter-Fernbedienung
+- Ob `noopener` in Edge wirklich einen eigenen Prozess ergibt (Task-Manager von Edge,
+  Umschalt+Esc): Stift darf beim Blättern der Präsentation nicht stocken
 - Pipette auf dem Surface: Knopf in der Zeichenleiste und Pipette im Farbdialog
   (Korrektur nur simuliert geprüft)
 - Handballen beim Schreiben mit längeren Pausen (reichen 0,5 s?)

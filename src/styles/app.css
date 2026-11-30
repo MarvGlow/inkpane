@@ -12,6 +12,7 @@
   --ok: #22c55e;
   --warn: #f59e0b;
   --error: #ef4444;
+  --freeze: #22d3ee; /* eingefrorene Präsentation */
   --radius: 10px;
   --touch: 48px; /* Mindestgröße für Stift- und Fingerziele */
   --btn: 40px; /* Knöpfe in Werkzeug- und Tab-Leiste */
@@ -868,4 +869,79 @@ body {
   .btn-tool span {
     display: none;
   }
+}
+
+/* ── Präsentieren ──────────────────────────────────────────────────────── */
+
+.toolbar-present,
+.present-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  app-region: no-drag;
+}
+
+.btn-freeze.active {
+  background: var(--freeze);
+  border-color: var(--freeze);
+  color: #04222b;
+  font-weight: 600;
+}
+
+/* Natives Popover unter dem Einstellungsknopf (Lage setzt present-controls.ts) */
+.present-panel {
+  inset: auto;
+  margin: 0;
+  color: var(--text);
+}
+
+.present-panel .segmented {
+  display: flex;
+}
+
+.present-panel .segment {
+  flex: 1;
+  min-height: var(--touch);
+}
+
+.border-swatches {
+  display: flex;
+}
+
+/* Eingefroren: farbiger Rahmen um die Arbeitsfläche und Hinweis oben */
+.workspace {
+  position: relative;
+}
+
+.workspace.frozen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border: 4px solid var(--freeze);
+  pointer-events: none;
+}
+
+.freeze-badge {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 21;
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--freeze);
+  color: #04222b;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* Randfarben sind dunkel bzw. weiß: Kontur, damit jede auf hellem und dunklem Design sichtbar ist */
+.border-swatches .swatch::after {
+  box-shadow: inset 0 0 0 1px var(--text-muted);
 }
