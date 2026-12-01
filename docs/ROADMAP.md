@@ -249,12 +249,19 @@ Stand: 01.12.2026
   rechts Platz für die Fensterknöpfe (`env(titlebar-area-*)`), der Schriftzug „Inkpane“ entfällt
   dort bei schmalen Fenstern (Logo und Version bleiben). Im Browser mit 1368 px und simulierten
   Fensterknöpfen geprüft: alles sichtbar, 76 px Luft
-- Neue Wünsche: Seite kopieren und an anderer Stelle einfügen (→ Etappe 8); Seitenzahlen und
-  „zu Seite springen“ (Seitenfeld in der Werkzeugleiste gibt es schon, Ergänzung siehe Etappe 8)
+- Neue Wünsche: Seite kopieren und an anderer Stelle einfügen (→ Etappe 8, nur innerhalb eines
+  Dokuments); Seitenzahlen „aktuell / letzte“ oben und durch Antippen zu einer Seite springen
+  (Seitenfeld gibt es schon, wird in Etappe 8 auffälliger)
+- 0.8.1 im App-Fenster: Fensterknöpfe verdecken nichts mehr. Optisch: Die Werkzeugleiste ist
+  höher als der Streifen der Fensterknöpfe (nur Schönheitsfrage). Entschieden: so lassen
+  (Window Controls Overlay bleibt, die Seiten behalten die volle Höhe)
+- Vollbild: Edge fragt nicht nach „Automatischer Vollbildmodus“; das Präsentationsfenster füllt
+  trotzdem den Bildschirm, echtes Vollbild per Klick ins Fenster – in Ordnung
+- Zwei-Finger-Scrollen beim Ziehen einer Miniatur: bleibt so, sobald Kopieren/Einfügen da ist
 
 ## Nächste Schritte
 
-1. **0.8.1 auf dem Surface prüfen** (Werkzeugleiste im App-Fenster), Live-Test im Unterricht
+1. **Live-Test im Unterricht** (Handballen, Druckstufen)
 2. **Etappe 8 – Bedienkomfort** (SPEC 3.11): zuletzt geöffnet, Hinweis auf vorhandene Kopie,
    Seite kopieren/einfügen, Springen zu Seiten, drei Stift-Speicherplätze,
    Präsentationsvorschau (Standard aus), Schwarz-/Weißbild, Lage der Zeichenleiste, Seitendarstellung Hell/Dunkel/Wie Design
@@ -302,12 +309,11 @@ Stand: 01.12.2026
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-- [ ] **0.8.1:** Werkzeugleiste im installierten App-Fenster – nichts mehr unter Minimieren,
-      Maximieren, Schließen; alle Knöpfe sichtbar (auch im Hochformat bzw. halber Bildschirm)
+- [x] **0.8.1:** Werkzeugleiste im installierten App-Fenster – nichts mehr verdeckt
 - [ ] Im Unterricht unter verschiedenen Bedingungen: Handballen bei längeren Schreibpausen
       (reichen 0,5 s?), Druckstufen und Stärken
-- [ ] Vollbild: Gibt es in Edge „Automatischer Vollbildmodus“ als Websiteberechtigung? (Bisher
-      genügt ein Tippen im Präsentationsfenster – kein Problem)
+- [x] Vollbild: Edge bietet „Automatischer Vollbildmodus“ nicht an; ein Klick ins
+      Präsentationsfenster genügt – so belassen
 - [ ] Presenter-Fernbedienung – nur falls eine benutzt wird
 
 **Nur bei Bedarf**

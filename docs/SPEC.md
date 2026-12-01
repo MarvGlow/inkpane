@@ -204,10 +204,12 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   „von … bis …“); danach bietet das Seitenmenü jeder anderen Seite „Kopierte Seite(n) dahinter
   einfügen“ bzw. „davor einfügen“ an – mit Zeichnungen, als ein Schritt für Rückgängig. So
   wandert z. B. Seite 3 ohne langes Ziehen hinter Seite 100 („Ausschneiden“ = kopieren, einfügen,
-  Original löschen). Die Zwischenablage gilt innerhalb eines Dokuments; zwischen Tabs siehe
-  „Offene Fragen“
-- **Springen und Seitenzahlen:** Das Seitenfeld in der Werkzeugleiste („12 / 320“, Zahl
-  eintippen + Eingabe) gibt es schon. Ergänzt werden Strg+G (Seitenfeld fokussieren), eine
+  Original löschen). Die Zwischenablage gilt nur innerhalb eines Dokuments (zwischen Tabs ist
+  nicht geplant)
+- **Springen und Seitenzahlen:** Gewünscht ist: aktuelle und letzte Seite oben in der Leiste
+  sehen, die aktuelle Zahl antippen und überschreiben, um dorthin zu springen. Das Seitenfeld
+  („12 / 320“, Zahl eintippen + Eingabe) gibt es schon; in Etappe 8 wird es auffälliger
+  gestaltet (größer, deutlicher als antippbar erkennbar). Ergänzt werden Strg+G (Seitenfeld fokussieren), eine
   kurz eingeblendete Seitenzahl „12 / 320“ beim Scrollen und Blättern sowie Bild ↑/↓ bzw.
   Pfeiltasten wie gehabt
 - **Stift-Speicherplätze:** drei Speicherplätze in der Zeichenleiste, je mit Werkzeug (Stift
@@ -283,8 +285,8 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
   Koordinatensysteme kommen in Etappe 9 (siehe 3.12)
 - Schwarzbild per Taste: B und „.“ frieren derzeit ein (3.3). Sollen sie stattdessen das
   Schwarzbild schalten (so meinen es Presenter-Fernbedienungen)? Klären in Etappe 8
-- Seiten zwischen zwei geöffneten PDFs kopieren (Tab A → Tab B)? Beim Speichern müsste die
-  Seite aus dem anderen PDF übernommen werden – machbar, aber aufwendiger. Klären in Etappe 8
+- ~~Seiten zwischen zwei geöffneten PDFs kopieren?~~ Entschieden (01.12.2026): nicht nötig,
+  nicht geplant
 - Standardobjekte: Reicht Handschrift auf den Objekten, oder wird auch getippter Text gebraucht
   (Bildschirmtastatur)? Klären zu Beginn von Etappe 9
 - Etappe 9 ändert das Datenmodell (Objekte neben Strichen): dazu zu Beginn eine
