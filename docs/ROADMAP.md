@@ -232,12 +232,32 @@ Stand: 01.12.2026
   Stelle, Design Hell/Dunkel samt Neuladen. „Öffnen mit“ lässt sich nur in der installierten
   App prüfen (Manifest im Build kontrolliert)
 
+### Rückmeldung vom Surface (0.8.0, 01.12.2026) und Nachbesserung 0.8.1
+
+- Installation von GitHub Pages, „Öffnen mit“, zweite PDF als Tab, Speichern danach, Schärfe
+  bei hohem Zoom und Design: alles fehlerfrei
+- Präsentieren mit zweitem Bildschirm in anderem Format: einwandfrei, Text sauber und scharf;
+  Einfrieren bleibt über Dokumentwechsel und Minimieren hinweg bestehen (so gewollt)
+- Speichern (mehrere Fassungen, Kopien, bereits kommentierte PDFs): funktioniert sehr gut
+- Miniaturen mit dem Finger ziehen samt Mitscrollen am Rand: funktioniert. Gleichzeitig mit
+  einem zweiten Finger in der Leiste scrollen, während eine Miniatur gehalten wird, geht nicht
+  (siehe „Bekannte Grenzen“; für weite Wege kommt „Seite kopieren/einfügen“ in Etappe 8)
+- Pipette, Seitentaste (auch als Laser), „Mit Finger zeichnen“, „Alle Fenster schließen“: in
+  Ordnung. Handballen-Sperre bisher gut, Live-Test im Unterricht folgt
+- **Fehler:** Im installierten App-Fenster lagen Minimieren/Maximieren/Schließen von Windows über
+  den Knöpfen rechts in der Werkzeugleiste (Window Controls Overlay) → 0.8.1: Die Leiste lässt
+  rechts Platz für die Fensterknöpfe (`env(titlebar-area-*)`), der Schriftzug „Inkpane“ entfällt
+  dort bei schmalen Fenstern (Logo und Version bleiben). Im Browser mit 1368 px und simulierten
+  Fensterknöpfen geprüft: alles sichtbar, 76 px Luft
+- Neue Wünsche: Seite kopieren und an anderer Stelle einfügen (→ Etappe 8); Seitenzahlen und
+  „zu Seite springen“ (Seitenfeld in der Werkzeugleiste gibt es schon, Ergänzung siehe Etappe 8)
+
 ## Nächste Schritte
 
-1. **Offene Prüfungen auf dem Surface** abarbeiten (Liste unter „Noch zu prüfen“)
+1. **0.8.1 auf dem Surface prüfen** (Werkzeugleiste im App-Fenster), Live-Test im Unterricht
 2. **Etappe 8 – Bedienkomfort** (SPEC 3.11): zuletzt geöffnet, Hinweis auf vorhandene Kopie,
-   drei Stift-Speicherplätze, Präsentationsvorschau (Standard aus), Schwarz-/Weißbild, Lage der
-   Zeichenleiste, Seitendarstellung Hell/Dunkel/Wie Design
+   Seite kopieren/einfügen, Springen zu Seiten, drei Stift-Speicherplätze,
+   Präsentationsvorschau (Standard aus), Schwarz-/Weißbild, Lage der Zeichenleiste, Seitendarstellung Hell/Dunkel/Wie Design
 3. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
    (Lineatur, Millimeterpapier, Koordinatensysteme), Standardobjekte (Notizzettel,
    Aufgabe-Zettel, Schreibfeld, Gedanken- und Sprechblase); vorher Entscheidungsnotiz 004
@@ -249,6 +269,8 @@ Stand: 01.12.2026
   Die Zeichenebene bleibt auf 16 MP begrenzt (Striche dann etwas weicher); leere Seiten werden
   nicht nachgeschärft
 - „Öffnen mit“ funktioniert nur in der installierten App, nicht im normalen Browser-Tab
+- Miniatur ziehen und gleichzeitig mit einem zweiten Finger in der Seitenleiste scrollen geht
+  nicht; die Leiste scrollt nur, wenn die Miniatur an den oberen bzw. unteren Rand gezogen wird
 - „Breite einpassen“ richtet sich nach der breitesten Seite des Dokuments
 - Passwortgeschützte PDFs werden mit Hinweis abgelehnt
 - Messungen im ausgeblendeten Browser-Bereich von Claude sind unbrauchbar: Dort feuert
@@ -278,42 +300,15 @@ Stand: 01.12.2026
 
 ## Noch zu prüfen
 
-Gesammelt am 01.12.2026, nach Wichtigkeit. Erledigtes bitte abhaken bzw. hier löschen.
+Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-**Installation und Etappe 7 (0.8.0)**
-
-- [ ] App von `https://marvglow.github.io/inkpane/` neu installieren (Dateizuordnung kommt
-      nur mit Neuinstallation sicher an)
-- [ ] Explorer: Rechtsklick auf PDF → „Öffnen mit“ → Inkpane (Edge fragt einmal nach)
-- [ ] Zweite PDF bei laufendem Inkpane öffnen → erscheint als Tab, kein zweites Fenster
-- [ ] Danach Strg+S → Kopie liegt neben dem Original
-- [ ] Zoom 300–500 % auf einer Textseite → nach kurzer Pause scharf
-- [ ] Design Hell/Dunkel/Wie Windows im App-Fenster, Titelleiste passt sich an
-
-**Präsentieren mit Smartboard bzw. Beamer**
-
-- [ ] Vollbild: Gibt es in Edge „Automatischer Vollbildmodus“ als Websiteberechtigung?
-      Sonst genügt ein Tippen im Präsentationsfenster
-- [ ] Schärfe auf dem Smartboard (Text, dünne Striche)
-- [ ] Stift stockt nicht beim Blättern der Präsentation (`noopener` = eigener Prozess?
-      Edge-Task-Manager mit Umschalt+Esc)
+- [ ] **0.8.1:** Werkzeugleiste im installierten App-Fenster – nichts mehr unter Minimieren,
+      Maximieren, Schließen; alle Knöpfe sichtbar (auch im Hochformat bzw. halber Bildschirm)
+- [ ] Im Unterricht unter verschiedenen Bedingungen: Handballen bei längeren Schreibpausen
+      (reichen 0,5 s?), Druckstufen und Stärken
+- [ ] Vollbild: Gibt es in Edge „Automatischer Vollbildmodus“ als Websiteberechtigung? (Bisher
+      genügt ein Tippen im Präsentationsfenster – kein Problem)
 - [ ] Presenter-Fernbedienung – nur falls eine benutzt wird
-
-**Speichern**
-
-- [ ] Speichern-Dialog startet im Ordner des Originals, danach Strg+S ohne Dialog
-- [ ] Kopie in Edge und ggf. Acrobat ansehen (Striche, Textmarker, Seitenfolge)
-- [ ] Kopie wieder in Inkpane öffnen und weiterzeichnen (nichts doppelt)
-- [ ] Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
-
-**Seiten und Zeichnen**
-
-- [ ] Miniaturen mit dem Finger ziehen: langes Drücken, Mitscrollen am Rand
-- [ ] Pipette: Knopf in der Zeichenleiste und Pipette im Farbdialog
-- [ ] Seitentaste als Laserpointer (Einstellungen), „Mit Finger zeichnen“
-- [ ] „Alle Fenster schließen“ im installierten App-Fenster
-- [ ] Im Unterricht: Handballen bei längeren Schreibpausen (reichen 0,5 s?), Druckstufen und
-      Stärken
 
 **Nur bei Bedarf**
 

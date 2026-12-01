@@ -122,6 +122,9 @@ body {
   min-height: calc(var(--touch) + 8px);
   padding: 4px 12px;
   padding-left: max(12px, env(titlebar-area-x, 0px));
+  /* Installierte App (Window Controls Overlay): rechts liegen Minimieren, Maximieren und
+     Schließen von Windows über der Leiste – dort Platz lassen. Ohne Overlay gilt 12px. */
+  padding-right: max(12px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px));
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   app-region: drag;
@@ -1370,5 +1373,13 @@ body {
 
   .toolbar > .btn-tool {
     padding: 0 10px;
+  }
+}
+
+/* Installierte App mit Fensterknöpfen in der Leiste: Schriftzug „Inkpane“ weglassen (Logo und
+   Version bleiben), damit alles neben die Fensterknöpfe passt */
+@media (display-mode: window-controls-overlay) and (max-width: 1560px) {
+  .toolbar h1 {
+    display: none;
   }
 }

@@ -200,6 +200,16 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Zeichnungen vom … – Kopie öffnen?“ (Kopie öffnen / Original zeigen). Es wird **nicht** auf dem
   Rechner gesucht; erkannt werden nur Kopien, die mit dieser Inkpane-Installation gespeichert
   wurden. Ist die Kopie inzwischen verschoben oder gelöscht, entfällt der Hinweis
+- **Seite kopieren und einfügen:** Im Seitenmenü „Seite kopieren“ (auch mehrere Seiten
+  „von … bis …“); danach bietet das Seitenmenü jeder anderen Seite „Kopierte Seite(n) dahinter
+  einfügen“ bzw. „davor einfügen“ an – mit Zeichnungen, als ein Schritt für Rückgängig. So
+  wandert z. B. Seite 3 ohne langes Ziehen hinter Seite 100 („Ausschneiden“ = kopieren, einfügen,
+  Original löschen). Die Zwischenablage gilt innerhalb eines Dokuments; zwischen Tabs siehe
+  „Offene Fragen“
+- **Springen und Seitenzahlen:** Das Seitenfeld in der Werkzeugleiste („12 / 320“, Zahl
+  eintippen + Eingabe) gibt es schon. Ergänzt werden Strg+G (Seitenfeld fokussieren), eine
+  kurz eingeblendete Seitenzahl „12 / 320“ beim Scrollen und Blättern sowie Bild ↑/↓ bzw.
+  Pfeiltasten wie gehabt
 - **Stift-Speicherplätze:** drei Speicherplätze in der Zeichenleiste, je mit Werkzeug (Stift
   oder Textmarker), Farbe, Stärke und Druckstufe. Antippen wählt den Stift, langes Drücken
   belegt den Platz mit der aktuellen Einstellung. Gemerkt lokal in Inkpane für alle Dokumente
@@ -273,6 +283,8 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
   Koordinatensysteme kommen in Etappe 9 (siehe 3.12)
 - Schwarzbild per Taste: B und „.“ frieren derzeit ein (3.3). Sollen sie stattdessen das
   Schwarzbild schalten (so meinen es Presenter-Fernbedienungen)? Klären in Etappe 8
+- Seiten zwischen zwei geöffneten PDFs kopieren (Tab A → Tab B)? Beim Speichern müsste die
+  Seite aus dem anderen PDF übernommen werden – machbar, aber aufwendiger. Klären in Etappe 8
 - Standardobjekte: Reicht Handschrift auf den Objekten, oder wird auch getippter Text gebraucht
   (Bildschirmtastatur)? Klären zu Beginn von Etappe 9
 - Etappe 9 ändert das Datenmodell (Objekte neben Strichen): dazu zu Beginn eine

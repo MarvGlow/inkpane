@@ -3,6 +3,14 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.8.1] – 01.12.2026
+
+### Behoben
+
+- Im installierten App-Fenster lagen Minimieren, Maximieren und Schließen von Windows über den
+  Knöpfen rechts in der Werkzeugleiste. Die Leiste lässt dort jetzt Platz; bei schmalen
+  Fenstern entfällt dafür der Schriftzug „Inkpane“ (Logo und Version bleiben)
+
 ## [0.8.0] – 01.12.2026 – Etappe 7: Feinschliff
 
 ### Hinzugefügt
