@@ -1,6 +1,7 @@
 import { h } from './dom';
 import { icon } from './icons';
 import { detectCapabilities } from './capabilities';
+import { createBrowserNotice } from './browser-check';
 import { createPenTest } from '../ink/pen-test';
 import { offlineStatusText, type OfflineState } from '../pwa/status';
 
@@ -84,6 +85,9 @@ export function createShell(root: HTMLElement): Shell {
 
   const workspace = h('main', { class: 'workspace' }, sidebar, viewerHost, emptyState);
 
+  // Hinweis, wenn Inkpane nicht in Edge (bzw. Chromium) läuft – eigene Zeile unter der Werkzeugleiste
+  const browserNotice = createBrowserNotice();
+  root.classList.toggle('has-browser-notice', browserNotice !== null);
   root.replaceChildren(
     h(
       'header',
@@ -97,6 +101,7 @@ export function createShell(root: HTMLElement): Shell {
       h('div', { class: 'toolbar-spacer' }),
       presentHost,
     ),
+    ...(browserNotice ? [browserNotice] : []),
     inkbarHost,
     tabbarHost,
     workspace,

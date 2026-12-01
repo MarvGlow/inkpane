@@ -2,8 +2,9 @@ import { h } from '../app/dom';
 
 /**
  * Stift-Diagnose: misst, was beim Aufsetzen ankommt. Verzerrte kleine Buchstaben (o, a, e, 2, z)
- * deuten darauf hin, dass zwischen dem Aufsetzen und den ersten Bewegungen Messpunkte fehlen
- * (Windows bzw. der Browser warten, bis der Stift eine Mindeststrecke zurückgelegt hat).
+ * deuten darauf hin, dass zwischen dem Aufsetzen und den ersten Bewegungen Messpunkte fehlen.
+ * Gemessen auf dem Surface: Firefox liefert die ersten ca. 10 px eines Strichs nicht aus, Edge
+ * schon (erste Bewegung nach 0–10 ms, unter 2 px vom Aufsetzpunkt).
  *
  * In der Seitenansicht nur aktiv mit `?pendebug=1` in der Adresse; im Stifttest immer.
  */
@@ -15,7 +16,8 @@ export const PEN_DEBUG = flag('pendebug');
  * - `none`: Scrollen immer gesperrt (Finger scrollen nicht)
  * - `pan`: `pan-x pan-y`, Sperre nie aktiv (der Handballen kann scrollen)
  * - `auto`: Standard des Browsers
- * Zum Vergleich, ob Edge die ersten Stiftpunkte je nach `touch-action` zurückhält.
+ * Zum Vergleich, ob der Browser die ersten Stiftpunkte je nach `touch-action` zurückhält
+ * (Ergebnis: nein; mit `pan`/`auto` verschiebt der Stift aber die Seite).
  */
 export const FORCED_TOUCH_ACTION = forcedTouchAction(param('touchaction'));
 

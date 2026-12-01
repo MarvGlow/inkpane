@@ -61,6 +61,38 @@ body {
   height: 100%;
 }
 
+#app.has-browser-notice {
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+}
+
+/* Hinweis, wenn Inkpane nicht in Edge läuft (app/browser-check.ts) */
+.browser-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #fef3c7;
+  color: #78350f;
+  border-bottom: 1px solid #f59e0b;
+  font-size: 0.9rem;
+}
+
+.browser-notice p {
+  flex: 1;
+  margin: 0;
+}
+
+.browser-notice .browser-notice-close {
+  flex: none;
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
 [hidden] {
   display: none !important;
 }

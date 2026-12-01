@@ -3,13 +3,27 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.6.4] – 01.12.2026
+
+### Hinzugefügt
+
+- Hinweis unter der Werkzeugleiste, wenn Inkpane nicht in Edge bzw. einem Chromium-Browser läuft
+  (z. B. Firefox): Dort fehlen die ersten Millimeter jedes Stiftstrichs, Speichern neben dem
+  Original und die Wahl des Beamer-Bildschirms. Lässt sich für die Sitzung ausblenden
+
+### Klargestellt
+
+- Die verzerrten kleinen Buchstaben (o, a, e, 2, z) kamen von **Firefox**: Er liefert die ersten
+  ca. 10 px eines Stiftstrichs nicht aus. In Edge tritt das nicht auf (gemessen mit der
+  Stift-Diagnose aus 0.6.2). Die Glättungsgrenze aus 0.6.1 bleibt trotzdem sinnvoll
+
 ## [0.6.3] – 01.12.2026
 
 ### Hinzugefügt
 
 - Testschalter `?touchaction=pan` bzw. `?touchaction=auto` (neben `none`): legt `touch-action`
   der Seitenansicht und der Stifttest-Fläche fest, ohne Umschalten durch die Handballen-Sperre.
-  Zum Vergleich, ob Edge die ersten Stiftpunkte je nach `touch-action` zurückhält
+  Zum Vergleich, ob der Browser die ersten Stiftpunkte je nach `touch-action` zurückhält
 
 ## [0.6.2] – 01.12.2026
 
@@ -27,8 +41,9 @@ Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 
 ### Behoben
 
-- Kleine Schleifen (o, a, e) wurden beim Schreiben zu einem gebogenen Strich verzerrt, wenn
-  der Stift nur wenige Messpunkte lieferte: Die Glättung verschiebt Punkte jetzt höchstens
+- Kleine Schleifen (o, a, e) konnten zu einem gebogenen Strich verzerrt werden, wenn der Stift
+  nur wenige Messpunkte lieferte (die im Alltag beobachtete Verzerrung kam jedoch von Firefox,
+  siehe 0.6.4): Die Glättung verschiebt Punkte jetzt höchstens
   um 0,15 mm – genug gegen Zittern, ohne kleine Buchstaben zu verformen. Kein zusätzlicher
   Rechenaufwand beim Zeichnen
 - Langes Drücken mit dem Stift öffnete das Seitenmenü nicht (Windows meldet es nicht

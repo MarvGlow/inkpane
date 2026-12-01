@@ -20,6 +20,7 @@ index.html ──► src/main.ts
                  │    ├─ app/recovery-list.ts  leere Ansicht: nicht gespeicherte Änderungen
                  │    ├─ app/page-menu.ts   Seitenmenü (duplizieren, leere Seite, verschieben, löschen)
                  │    ├─ app/long-press.ts  langes Drücken mit Stift/Finger erkennen
+                 │    ├─ app/browser-check.ts Hinweis, wenn nicht in Edge/Chromium (z. B. Firefox)
                  │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)

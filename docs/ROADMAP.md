@@ -160,7 +160,8 @@ Stand: 01.12.2026
   „Gedrückt halten zum Rechtsklicken“ spielt keine Rolle. Die Glättungsgrenze aus 0.6.1 bleibt
   (schadet nicht, hält sehr kleine Schleifen rund)
 - Die Stift-Diagnose bleibt drin (Stifttest, `?pendebug=1`, `?touchaction=…`), falls das
-  Schriftbild im Alltag auffällt. Inkpane immer in Edge öffnen bzw. als Edge-App installieren
+  Schriftbild im Alltag auffällt. Inkpane immer in Edge öffnen bzw. als Edge-App installieren;
+  seit 0.6.4 zeigt Inkpane in Firefox/Safari einen Hinweis unter der Werkzeugleiste
 
 ## Nächste Schritte
 
