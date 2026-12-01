@@ -10,7 +10,7 @@ Stand: 01.12.2026
 | 3 | Präsentieren | ✅ abgeschlossen (01.12.2026), Prüfung auf Surface und Smartboard steht aus |
 | 4 | Speichern | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
-| 6 | Extras | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
+| 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
 | 7 | Feinschliff | ⏳ als Nächstes |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -201,14 +201,21 @@ Stand: 01.12.2026
   je Bewegung)
 - „Schließen“ steht jetzt zwischen „Speichern“ und „Seite“; „Inkpane beenden“ heißt „Alle
   Fenster schließen“; Symbole für Einfrieren (Schneeflocke) und Einstellungen (Zahnrad) neu
-- Offen: ob im Unterricht eine Presenter-Fernbedienung (Funk-Klicker zum Weiterblättern)
-  benutzt wird; die Tasten B und „.“ bleiben als Kürzel für Einfrieren erhalten
+- Derzeit wird keine Presenter-Fernbedienung (Funk-Klicker) benutzt; Rückmeldung folgt, falls
+  doch (keine Priorität). Die Tasten B und „.“ bleiben als Kürzel für Einfrieren erhalten
+
+### Rückmeldung vom Surface (0.7.1, 01.12.2026)
+
+- Radieren läuft einwandfrei und flüssig
+- Neue Laserspur wesentlich besser
+- Neue Symbole gut; die Pipette bekam daraufhin ebenfalls ein neues Symbol (0.7.2)
+- Schreiben angenehm, sonst keine Auffälligkeiten
 
 ## Nächste Schritte
 
-1. **0.7.1 auf dem Surface prüfen:** Radieren über mehrere Bereiche auf einer vollen Seite,
-   Laserspur, neue Symbole; außerdem noch offen: Seitentaste als Laser, „Alle Fenster
-   schließen“ im installierten App-Fenster, „Mit Finger zeichnen“
+1. **Restpunkte Etappe 6 (bei Gelegenheit):** Seitentaste als Laser, „Alle Fenster
+   schließen“ im installierten App-Fenster, „Mit Finger zeichnen“; Presenter-Fernbedienung
+   nur, falls eine benutzt wird
 2. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
    `https://marvglow.github.io/inkpane/` installieren, mit Smartboard/Beamer präsentieren
    (siehe „Noch zu prüfen“); Speichern: Dialog startet im Ordner des Originals, Strg+S danach

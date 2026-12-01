@@ -3,6 +3,12 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.7.2] – 01.12.2026
+
+### Geändert
+
+- Neues Symbol für die Pipette (Farbe vom Bildschirm aufnehmen)
+
 ## [0.7.1] – 01.12.2026
 
 ### Behoben
