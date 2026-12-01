@@ -21,6 +21,14 @@ import { RecoveryList } from './recovery-list';
 import { PageMenu } from './page-menu';
 import { documentPages, type PageSet } from '../pdf/pages';
 import type { BlankBackground } from '../pdf/page-source';
+import { AppSettingsStore } from './app-settings';
+import { SettingsDialog } from './settings-dialog';
+import { askUnsaved } from './dialog';
+import { LaserLayer } from '../ink/laser';
+import type { Tool } from '../ink/tools';
+
+/** Einbuchstabige Tastenkürzel für die Werkzeuge (deutsch: Stift, Textmarker, Radierer, Laser, Hand) */
+const TOOL_KEYS: Record<string, Tool> = { s: 'pen', t: 'highlighter', r: 'eraser', l: 'laser', h: 'hand' };
 
 interface OpenTab {
   id: string;
@@ -45,6 +53,11 @@ export class Workspace {
   private readonly presenter: Presenter;
   private readonly recoveryList: RecoveryList;
   private readonly pageMenu: PageMenu;
+  private readonly app = new AppSettingsStore();
+  private readonly settingsDialog: SettingsDialog;
+  /** Laserpointer in der Bedienansicht (über der Seitenansicht) und Seite, auf der er ist */
+  private readonly laser: LaserLayer;
+  private laserPage = -1;
   private sidebarOpen = window.matchMedia('(min-width: 900px)').matches;
 
   constructor(private readonly shell: Shell) {
@@ -91,14 +104,30 @@ export class Workspace {
     this.presenter = new Presenter({
       notify: (message, kind) => showToast(message, kind, 8000),
       key: (key) => {
+        if (this.presentKey(key)) return;
         const viewer = this.tabs.active?.viewer;
         if (viewer) this.navigate(viewer, key);
       },
     });
     shell.presentHost.append(new PresentControls(this.presenter, shell.workspace).element);
 
+    this.settingsDialog = new SettingsDialog(this.app);
+    this.laser = new LaserLayer((x, y) => this.laserToScreen(x, y), 'laser-canvas');
+    this.laser.setColor(this.app.settings.laserColor);
+    shell.viewerHost.append(this.laser.canvas);
+    this.app.onChange((settings) => {
+      for (const tab of this.tabs.all) tab.ink.setHistoryLimit(settings.historyLimit);
+      this.laser.setColor(settings.laserColor);
+    });
+
     for (const button of shell.openButtons) button.addEventListener('click', () => void this.pickAndOpen());
     shell.saveButton.addEventListener('click', () => void this.saveActive());
+    shell.closeButton.addEventListener('click', () => {
+      const tab = this.tabs.active;
+      if (tab) void this.close(tab.id);
+    });
+    shell.settingsButton.addEventListener('click', () => this.settingsDialog.open());
+    shell.quitButton.addEventListener('click', () => void this.quit());
     this.recoveryList = new RecoveryList(shell.recoveryHost, (source) => void this.open(source));
     installFileDrop(shell.dropOverlay, (result) => void this.openResult(result));
     window.addEventListener('keydown', (event) => this.handleKey(event));
@@ -159,7 +188,7 @@ export class Workspace {
     }
 
     const scheduler = new RenderScheduler((error) => console.error('Rendern fehlgeschlagen', error));
-    const ink = new InkDocument(doc.pageCount);
+    const ink = new InkDocument(doc.pageCount, this.app.settings.historyLimit);
     const pages = documentPages(doc, ink);
     const viewer = new DocumentViewer(doc, pages, scheduler);
     const thumbs = new ThumbnailStrip(doc, pages, ink, scheduler, {
@@ -189,7 +218,21 @@ export class Workspace {
       if (this.tabs.active === tab) thumbs.setCurrent(viewer.state.page, true);
     });
     viewer.onPagesShown((first, last) => overlay.sync(first, last));
-    const pen = new PenInput(viewer, overlay, ink, this.tools);
+    const pen = new PenInput(viewer, overlay, ink, this.tools, this.app, {
+      move: (page, x, y) => {
+        if (this.tabs.active !== tab) return;
+        if (page !== this.laserPage) this.laser.clear();
+        this.laserPage = page;
+        this.laser.move(x, y);
+        this.presenter.laser(page, { x, y }, this.app.settings.laserColor);
+      },
+      hide: () => {
+        this.laser.hide();
+        if (this.laserPage >= 0) this.presenter.laser(this.laserPage, null, this.app.settings.laserColor);
+      },
+    });
+    // Laserspur wandert beim Scrollen mit
+    viewer.element.addEventListener('scroll', () => this.laser.refresh(), { passive: true });
     const persistence = new DocumentPersistence(doc, ink, (message, kind, action) => showToast(message, kind, 6000, action));
     const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, pages, overlay, pen, persistence };
     let wasDirty = false;
@@ -225,27 +268,31 @@ export class Workspace {
     this.showActive();
   }
 
-  async close(id: string): Promise<void> {
+  /**
+   * Schließt ein Dokument. Bei ungespeicherten Änderungen fragt ein Dialog: Speichern (Kopie),
+   * Nicht speichern oder Abbrechen. Gibt zurück, ob geschlossen wurde.
+   */
+  async close(id: string, ask = true): Promise<boolean> {
     const target = this.tabs.all.find((t) => t.id === id);
-    if (
-      target &&
-      target.ink.dirty &&
-      !window.confirm(`„${target.doc.name}“ enthält ungespeicherte Änderungen (Zeichnungen oder Seiten). Ohne Speichern schließen?`)
-    ) {
-      return;
+    if (target?.persistence.isSaving) {
+      showToast('Bitte warten, bis das Speichern abgeschlossen ist.');
+      return false;
+    }
+    if (target && ask && target.ink.dirty) {
+      this.activate(target.id);
+      const choice = await askUnsaved([target.doc.name], 'document');
+      if (choice === 'cancel') return false;
+      if (choice === 'save' && !(await this.saveTab(target))) return false;
     }
     if (target) {
-      if (target.persistence.isSaving) {
-        showToast('Bitte warten, bis das Speichern abgeschlossen ist.');
-        return;
-      }
       target.persistence.discard();
       target.persistence.destroy();
     }
     const wasActive = this.tabs.active?.id === id;
     if (wasActive) this.deactivateCurrent();
     const tab = this.tabs.remove(id);
-    if (!tab) return;
+    if (!tab) return false;
+    if (wasActive) this.laser.clear();
     tab.pen.destroy();
     tab.overlay.destroy();
     tab.viewer.destroy();
@@ -254,6 +301,75 @@ export class Workspace {
     this.showActive();
     this.presenter.forgetDocument(tab.id);
     await tab.doc.destroy();
+    return true;
+  }
+
+  /**
+   * Inkpane beenden: Bei ungespeicherten Änderungen fragt ein Dialog (alle speichern, nicht
+   * speichern, abbrechen). Danach werden Präsentation und Fenster geschlossen.
+   */
+  async quit(): Promise<void> {
+    if (this.tabs.all.some((t) => t.persistence.isSaving)) {
+      showToast('Bitte warten, bis das Speichern abgeschlossen ist.');
+      return;
+    }
+    const dirty = this.tabs.all.filter((t) => t.ink.dirty);
+    if (dirty.length > 0) {
+      const choice = await askUnsaved(
+        dirty.map((t) => t.doc.name),
+        'app',
+      );
+      if (choice === 'cancel') return;
+      if (choice === 'save') {
+        for (const tab of dirty) {
+          this.activate(tab.id);
+          if (!(await this.saveTab(tab))) return; // Abgebrochen oder Fehler: Inkpane bleibt offen
+        }
+      }
+    }
+    for (const tab of [...this.tabs.all]) await this.close(tab.id, false);
+    this.presenter.stop();
+    window.close();
+    // Ein Browser-Tab, den nicht Inkpane geöffnet hat, darf sich nicht selbst schließen
+    window.setTimeout(() => {
+      if (!window.closed) showToast('Alle Dokumente sind geschlossen. Das Fenster kann jetzt geschlossen werden.', 'info', 8000);
+    }, 300);
+  }
+
+  /** Speichert ein Dokument; gibt zurück, ob es danach gespeichert ist. */
+  private async saveTab(tab: OpenTab): Promise<boolean> {
+    const outcome = await tab.persistence.save();
+    if (outcome.status === 'saved') showToast(`Gespeichert als „${outcome.fileName}“.`);
+    else if (outcome.status === 'failed') showToast(outcome.message, 'error', 8000);
+    return outcome.status === 'saved' && !tab.ink.dirty;
+  }
+
+  /** Laserpointer: PDF-Punkte der Seite → CSS-Pixel relativ zum Laser-Canvas. */
+  private laserToScreen(x: number, y: number): { x: number; y: number } | null {
+    const viewer = this.tabs.active?.viewer;
+    const slot = viewer?.pageElement(this.laserPage);
+    if (!viewer || !slot) return null;
+    const rect = slot.getBoundingClientRect();
+    const host = this.laser.canvas.getBoundingClientRect();
+    const widthPt = viewer.pageCssSize(this.laserPage).width / viewer.cssPerPoint(this.laserPage);
+    const k = widthPt > 0 ? rect.width / widthPt : 1;
+    return { x: rect.left - host.left + x * k, y: rect.top - host.top + y * k };
+  }
+
+  /** Tasten der Präsentation (auch aus dem Präsentationsfenster); gibt zurück, ob verwendet. */
+  private presentKey(key: string): boolean {
+    if (['f', 'F', 'b', 'B', '.'].includes(key)) {
+      if (this.presenter.state.status !== 'on') return false;
+      this.presenter.toggleFreeze();
+      return true;
+    }
+    if (key === 'a' || key === 'A') {
+      this.presenter.cycleFit();
+      const labels = { page: 'Ganze Seite', width: 'Breite', view: 'Ausschnitt (folgt Zoom und Scrollen)' } as const;
+      showToast(`Präsentation: ${labels[this.presenter.state.settings.fit]}`, 'info', 2500);
+      return true;
+    }
+    return false;
   }
 
   /** Dieselbe Datei nicht doppelt öffnen, sondern ihren Tab zeigen. */
@@ -269,6 +385,7 @@ export class Workspace {
   private deactivateCurrent(): void {
     const tab = this.tabs.active;
     if (!tab) return;
+    this.laser.clear();
     tab.viewer.setActive(false);
     tab.thumbs.setActive(false);
     tab.viewer.element.hidden = true;
@@ -330,9 +447,7 @@ export class Workspace {
     const button = this.shell.saveButton;
     button.classList.add('saving');
     try {
-      const outcome = await tab.persistence.save();
-      if (outcome.status === 'saved') showToast(`Gespeichert als „${outcome.fileName}“.`);
-      else if (outcome.status === 'failed') showToast(outcome.message, 'error', 8000);
+      await this.saveTab(tab);
     } finally {
       button.classList.remove('saving');
     }
@@ -342,6 +457,7 @@ export class Workspace {
     const tab = this.tabs.active;
     this.renderTabs();
     this.shell.saveButton.disabled = tab === null;
+    this.shell.closeButton.disabled = tab === null;
     this.pageMenu.setEnabled(tab !== null);
     if (tab === null) void this.recoveryList.refresh();
     this.shell.emptyState.hidden = tab !== null;
@@ -365,7 +481,19 @@ export class Workspace {
   }
 
   private handleKey(event: KeyboardEvent): void {
+    // Ein offener Dialog (Einstellungen, Speichern-Frage) bekommt die Tasten für sich
+    if (document.querySelector('dialog[open]')) return;
     const ctrl = event.ctrlKey || event.metaKey;
+    if (event.key === 'F1') {
+      event.preventDefault();
+      this.settingsDialog.open('shortcuts');
+      return;
+    }
+    if (event.key === 'F5' && !ctrl) {
+      event.preventDefault(); // nicht neu laden
+      if (this.presenter.state.status === 'off') void this.presenter.start();
+      return;
+    }
     if (ctrl && event.key.toLowerCase() === 'o') {
       event.preventDefault();
       void this.pickAndOpen();
@@ -405,7 +533,18 @@ export class Workspace {
       return;
     }
 
-    if (!viewer || ctrl || event.altKey || inField) return;
+    if (ctrl || event.altKey || inField) return;
+    if (this.presentKey(event.key)) {
+      event.preventDefault();
+      return;
+    }
+    const tool = event.shiftKey ? undefined : TOOL_KEYS[event.key.toLowerCase()];
+    if (tool && this.tabs.active) {
+      event.preventDefault();
+      this.tools.update({ tool });
+      return;
+    }
+    if (!viewer) return;
     if (this.navigate(viewer, event.key)) event.preventDefault();
   }
 

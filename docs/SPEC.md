@@ -1,6 +1,6 @@
 # Inkpane – Spezifikation
 
-Stand: 01.12.2026 · Version der Spezifikation: 0.5
+Stand: 01.12.2026 · Version der Spezifikation: 0.6
 
 ## 1. Ziel
 
@@ -27,6 +27,9 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Tabs erscheinen **nie** im Präsentationsfenster
 - Flüssiges Scrollen und Blättern; Seitenübersicht als Miniaturen
 - Große PDFs: nur sichtbare Seiten rendern, gerenderte Seiten zwischenspeichern
+- **Schließen und Beenden:** Knopf „Schließen“ (bzw. × am Tab) schließt das aktive Dokument,
+  Knopf „Inkpane beenden“ schließt alle Dokumente, die Präsentation und das App-Fenster. Bei
+  ungespeicherten Änderungen fragt ein Dialog: Speichern (Kopie) / Nicht speichern / Abbrechen
 
 ### 3.2 Bedienansicht und Präsentationsfenster
 
@@ -48,6 +51,10 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Die Präsentation wird in voller Bildschirmauflösung gerendert (Pixeldichte berücksichtigen),
   damit Text auch auf großen Displays scharf ist
 - Breite einpassen (für hochkante Seiten), Ansicht folgt dann dem Scrollen innerhalb der Seite
+- **Ausschnitt** (Präsentations-Zoom): Das Präsentationsfenster zeigt den sichtbaren Bereich der
+  Bedienansicht, so groß wie möglich, und folgt Zoom und Scrollen; der sichtbare Teil wird kurz
+  danach in voller Bildschirmauflösung nachgerendert. Umschalten im Popover der Präsentation
+  oder mit der Taste A (Ganze Seite → Breite → Ausschnitt)
 - Präsentationsfenster zeigt **keine** Werkzeugleisten, Tabs, Miniaturen oder Mauszeiger
 
 ### 3.3 Einfrieren
@@ -57,7 +64,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   auch in anderen Tabs
 - Knopf „Freigeben“: Das Präsentationsfenster springt zur aktuellen Ansicht der Bedienansicht
 - Eingefrorener Zustand ist in der Bedienansicht deutlich sichtbar (z. B. farbiger Rahmen)
-- Optional: Tastenkürzel zum Einfrieren/Freigeben (mit den Tastenkürzeln in Etappe 6)
+- Tastenkürzel F; die Tasten B und „.“ (senden Presenter-Fernbedienungen für „Bild schwarz“)
+  frieren ebenfalls ein bzw. geben frei – auch wenn das Präsentationsfenster den Fokus hat
 
 ### 3.4 Zeichenwerkzeuge
 
@@ -76,11 +84,15 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Striche ganz entfernen, Standard) oder **Teilweise** (nur den berührten Teil entfernen, der
   Strich zerfällt in Teilstücke). Automatisch aktiv beim Umdrehen des Stifts (Radierer-Ende);
   es gilt der gewählte Modus. Ein Kreis zeigt Lage und Wirkradius des Radierers
-- **Laserpointer:** leuchtender Punkt mit kurzer Nachleuchtspur, wird nicht gespeichert, ist im
-  Präsentationsfenster sichtbar
-- **Zoom:** Zwei-Finger-Zoom in der Bedienansicht; Lupen-/Zoomfunktion, die einen Ausschnitt
-  auch im Präsentationsfenster vergrößert zeigt
-- **Seitentaste des Stifts:** frei belegbar (Standard: Radierer, solange gedrückt)
+- **Laserpointer:** eigenes Werkzeug (Taste L): leuchtender Punkt mit kurzer Nachleuchtspur
+  (ca. 0,4 s), erscheint beim **Schweben** des Stifts und beim Aufsetzen (Maus: bei Bewegung),
+  wird nicht gespeichert und ist kein Schritt für Rückgängig; im Präsentationsfenster an
+  derselben Stelle der Seite sichtbar (auch im Modus „Ausschnitt“ und auf der eingefrorenen
+  Seite). Farbe Rot, Grün oder Magenta (Einstellungen)
+- **Zoom:** Zwei-Finger-Zoom in der Bedienansicht; im Präsentationsfenster über den
+  Einpassmodus „Ausschnitt“ (siehe 3.2)
+- **Seitentaste des Stifts:** belegbar in den Einstellungen – Radierer (Standard),
+  Laserpointer oder ohne Funktion; wirkt, solange gedrückt. Das Radierer-Ende radiert immer
 - **Ansehen (Hand):** Werkzeug ohne Zeichnen; Stift und Maus verschieben damit den Ausschnitt
   (Finger scrollen ohnehin)
 - **Stifttasten (auf dem Surface geprüft, 30.11.2026):**
@@ -101,7 +113,10 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   werden ignoriert. Die Sperre endet ca. 0,5 s nach der letzten Stiftbewegung, damit Finger
   kurz nach dem Zeichnen wieder scrollen und zoomen. Eine laufende Finger-Geste bricht der
   Stift nicht ab; ein Nachschwingen des Scrollens stoppt er
-- Optional: Einstellung „Mit Finger zeichnen“ für den Notfall
+- Einstellung **„Mit Finger zeichnen“** für den Notfall ohne Stift: Ein Finger zeichnet (bzw.
+  radiert/zeigt mit dem Laser, je nach Werkzeug), zwei Finger verschieben und zoomen; ein
+  zweiter Finger bricht den gerade entstehenden Strich ab. Beim Hand-Werkzeug scrollt der
+  Finger wie gewohnt. Ist der Stift aktiv, zeichnen Finger nicht (Handballen)
 
 ### 3.6 Rückgängig und Wiederholen
 
@@ -146,7 +161,10 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Automatisches Zwischenspeichern (lokal in der App), damit bei Absturz nichts verloren geht;
   beim erneuten Öffnen werden ungespeicherte Zeichnungen wiederhergestellt (verwerfbar), die
   leere Ansicht listet sie auf
-- Ungespeicherte Zeichnungen sind am Tab markiert; Schließen fragt nur dann nach
+- Ungespeicherte Zeichnungen sind am Tab markiert; Schließen fragt nur dann nach (Speichern /
+  Nicht speichern / Abbrechen, siehe 3.1)
+- Fehlt der gemerkte Speicherort einer Datei mit ungespeicherten Änderungen (z. B. per Drag &
+  Drop aus der Download-Liste geöffnet), bietet die leere Ansicht „Datei suchen …“ an
 - Speichern über Knopf und Strg+S
 
 ### 3.9 Offline und Installation
@@ -156,6 +174,15 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Ausgeliefert über **GitHub Pages** (`https://marvglow.github.io/inkpane/`); Internet nur für
   Installation und Updates (siehe `decisions/002-github-pages.md`)
 - Alle Bibliotheken, der PDF.js-Worker und Schriften werden mitgeliefert, nichts aus dem Netz
+
+### 3.10 Einstellungen und Tastenkürzel
+
+- Dialog „Einstellungen“ (Zahnrad rechts oben, F1): Rückgängig-Schritte (10–50), Seitentaste,
+  Laserfarbe, „Mit Finger zeichnen“ und eine Übersicht der Tastenkürzel; lokal gemerkt
+- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, R Radierer, L Laserpointer,
+  H Hand; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
+  F5 Präsentieren; F, B, „.“ Einfrieren/Freigeben; A Einpassen wechseln; F1 Übersicht.
+  Einbuchstabige Kürzel wirken nicht in Eingabefeldern
 
 ## 4. Nicht-funktionale Anforderungen
 
@@ -181,7 +208,9 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
 
 ## 6. Offene Fragen
 
-- Soll der Laserpointer automatisch beim Hover des Stifts erscheinen oder nur als Werkzeug?
-- Gewünschte Tastenkürzel (z. B. für Presenter-Fernbedienungen: Pfeiltasten, Bild auf/ab)?
+- ~~Laserpointer beim Hover oder als Werkzeug?~~ Entschieden (Etappe 6): als Werkzeug (bzw.
+  Seitentaste); mit diesem Werkzeug erscheint er auch beim Schweben des Stifts
+- ~~Tastenkürzel?~~ Entschieden (Etappe 6), siehe 3.10. Ob die eigene Presenter-Fernbedienung
+  andere Tasten sendet, zeigt die Prüfung im Unterricht
 - Hintergrundvorlagen für leere Seiten: reicht weiß/kariert (5 mm)/liniert (8 mm)? Weitere
   (z. B. Lineatur Klasse 1–4, Millimeterpapier) wären leicht ergänzbar

@@ -257,6 +257,13 @@ export class InkOverlay {
     for (const listener of this.liveListeners) listener(page);
   }
 
+  /** Der entstehende Strich wird verworfen (z. B. zweiter Finger bei „Mit Finger zeichnen“). */
+  cancelLive(page: number): void {
+    if (!this.live.delete(page)) return;
+    this.layers.get(page)?.clearLiveLayer();
+    for (const listener of this.liveListeners) listener(page);
+  }
+
   /**
    * Die Seitenfolge hat sich geändert: Alle Ebenen freigeben, die Seitenansicht legt danach die
    * sichtbaren neu an (Positionen haben sich verschoben).

@@ -1,6 +1,6 @@
 import type { StrokeTool } from './stroke';
 
-export type Tool = 'hand' | StrokeTool | 'eraser';
+export type Tool = 'hand' | StrokeTool | 'eraser' | 'laser';
 
 export interface ColorChoice {
   value: string;
@@ -97,7 +97,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     Array.isArray(v) && v.length === QUICK_SIZE_COUNT && v.every((n) => choices.includes(n as number))
       ? [...(v as number[])]
       : [...fallback];
-  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'eraser'];
+  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'eraser', 'laser'];
   return {
     tool: tools.includes(r.tool as Tool) ? (r.tool as Tool) : d.tool,
     penColor: color(r.penColor, d.penColor),

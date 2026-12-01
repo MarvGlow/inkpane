@@ -17,6 +17,7 @@ export class PresentControls {
   private readonly fitButtons: Map<FitMode, HTMLButtonElement>;
   private readonly borderButtons: HTMLButtonElement[];
   private readonly fullscreenNote: HTMLParagraphElement;
+  private readonly fitHint: HTMLParagraphElement;
   private readonly badge: HTMLDivElement;
 
   constructor(
@@ -30,6 +31,7 @@ export class PresentControls {
       icon('present'),
       this.startLabel,
     );
+    this.startButton.title = 'Präsentationsfenster auf dem externen Bildschirm öffnen (F5)';
     this.startButton.addEventListener('click', () => void presenter.start());
 
     this.freezeButton = h('button', { type: 'button', class: 'btn btn-tool btn-freeze' });
@@ -47,7 +49,8 @@ export class PresentControls {
       (
         [
           ['page', 'Ganze Seite'],
-          ['width', 'Breite (folgt dem Scrollen)'],
+          ['width', 'Breite'],
+          ['view', 'Ausschnitt'],
         ] as const
       ).map(([fit, label]) => {
         const button = h('button', { type: 'button', class: 'segment' }, label);
@@ -68,11 +71,13 @@ export class PresentControls {
       return button;
     });
     this.fullscreenNote = h('p', { class: 'popover-hint' });
+    this.fitHint = h('p', { class: 'popover-hint' });
     const panel = h(
       'div',
       { class: 'popover present-panel', id: 'present-settings', popover: 'auto' },
-      h('div', { class: 'popover-title' }, 'Einpassen im Präsentationsfenster'),
+      h('div', { class: 'popover-title' }, 'Einpassen im Präsentationsfenster (Taste A)'),
       h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Einpassen' }, ...this.fitButtons.values()),
+      this.fitHint,
       h('div', { class: 'popover-title popover-section' }, 'Freie Ränder'),
       h('div', { class: 'control-group swatches border-swatches', role: 'group', 'aria-label': 'Randfarbe' }, ...this.borderButtons),
       this.fullscreenNote,
@@ -119,10 +124,15 @@ export class PresentControls {
     );
     this.freezeButton.classList.toggle('active', state.frozen);
     this.freezeButton.title = state.frozen
-      ? 'Präsentation zeigt wieder die aktuelle Ansicht'
-      : 'Präsentation hält die aktuelle Seite fest; hier kann frei weitergearbeitet werden';
+      ? 'Präsentation zeigt wieder die aktuelle Ansicht (F)'
+      : 'Präsentation hält die aktuelle Seite fest; hier kann frei weitergearbeitet werden (F)';
 
     for (const [fit, button] of this.fitButtons) button.setAttribute('aria-pressed', String(state.settings.fit === fit));
+    this.fitHint.textContent = {
+      page: 'Die ganze Seite, so groß wie möglich.',
+      width: 'Volle Breite; die Ansicht folgt dem Scrollen.',
+      view: 'Zeigt den sichtbaren Bereich der Bedienansicht und zoomt und scrollt mit (Präsentations-Zoom).',
+    }[state.settings.fit];
     for (const button of this.borderButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.value === state.settings.border));
     }

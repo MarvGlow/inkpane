@@ -22,10 +22,11 @@ export interface InkControlHandlers {
 }
 
 const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
-  { tool: 'hand', icon: 'hand', label: 'Ansehen und verschieben (nicht zeichnen)' },
-  { tool: 'pen', icon: 'pen', label: 'Stift' },
-  { tool: 'highlighter', icon: 'highlighter', label: 'Textmarker' },
-  { tool: 'eraser', icon: 'eraser', label: 'Radierer' },
+  { tool: 'hand', icon: 'hand', label: 'Ansehen und verschieben, nicht zeichnen (H)' },
+  { tool: 'pen', icon: 'pen', label: 'Stift (S)' },
+  { tool: 'highlighter', icon: 'highlighter', label: 'Textmarker (T)' },
+  { tool: 'eraser', icon: 'eraser', label: 'Radierer (R)' },
+  { tool: 'laser', icon: 'laser', label: 'Laserpointer (L) – auch beim Schweben des Stifts' },
 ];
 
 const ERASER_MODES: { mode: EraserMode; label: string; title: string }[] = [

@@ -8,8 +8,13 @@ import type { PageSource } from '../pdf/page-source';
  * eigenen Prozess: Rendert es eine Seite, blockiert das die Stifteingabe der Bedienansicht nicht.
  */
 
-/** Einpassen im Präsentationsfenster: ganze Seite oder Breite (Ansicht folgt dem Scrollen). */
-export type FitMode = 'page' | 'width';
+/**
+ * Einpassen im Präsentationsfenster: ganze Seite, Breite (Ansicht folgt dem Scrollen) oder
+ * Ausschnitt (zeigt den sichtbaren Bereich der Bedienansicht und zoomt mit).
+ */
+export type FitMode = 'page' | 'width' | 'view';
+
+export const FIT_MODES: readonly FitMode[] = ['page', 'width', 'view'];
 
 export interface PresentSettings {
   fit: FitMode;
@@ -38,6 +43,16 @@ export interface ShownView {
   neighbours: PageSource[];
   /** Scrollstand innerhalb der Seite (0 = Seitenanfang oben, 1 = Seitenende unten), nur bei `fit: 'width'` */
   focus: number;
+  /** Sichtbarer Bereich der Bedienansicht in Anteilen der Seite, nur bei `fit: 'view'` */
+  region: Region | null;
+}
+
+/** Bereich in Anteilen der Seite (darf über die Seite hinausragen) */
+export interface Region {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export type ToPresentation =
@@ -46,6 +61,8 @@ export type ToPresentation =
   | { type: 'show'; view: ShownView | null }
   | { type: 'ink'; docId: string; pageId: number; strokes: Stroke[] }
   | { type: 'live'; docId: string; pageId: number; stroke: Stroke | null }
+  /** Laserpointer: Punkt in PDF-Punkten der Seite oder `null` (ausblenden) */
+  | { type: 'laser'; docId: string; pageId: number; point: { x: number; y: number } | null; color: string }
   | { type: 'settings'; settings: PresentSettings }
   | { type: 'close' };
 
@@ -58,7 +75,20 @@ export type FromPresentation =
   | { type: 'key'; key: string };
 
 /** Tasten, die das Präsentationsfenster an die Bedienansicht weiterreicht */
-export const FORWARDED_KEYS: readonly string[] = ['PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'];
+export const FORWARDED_KEYS: readonly string[] = [
+  'PageDown',
+  'PageUp',
+  'ArrowRight',
+  'ArrowLeft',
+  'Home',
+  'End',
+  // Einfrieren/Freigeben (F; B und Punkt senden Presenter-Fernbedienungen für „Bild schwarz“)
+  'f',
+  'F',
+  'b',
+  'B',
+  '.',
+];
 
 export function channelName(session: string): string {
   return `inkpane-present-${session}`;
@@ -101,6 +131,38 @@ export function fitPage(
 }
 
 /**
+ * Lage der Seite im Modus „Ausschnitt“: `region` (Anteile der Seite) wird so groß wie möglich
+ * und mittig gezeigt; was daneben von der Seite noch aufs Bild passt, ist ebenfalls zu sehen.
+ * Die Seite darf dabei weit über den Bildschirm hinausragen.
+ */
+export function fitRegion(pageWidth: number, pageHeight: number, region: Region, screenWidth: number, screenHeight: number): Rect {
+  const rw = region.width * pageWidth;
+  const rh = region.height * pageHeight;
+  if (!(rw > 0 && rh > 0 && pageWidth > 0 && pageHeight > 0 && screenWidth > 0 && screenHeight > 0)) {
+    return fitPage(pageWidth, pageHeight, screenWidth, screenHeight, 'page');
+  }
+  const scale = Math.min(screenWidth / rw, screenHeight / rh);
+  const centerX = (region.x + region.width / 2) * pageWidth * scale;
+  const centerY = (region.y + region.height / 2) * pageHeight * scale;
+  return { left: screenWidth / 2 - centerX, top: screenHeight / 2 - centerY, width: pageWidth * scale, height: pageHeight * scale };
+}
+
+/**
+ * Sichtbarer Bereich `view` in Anteilen der Seite `page` (beides Bildschirmkoordinaten), gerundet,
+ * damit kleinste Rundungsunterschiede nichts neu übertragen.
+ */
+export function visibleRegion(page: Rect, view: Rect): Region | null {
+  if (page.width <= 0 || page.height <= 0 || view.width <= 0 || view.height <= 0) return null;
+  const round = (v: number): number => Math.round(v * 10000) / 10000;
+  return {
+    x: round((view.left - page.left) / page.width),
+    y: round((view.top - page.top) / page.height),
+    width: round(view.width / page.width),
+    height: round(view.height / page.height),
+  };
+}
+
+/**
  * Scrollstand innerhalb einer Seite der Bedienansicht: 0, wenn der Seitenanfang am oberen Rand
  * steht, 1, wenn das Seitenende am unteren Rand steht (dazwischen linear). Passt die Seite ganz
  * ins Bild, ist der Wert 0.
@@ -123,7 +185,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> | undefined = glo
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<PresentSettings>;
     return {
-      fit: parsed.fit === 'width' ? 'width' : 'page',
+      fit: FIT_MODES.includes(parsed.fit as FitMode) ? parsed.fit! : 'page',
       border: BORDER_COLORS.some((c) => c.value === parsed.border) ? parsed.border! : DEFAULT_SETTINGS.border,
     };
   } catch {

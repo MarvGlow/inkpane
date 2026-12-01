@@ -3,6 +3,34 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.7.0] – 01.12.2026 – Etappe 6: Extras
+
+### Hinzugefügt
+
+- **Laserpointer** als Werkzeug (Taste L): roter Leuchtpunkt mit kurzer Nachleuchtspur, folgt
+  auch dem schwebenden Stift, im Präsentationsfenster an derselben Stelle sichtbar, wird nicht
+  gespeichert
+- **Präsentations-Zoom:** dritter Einpassmodus „Ausschnitt“ – das Präsentationsfenster zeigt den
+  sichtbaren Bereich der Bedienansicht und folgt Zoom und Scrollen; der sichtbare Teil wird kurz
+  danach in voller Bildschirmauflösung nachgerendert
+- **Einstellungen** (Zahnrad, F1): Rückgängig-Schritte (10–50), Belegung der Seitentaste
+  (Radierer, Laserpointer, ohne), Laserfarbe, „Mit Finger zeichnen“ (Notfall ohne Stift; zwei
+  Finger zoomen und verschieben), Übersicht der Tastenkürzel
+- **Tastenkürzel:** S/T/R/L/H für die Werkzeuge, F5 Präsentieren, F bzw. B/„.“ (Presenter)
+  Einfrieren/Freigeben, A Einpassen wechseln, F1 Übersicht
+- **Dokument schließen** (Knopf „Schließen“) und **Inkpane beenden** (Ein/Aus-Symbol): Bei
+  ungespeicherten Änderungen fragt ein Dialog „Speichern / Nicht speichern / Abbrechen“ (auch
+  beim × am Tab, statt der bisherigen Ja/Nein-Abfrage)
+
+### Geändert
+
+- Nicht gespeicherte Änderungen ohne gemerkten Speicherort (z. B. PDF per Drag & Drop aus der
+  Download-Liste von Edge geöffnet) lassen sich jetzt über „Datei suchen …“ wiederherstellen;
+  vorher war „Öffnen“ ausgegraut. Ist der gemerkte Speicherort ungültig, öffnet sich ebenfalls
+  der Dateidialog
+- In Fenstern unter ca. 1560 px Breite (Surface Pro) zeigen Öffnen, Speichern, Seite und
+  Schließen nur ihr Symbol (Beschriftung als Tooltip), damit die Werkzeugleiste passt
+
 ## [0.6.4] – 01.12.2026
 
 ### Hinzugefügt

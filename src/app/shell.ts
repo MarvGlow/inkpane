@@ -13,6 +13,11 @@ export interface Shell {
   readonly openButtons: HTMLButtonElement[];
   /** Knopf „Speichern“ (Kopie mit Zeichnungen) */
   readonly saveButton: HTMLButtonElement;
+  /** Knopf „Schließen“ (aktives Dokument) */
+  readonly closeButton: HTMLButtonElement;
+  /** Knöpfe „Einstellungen“ und „Inkpane beenden“ ganz rechts */
+  readonly settingsButton: HTMLButtonElement;
+  readonly quitButton: HTMLButtonElement;
   /** In der leeren Ansicht: Liste nicht gespeicherter Zeichnungen */
   readonly recoveryHost: HTMLElement;
   readonly controlsHost: HTMLElement;
@@ -56,6 +61,22 @@ export function createShell(root: HTMLElement): Shell {
     icon('save'),
     h('span', {}, 'Speichern'),
   );
+  const closeButton = h(
+    'button',
+    { type: 'button', class: 'btn btn-tool', title: 'Dokument schließen (fragt bei ungespeicherten Änderungen)', disabled: true },
+    icon('closeDoc'),
+    h('span', {}, 'Schließen'),
+  );
+  const settingsButton = h(
+    'button',
+    { type: 'button', class: 'icon-btn', title: 'Einstellungen und Tastenkürzel (F1)', 'aria-label': 'Einstellungen' },
+    icon('gear'),
+  );
+  const quitButton = h(
+    'button',
+    { type: 'button', class: 'icon-btn', title: 'Inkpane beenden (fragt bei ungespeicherten Änderungen)', 'aria-label': 'Inkpane beenden' },
+    icon('power'),
+  );
   const recoveryHost = h('div', { class: 'recovery-host' });
   const emptyOpen = h('button', { type: 'button', class: 'btn btn-accent btn-large' }, icon('open'), h('span', {}, 'PDF öffnen'));
   const controlsHost = h('div', { class: 'toolbar-controls' });
@@ -97,9 +118,13 @@ export function createShell(root: HTMLElement): Shell {
       h('span', { class: 'app-version', title: 'Installierte Version von Inkpane' }, `v${__APP_VERSION__}`),
       toolbarOpen,
       saveButton,
+      closeButton,
       controlsHost,
       h('div', { class: 'toolbar-spacer' }),
       presentHost,
+      h('span', { class: 'separator', 'aria-hidden': 'true' }),
+      settingsButton,
+      quitButton,
     ),
     ...(browserNotice ? [browserNotice] : []),
     inkbarHost,
@@ -120,6 +145,9 @@ export function createShell(root: HTMLElement): Shell {
     },
     openButtons: [toolbarOpen, emptyOpen],
     saveButton,
+    closeButton,
+    settingsButton,
+    quitButton,
     recoveryHost,
     controlsHost,
     presentHost,

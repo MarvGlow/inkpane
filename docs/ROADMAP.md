@@ -10,8 +10,8 @@ Stand: 01.12.2026
 | 3 | Präsentieren | ✅ abgeschlossen (01.12.2026), Prüfung auf Surface und Smartboard steht aus |
 | 4 | Speichern | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
-| 6 | Extras | ⏳ als Nächstes |
-| 7 | Feinschliff | offen |
+| 6 | Extras | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
+| 7 | Feinschliff | ⏳ als Nächstes |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
 
@@ -163,17 +163,48 @@ Stand: 01.12.2026
   Schriftbild im Alltag auffällt. Inkpane immer in Edge öffnen bzw. als Edge-App installieren;
   seit 0.6.4 zeigt Inkpane in Firefox/Safari einen Hinweis unter der Werkzeugleiste
 
+## Etappe 6 – Extras (abgeschlossen, 0.7.0)
+
+- Laserpointer als Werkzeug (L) bzw. Seitentaste: Leuchtpunkt mit Nachleuchtspur (420 ms),
+  folgt dem schwebenden Stift, eigener Canvas in Bedienansicht und Präsentationsfenster,
+  Übertragung höchstens einmal pro Frame, nie gespeichert
+- Präsentations-Zoom als Einpassmodus „Ausschnitt“: sichtbarer Bereich der Bedienansicht,
+  Grundbild sofort aus dem Cache, sichtbarer Teil nach 140 ms scharf nachgerendert
+- Einstellungen (Zahnrad, F1): Rückgängig-Schritte, Seitentaste (Radierer/Laser/ohne),
+  Laserfarbe, „Mit Finger zeichnen“, Tastenkürzel-Übersicht
+- Tastenkürzel: S/T/R/L/H, F5, F bzw. B/„.“ (auch aus dem Präsentationsfenster), A, F1
+- Schließen und Beenden mit Dialog „Speichern / Nicht speichern / Abbrechen“ (auf Wunsch aus
+  der Rückmeldung); Beenden schließt alle Tabs, die Präsentation und das App-Fenster
+- Behoben: In der Liste „Nicht gespeicherte Änderungen“ war „Öffnen“ ausgegraut, wenn Inkpane
+  keinen Datei-Handle hatte (PDF per Drag & Drop aus einer Quelle ohne Dateipfad, z. B.
+  Download-Liste von Edge oder Mail-Anhang). Jetzt „Datei suchen …“ mit Dateidialog
+- Werkzeugleiste passt auf 1368 px Breite (Datei-Knöpfe dort nur mit Symbol)
+- Tests: Einstellungen, Seitentaste/Radierer-Ende, `fitRegion`/`visibleRegion`, Laserspur
+  – insgesamt 114 Tests
+- Im Browser geprüft: Laser in Bedienansicht und Präsentationsfenster (mit Spur), „Ausschnitt“
+  bei 250 % Zoom und gescrollt (Bildmitte stimmt auf 0,001 überein, Detail-Canvas liegt
+  richtig), F5/F/A/F1/S/L, Einstellungsdialog, Schließen mit Dialog und „Abbrechen“, Beenden
+  mit „Nicht speichern“ (Zwischenspeicher verworfen, Fenster geschlossen), Finger zeichnet und
+  zweiter Finger bricht ab, Wiederherstellungsliste ohne Handle zeigt „Datei suchen …“
+- Gefunden und behoben: Der Dialog löste erst im `close`-Ereignis auf, das in einem verdeckten
+  Fenster verzögert kommt → Knöpfe lösen direkt aus
+
 ## Nächste Schritte
 
-1. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
+1. **Etappe 6 auf dem Surface prüfen:** Laser beim Schweben des Slim Pen 2 (Latenz, Spur auf
+   dem Smartboard gut sichtbar?), Seitentaste als Laser, „Ausschnitt“ mit Zwei-Finger-Zoom
+   (folgt die Präsentation flüssig genug?), Presenter-Fernbedienung: welche Taste sendet
+   „Bild schwarz“ (B oder Punkt?), „Inkpane beenden“ im installierten App-Fenster,
+   „Mit Finger zeichnen“
+2. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
    `https://marvglow.github.io/inkpane/` installieren, mit Smartboard/Beamer präsentieren
    (siehe „Noch zu prüfen“); Speichern: Dialog startet im Ordner des Originals, Strg+S danach
    ohne Dialog, Kopie in Edge und ggf. Acrobat ansehen, Kopie wieder in Inkpane öffnen und
    weiterzeichnen, Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
 2. **Seiten auf dem Surface noch prüfen:** Miniaturen mit Finger ziehen (langes Drücken,
    Mitscrollen), gespeicherte Kopie mit geänderter Seitenfolge in Edge/Acrobat
-3. **Etappe 6 – Extras:** Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel
-   (siehe SPEC)
+4. **Etappe 7 – Feinschliff:** Leistung bei großen PDFs (Kachel-Rendering bei hohem Zoom),
+   Design (helles Design prüfen), Installation über „Öffnen mit“ (File Handling API)
 
 ## Bekannte Grenzen / später
 
@@ -194,14 +225,17 @@ Stand: 01.12.2026
 - Seiten: Eine Radiergeste oder ein Strich, der gerade läuft, während per Tastatur eine
   Seitenoperation rückgängig gemacht wird, kann auf der falschen Seite landen (sehr selten)
 - Seiten: Beim Duplizieren werden Formularfelder und Kommentar-Popups nicht mitkopiert
-- „Mit Finger zeichnen“ (optional) ist noch nicht umgesetzt (Einstellungen, Etappe 6)
 - Eine Radiergeste wirkt nur auf der Seite, auf der sie beginnt
 - Präsentation „Breite“ zeigt nur die aktuelle Seite (beim Scrollen über eine Seitengrenze
   springt sie zur nächsten statt fließend weiterzulaufen)
-- Kein Tastenkürzel für Einfrieren/Freigeben (mit den Tastenkürzeln in Etappe 6)
-- Der Zoom der Bedienansicht wird nicht übertragen (bewusst). Präsentations-Zoom folgt in
-  Etappe 6, geplant als dritter Einpassmodus „Ausschnitt“: Das Präsentationsfenster zeigt
-  genau den sichtbaren Bereich der Bedienansicht und zoomt mit. Laserpointer ebenfalls Etappe 6
+- Der Zoom der Bedienansicht wird nur im Modus „Ausschnitt“ übertragen (dort auch während der
+  Zwei-Finger-Geste; das ist nur simuliert geprüft)
+- „Ausschnitt“ zeigt nur die aktuelle Seite; ragt der sichtbare Bereich in die Nachbarseite,
+  erscheint dort Randfarbe. Bei sehr hohem Zoom ist die Zeichenebene auf 16 MP begrenzt
+  (Striche dann etwas weicher); leere Seiten (kariert/liniert) werden nicht nachgeschärft
+- Laserpointer: Mit „Mit Finger zeichnen“ und Werkzeug Laser zeigt auch der Finger den Laser
+- „Inkpane beenden“ schließt das Fenster nur in der installierten App bzw. in einem von
+  Inkpane geöffneten Fenster; ein normaler Browser-Tab bleibt (mit Hinweis) offen
 
 ## Noch zu prüfen
 

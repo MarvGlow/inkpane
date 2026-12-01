@@ -242,8 +242,15 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   `getCoalescedEvents()` angehängt und der Strich sofort auf der Live-Ebene neu gezeichnet –
   kein Neuzeichnen der Seite, kein Warten auf `requestAnimationFrame`. Am Ende wird er ohne
   Neuzeichnen der Seite übernommen.
-- Radierer: Werkzeug „Radierer“, Radierer-Ende (`buttons & 32`) oder Seitentaste
-  (`buttons & 2`), entschieden beim Aufsetzen. Modus „ganze Striche“ oder „teilweise“ aus dem
+- Ausnahme seit Etappe 6: Einstellung **„Mit Finger zeichnen“** (`AppSettings.fingerDraw`,
+  nicht beim Hand-Werkzeug). Die Seitenansicht bekommt dann `touch-action: none`
+  (`.finger-draw`); ein Finger zeichnet, ein zweiter Finger bricht den entstehenden Strich ab
+  (`InkOverlay.cancelLive`) und die Zwei-Finger-Geste zoomt/verschiebt. Bei aktivem Stift
+  zeichnen Finger nicht; setzt der Stift auf, wird ein laufender Fingerstrich (Handballen)
+  verworfen.
+- Radierer: Werkzeug „Radierer“, Radierer-Ende (`buttons & 32`, radiert immer) oder Seitentaste
+  (`buttons & 2`, Belegung in den Einstellungen: Radierer, Laserpointer oder ohne), entschieden
+  beim Aufsetzen. Modus „ganze Striche“ oder „teilweise“ aus dem
   Werkzeugzustand. Wirkradius 10 CSS-Pixel; zwischen zwei Ereignissen wird im Abstand des
   halben Radius nachgeprüft. Ein `.eraser-cursor` (fest positionierter Kreis, per
   `transform` verschoben) zeigt Lage und Radius, solange radiert wird bzw. würde.
@@ -269,6 +276,57 @@ Radiermodus, eigene Farbe) gilt für alle Tabs und wird
 in `localStorage` gemerkt (fehlertolerant). Zeichnungen und Verlauf gehören zum Tab.
 `InkDocument` zählt jede Änderung (`revision`); `dirty` heißt „seit dem Speichern bzw. Laden
 geändert“. Tab und Fenster fragen beim Schließen nur dann nach.
+
+## Extras (Etappe 6)
+
+### Laserpointer (`ink/laser.ts`)
+
+- Werkzeug `laser` (Taste L) bzw. Seitentaste mit Belegung „Laserpointer“. `PenInput` meldet
+  Punkte in **PDF-Punkten der Seite** an einen `LaserSink` – beim Schweben des Stifts, bei
+  Mausbewegung und beim Aufsetzen; es entsteht kein Strich und kein Verlaufsschritt.
+- `LaserLayer` zeichnet Punkt und Nachleuchtspur (420 ms) auf einem eigenen Canvas
+  (`.laser-canvas` über der Seitenansicht, `.present-laser` über dem Präsentationsfenster).
+  Gezeichnet wird nur per `requestAnimationFrame`, solange etwas zu sehen ist. Die
+  Umrechnung in Bildschirmpixel passiert bei jedem Frame (Scrollen/Zoomen verschiebt mit).
+- `Presenter.laser` überträgt höchstens einmal pro Frame (`laser`-Nachricht mit Dokument,
+  Seiten-ID, Punkt oder `null`, Farbe); die Spur entsteht im Präsentationsfenster selbst.
+  Eingefroren erscheint der Laser nur auf der eingefrorenen Seite.
+
+### Präsentations-Zoom „Ausschnitt“
+
+- Dritter Einpassmodus `view`. `Presenter.currentView` schickt den sichtbaren Bereich der
+  Bedienansicht als `region` (Anteile der Seite, `visibleRegion`). Das Präsentationsfenster
+  passt den Bereich mit `fitRegion` so groß wie möglich und mittig ein; was daneben noch aufs
+  Bild passt, ist ebenfalls zu sehen (die Seite ragt über den Bildschirm hinaus).
+- Damit Zoomen und Scrollen sofort folgen, ist das Grundbild immer in der Auflösung „ganze
+  Seite“ gerendert (aus dem Cache, nur CSS-Lage/-Größe ändert sich). 140 ms nach der letzten
+  Änderung wird der **sichtbare Teil** in voller Bildschirmauflösung gerendert
+  (`renderPageRegion`, PDF.js-Viewport mit Versatz) und über das Grundbild gelegt
+  (`.present-detail`). Die Zeichenebene wird während des Zoomens gestreckt und nach derselben
+  Pause in der neuen Größe gezeichnet (begrenzt wie alle Canvas auf 16 MP).
+
+### Einstellungen (`app/app-settings.ts`, `app/settings-dialog.ts`)
+
+`AppSettingsStore` (fehlertolerant in `localStorage` unter `inkpane.settings`): Schritte für
+Rückgängig (10–50, wirkt sofort auf alle Tabs), „Mit Finger zeichnen“, Belegung der
+Seitentaste, Laserfarbe. Der Dialog (Zahnrad, F1) zeigt auch die Tastenkürzel. Einpassen und
+Randfarbe der Präsentation bleiben im Popover der Präsentation (`inkpane.present`).
+
+### Tastenkürzel (`Workspace.handleKey`)
+
+S/T/R/L/H wählen das Werkzeug, F5 präsentiert, F (sowie B und „.“ von Presenter-
+Fernbedienungen) friert ein bzw. gibt frei, A wechselt das Einpassen, F1 öffnet die Übersicht.
+Einbuchstabige Kürzel gelten nicht in Eingabefeldern und nicht, solange ein Dialog offen ist.
+F/B/./A kommen auch aus dem Präsentationsfenster (`FORWARDED_KEYS`).
+
+### Schließen und Beenden (`app/dialog.ts`)
+
+Knopf „Schließen“ (bzw. × am Tab) und „Inkpane beenden“ (Ein/Aus-Symbol) fragen bei
+ungespeicherten Änderungen mit einem eigenen Dialog: **Speichern** (Kopie, wie Strg+S; bricht
+der Nutzer den Speichern-Dialog ab, bleibt alles offen), **Nicht speichern** (Zwischenspeicher
+wird verworfen) oder **Abbrechen**. Beenden schließt danach alle Tabs, die Präsentation und
+das Fenster (`window.close()` – klappt im installierten App-Fenster; ein normaler Browser-Tab
+bleibt offen, dann erscheint ein Hinweis).
 
 ## Offline-Cache
 
@@ -315,9 +373,10 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 | Richtung | Nachricht | Inhalt |
 |----------|-----------|--------|
 | → Präsentation | `doc` | Dokument-ID, Name und die angezeigte Datei `displayFile` (einmal je Dokument; bei einer Inkpane-Kopie ohne deren Anmerkungen) |
-| → Präsentation | `show` | Dokument, Seite, Scrollstand in der Seite (`focus` 0–1) oder `null` |
+| → Präsentation | `show` | Dokument, Seite, Scrollstand in der Seite (`focus` 0–1), sichtbarer Bereich (`region`, nur „Ausschnitt“) oder `null` |
 | → Präsentation | `ink` | alle Striche der gezeigten Seite |
 | → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
+| → Präsentation | `laser` | Laserpointer: Punkt in PDF-Punkten der Seite oder `null`, Farbe |
 | → Präsentation | `settings`, `forget`, `close` | Einpassen/Randfarbe, Tab geschlossen, Präsentation beenden |
 | ← Präsentation | `hello`, `ping`, `bye` | bereit (Bedienansicht schickt dann den vollen Stand), alle 2 s, geschlossen |
 | ← Präsentation | `fullscreen`, `key` | Vollbild an/aus, weitergereichte Blättertaste |
@@ -337,6 +396,7 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 - `fitPage` berechnet die Lage: „Ganze Seite“ so groß wie möglich und mittig, „Breite“ volle
   Breite, senkrecht verschoben nach `focus` (0 = Seitenanfang oben, 1 = Seitenende unten –
   derselbe Wert wie der Scrollstand der Seite in der Bedienansicht). Der Rest ist Randfarbe.
+  „Ausschnitt“ siehe Extras (Etappe 6).
 - Gerendert wird mit CSS-Größe × `devicePixelRatio` (begrenzt wie in der Seitenansicht). Ein
   kleiner LRU-Cache (5 Seiten) hält auch die vorab gerenderte nächste und vorige Seite. Bis
   eine neue Seite fertig ist, bleibt die alte samt Zeichnungen stehen.
@@ -428,7 +488,11 @@ Verlauf, nicht „ungespeichert“).
   „Verwerfen“. Zugriffe laufen nacheinander (eine Promise-Kette je Dokument).
 - Beim Öffnen eines Dokuments mit Eintrag werden die Striche geladen (als ungespeichert) und
   ein Hinweis mit „Verwerfen“ gezeigt. Die leere Ansicht listet alle Einträge; „Öffnen“ nutzt
-  den gemerkten Handle (Leseberechtigung wird nachgefragt).
+  den gemerkten Handle (Leseberechtigung wird nachgefragt). Ohne Handle (Datei kam per
+  Drag & Drop aus einer Quelle ohne Dateipfad, z. B. der Download-Liste von Edge oder einem
+  Mail-Anhang) heißt der Knopf „Datei suchen …“ und öffnet den Dateidialog; passt die gewählte
+  Datei (gleicher Schlüssel), wird wiederhergestellt. Dasselbe, wenn der Handle nicht mehr
+  gültig ist.
 
 ## Auslieferung
 

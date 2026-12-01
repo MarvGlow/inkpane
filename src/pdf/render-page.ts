@@ -47,6 +47,43 @@ export async function renderPageCanvas(
   return signal.aborted ? null : canvas;
 }
 
+/**
+ * Rendert nur einen Ausschnitt einer Seite in `canvas` (Präsentations-Zoom). `scale`: Geräte-Pixel
+ * pro PDF-Punkt; `clip`: Ausschnitt in Geräte-Pixeln der so skalierten Seite. Gibt zurück, ob
+ * fertig gerendert wurde (nicht abgebrochen).
+ */
+export async function renderPageRegion(
+  proxy: PDFDocumentProxy,
+  pageIndex: number,
+  scale: number,
+  clip: { left: number; top: number; width: number; height: number },
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const page = await proxy.getPage(pageIndex + 1);
+  if (signal.aborted) return false;
+  const viewport = page.getViewport({ scale, offsetX: -Math.floor(clip.left), offsetY: -Math.floor(clip.top) });
+  canvas.width = Math.max(1, Math.ceil(clip.width));
+  canvas.height = Math.max(1, Math.ceil(clip.height));
+  const task = page.render({ canvas, viewport });
+  const abort = (): void => task.cancel();
+  signal.addEventListener('abort', abort, { once: true });
+  try {
+    await task.promise;
+  } catch (error) {
+    canvas.width = canvas.height = 0;
+    if (signal.aborted) return false;
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', abort);
+  }
+  if (signal.aborted) {
+    canvas.width = canvas.height = 0;
+    return false;
+  }
+  return true;
+}
+
 /** Zeichnet eine leere Seite (weiß, ggf. kariert oder liniert). `scale`: Geräte-Pixel pro PDF-Punkt. */
 export function renderBlankCanvas(source: Extract<PageSource, { kind: 'blank' }>, scale: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');

@@ -75,3 +75,17 @@ body {
   font: 16px 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   pointer-events: none;
 }
+
+/* Ausschnitt: scharf gerenderter sichtbarer Teil über dem Grundbild */
+.present-detail {
+  position: absolute;
+}
+
+/* Laserpointer über allem */
+.present-laser {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

@@ -5,6 +5,14 @@ import { appendPoint, createStroke, hitsStroke, pointCount, splitStroke, type St
 import type { ToolState } from './tool-state';
 import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
 import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
+import type { AppSettingsStore } from '../app/app-settings';
+
+/** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
+export interface LaserSink {
+  /** Punkt auf Seite `page` in PDF-Punkten */
+  move(page: number, x: number, y: number): void;
+  hide(): void;
+}
 
 /**
  * Handballen-Sperre: Sie gilt, solange der Stift aktiv ist, und endet
@@ -84,12 +92,22 @@ export class PenInput {
   private readonly eraserCursor: HTMLDivElement;
   /** Stift-Diagnose (nur mit `?pendebug=1`) */
   private readonly probe = PEN_DEBUG ? { probe: new StrokeProbe(), view: new PenDebugView() } : null;
+  /** Stift aktiv (Handballen-Sperre); Finger zeichnen dann auch mit „Mit Finger zeichnen“ nicht */
+  private penNear = false;
+  /** Laserpointer ist gerade zu sehen */
+  private laserShown = false;
+  /** Finger, der gerade den Laserpointer führt */
+  private touchLaser: number | null = null;
+  /** Die laufende Geste stammt von einem Finger */
+  private touchGesture = false;
 
   constructor(
     private readonly surface: DrawingSurface,
     private readonly overlay: InkOverlay,
     private readonly ink: InkDocument,
     private readonly tools: ToolState,
+    private readonly app: AppSettingsStore,
+    private readonly laser: LaserSink,
   ) {
     const el = surface.element;
     this.eraserCursor = h('div', { class: 'eraser-cursor', hidden: true, 'aria-hidden': 'true' });
@@ -110,7 +128,11 @@ export class PenInput {
     el.addEventListener('contextmenu', (e) => e.preventDefault(), options);
     this.applyTool();
     const unsubscribe = tools.onChange(() => this.applyTool());
-    this.abort.signal.addEventListener('abort', unsubscribe);
+    const unsubscribeApp = app.onChange(() => this.applyTool());
+    this.abort.signal.addEventListener('abort', () => {
+      unsubscribe();
+      unsubscribeApp();
+    });
   }
 
   destroy(): void {
@@ -120,12 +142,54 @@ export class PenInput {
   }
 
   private applyTool(): void {
-    this.surface.element.dataset.tool = this.tools.settings.tool;
-    if (this.tools.settings.tool !== 'eraser') this.eraserCursor.hidden = true;
+    const tool = this.tools.settings.tool;
+    this.surface.element.dataset.tool = tool;
+    if (tool !== 'eraser') this.eraserCursor.hidden = true;
+    if (tool !== 'laser') this.hideLaser();
+    // „Mit Finger zeichnen“: Ein Finger scrollt dann nicht mehr (zwei Finger zoomen und verschieben)
+    this.surface.element.classList.toggle('finger-draw', this.fingerDraws());
+  }
+
+  /** Zeichnet ein Finger (Einstellung „Mit Finger zeichnen“, nicht beim Hand-Werkzeug)? */
+  private fingerDraws(): boolean {
+    return this.app.settings.fingerDraw && this.tools.settings.tool !== 'hand';
+  }
+
+  /** Was dieser Zeiger tut: Radierer-Ende und Seitentaste haben Vorrang vor dem Werkzeug. */
+  private actionFor(event: PointerEvent): 'erase' | 'laser' | 'tool' {
+    if (isEraserEnd(event)) return 'erase';
+    if (isBarrelButton(event)) {
+      const barrel = this.app.settings.barrel;
+      if (barrel === 'eraser') return 'erase';
+      if (barrel === 'laser') return 'laser';
+    }
+    const tool = this.tools.settings.tool;
+    return tool === 'eraser' ? 'erase' : tool === 'laser' ? 'laser' : 'tool';
+  }
+
+  /** Laserpointer an die Stelle des Zeigers (ausblenden, wenn er nicht über einer Seite ist). */
+  private moveLaser(event: PointerEvent): void {
+    const slot = (event.target as Element | null)?.closest<HTMLElement>('.page');
+    const page = slot ? Number(slot.dataset.page) - 1 : -1;
+    if (!slot || page < 0) {
+      this.hideLaser();
+      return;
+    }
+    const g: PageGesture = { pointerId: event.pointerId, page, slot, left: 0, top: 0, ptPerCss: 1 };
+    this.locate(g);
+    this.laser.move(page, (event.clientX - g.left) * g.ptPerCss, (event.clientY - g.top) * g.ptPerCss);
+    this.laserShown = true;
+  }
+
+  private hideLaser(): void {
+    if (!this.laserShown) return;
+    this.laserShown = false;
+    this.laser.hide();
   }
 
   /** Stift ist aktiv (schwebt in Bewegung oder berührt). */
   private markPenNear(): void {
+    this.penNear = true;
     this.surface.setPenNear(true);
     this.releasePenNearAfter(PEN_IDLE_MS);
   }
@@ -135,12 +199,17 @@ export class PenInput {
     clearTimeout(this.leaveTimer);
     this.leaveTimer = window.setTimeout(() => {
       if (this.gesture && this.gesture.kind !== 'pan') this.releasePenNearAfter(PEN_IDLE_MS);
-      else this.surface.setPenNear(false);
+      else {
+        this.penNear = false;
+        this.surface.setPenNear(false);
+      }
     }, ms);
   }
 
   private handleLeave(event: PointerEvent): void {
-    if (event.pointerType === 'touch' || this.gesture) return;
+    if (event.pointerType === 'touch') return;
+    this.hideLaser();
+    if (this.gesture) return;
     this.eraserCursor.hidden = true;
     if (event.pointerType === 'pen') this.releasePenNearAfter(PEN_LEAVE_MS);
   }
@@ -148,8 +217,7 @@ export class PenInput {
   /** Zeigt den Radierkreis, wenn dieser Zeiger gerade radiert bzw. radieren würde. */
   private updateEraserCursor(event: PointerEvent): void {
     const erasing =
-      event.pointerType !== 'touch' &&
-      (this.gesture?.kind === 'erase' || isEraserButton(event) || (this.tools.settings.tool === 'eraser' && !this.gesture));
+      event.pointerType !== 'touch' && (this.gesture?.kind === 'erase' || (!this.gesture && this.actionFor(event) === 'erase'));
     const onPage = !!(event.target as Element | null)?.closest('.page') || this.gesture?.kind === 'erase';
     this.eraserCursor.hidden = !(erasing && onPage);
     if (!this.eraserCursor.hidden) {
@@ -158,10 +226,15 @@ export class PenInput {
   }
 
   private handleDown(event: PointerEvent): void {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch') {
+      this.handleTouchDown(event);
+      return;
+    }
     // Diagnose: Zustand der Scroll-Sperre, bevor dieses Aufsetzen sie setzt
     const touchActionBefore = this.probe ? getComputedStyle(this.surface.element).touchAction : '';
     if (event.pointerType === 'pen') this.markPenNear();
+    // „Mit Finger zeichnen“: Ein Fingerstrich, der beim Aufsetzen des Stifts läuft, war der Handballen
+    if (this.gesture && this.touchGesture && event.pointerType === 'pen') this.cancel();
     if (this.gesture) {
       // Ein zweiter Zeiger stört den laufenden Strich nicht. Ist der alte Zeiger aber verloren
       // gegangen (kein pointerup), wird sein Strich abgeschlossen statt hängen zu bleiben.
@@ -171,12 +244,50 @@ export class PenInput {
     }
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
-    const settings = this.tools.settings;
-    const erasing = isEraserButton(event) || settings.tool === 'eraser';
-    if (!erasing && settings.tool === 'hand') {
+    const action = this.actionFor(event);
+    if (action === 'laser') {
+      // Laserpointer: kein Strich, kein Verschieben
+      event.preventDefault();
+      this.moveLaser(event);
+      return;
+    }
+    const erasing = action === 'erase';
+    if (!erasing && this.tools.settings.tool === 'hand') {
       this.startPan(event);
       return;
     }
+    this.startPageGesture(event, erasing, touchActionBefore);
+  }
+
+  /**
+   * Finger: nur mit „Mit Finger zeichnen“. Ein zweiter Finger bricht den Strich ab (dann zoomt
+   * bzw. verschiebt die Zwei-Finger-Geste der Seitenansicht); bei aktivem Stift zählt ein Finger
+   * als Handballen.
+   */
+  private handleTouchDown(event: PointerEvent): void {
+    if (!this.fingerDraws() || this.penNear) return;
+    if (this.touchLaser !== null && this.touchLaser !== event.pointerId) {
+      this.touchLaser = null;
+      this.hideLaser();
+      return;
+    }
+    if (this.gesture) {
+      if (this.touchGesture && this.gesture.pointerId !== event.pointerId) this.cancel();
+      return;
+    }
+    const action = this.actionFor(event);
+    if (action === 'laser') {
+      this.moveLaser(event);
+      this.touchLaser = event.pointerId;
+      return;
+    }
+    this.startPageGesture(event, action === 'erase');
+    this.touchGesture = this.gesture !== null;
+  }
+
+  /** Strich oder Radieren auf der Seite unter dem Zeiger beginnen. */
+  private startPageGesture(event: PointerEvent, erasing: boolean, touchActionBefore: string | null = null): void {
+    const settings = this.tools.settings;
 
     const slot = (event.target as Element | null)?.closest<HTMLElement>('.page');
     const page = slot ? Number(slot.dataset.page) - 1 : -1;
@@ -195,7 +306,7 @@ export class PenInput {
       const strokeTool = settings.tool === 'highlighter' ? 'highlighter' : 'pen';
       const style = strokeStyle(settings, strokeTool);
       this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0 };
-      this.probe?.probe.down(event, touchActionBefore);
+      if (touchActionBefore !== null) this.probe?.probe.down(event, touchActionBefore);
     }
     this.updateEraserCursor(event);
     this.addPoints([event]);
@@ -203,9 +314,16 @@ export class PenInput {
 
   private handleMove(event: PointerEvent): void {
     const gesture = this.gesture;
+    if (event.pointerType === 'touch' && this.touchLaser === event.pointerId) {
+      this.moveLaser(event);
+      return;
+    }
     if (!gesture) {
       if (event.pointerType === 'pen') this.markPenNear();
       this.updateEraserCursor(event);
+      // Laserpointer folgt dem schwebenden Stift bzw. der Maus
+      if (event.pointerType !== 'touch' && this.actionFor(event) === 'laser') this.moveLaser(event);
+      else this.hideLaser();
       return;
     }
     if (event.pointerId !== gesture.pointerId) return;
@@ -225,6 +343,11 @@ export class PenInput {
   }
 
   private handleUp(event: PointerEvent): void {
+    if (event.pointerType === 'touch' && this.touchLaser === event.pointerId) {
+      this.touchLaser = null;
+      this.hideLaser();
+      return;
+    }
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (event.type === 'pointerup') {
@@ -270,10 +393,23 @@ export class PenInput {
   }
 
   /** Schließt die laufende Geste ab: Strich übernehmen bzw. Radieren als einen Schritt merken. */
+  /** Bricht die laufende Geste ab: Ein entstehender Strich verschwindet, Radiertes bleibt radiert. */
+  private cancel(): void {
+    const gesture = this.gesture;
+    if (gesture?.kind === 'draw') {
+      this.gesture = null;
+      this.touchGesture = false;
+      this.overlay.cancelLive(gesture.page);
+      return;
+    }
+    this.finish();
+  }
+
   private finish(): void {
     const gesture = this.gesture;
     if (!gesture) return;
     this.gesture = null;
+    this.touchGesture = false;
     switch (gesture.kind) {
       case 'pan':
         this.surface.element.classList.remove('panning');
@@ -352,8 +488,21 @@ export function eraserSamples(from: { x: number; y: number }, to: { x: number; y
   });
 }
 
-/** Radierer-Ende des Stifts oder gedrückte Seitentaste (Standardbelegung: radieren). */
-export function isEraserButton(event: Pick<PointerEvent, 'pointerType' | 'button' | 'buttons'>): boolean {
+type ButtonInfo = Pick<PointerEvent, 'pointerType' | 'button' | 'buttons'>;
+
+/** Radierer-Ende des Stifts (radiert immer). */
+export function isEraserEnd(event: ButtonInfo): boolean {
   if (event.pointerType !== 'pen') return false;
-  return (event.buttons & (BUTTON_ERASER | BUTTON_BARREL)) !== 0 || event.button === 5 || event.button === 2;
+  return (event.buttons & BUTTON_ERASER) !== 0 || event.button === 5;
+}
+
+/** Gedrückte Seitentaste des Stifts (Belegung in den Einstellungen, Standard: radieren). */
+export function isBarrelButton(event: ButtonInfo): boolean {
+  if (event.pointerType !== 'pen') return false;
+  return (event.buttons & BUTTON_BARREL) !== 0 || event.button === 2;
+}
+
+/** Radierer-Ende oder Seitentaste (bei Standardbelegung) */
+export function isEraserButton(event: ButtonInfo): boolean {
+  return isEraserEnd(event) || isBarrelButton(event);
 }

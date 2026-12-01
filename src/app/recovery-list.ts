@@ -2,6 +2,7 @@ import { h } from './dom';
 import { showToast } from './toast';
 import type { DocumentSource } from '../pdf/document';
 import { deleteRecovery, listRecovery, type RecoveryEntry } from '../save/recovery';
+import { pickPdfFiles } from './open-files';
 
 /**
  * Leere Ansicht: Dokumente mit nicht gespeicherten Zeichnungen aus dem lokalen Zwischenspeicher
@@ -39,8 +40,12 @@ export class RecoveryList {
 
   private item(entry: RecoveryEntry): HTMLLIElement {
     const time = new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-    const openButton = h('button', { type: 'button', class: 'btn', disabled: !entry.handle }, 'Öffnen');
-    if (!entry.handle) openButton.title = 'Die Datei bitte selbst öffnen – die Zeichnungen werden dann wiederhergestellt.';
+    const openButton = h('button', { type: 'button', class: 'btn' }, entry.handle ? 'Öffnen' : 'Datei suchen …');
+    // Ohne gemerkten Datei-Handle (z. B. per Drag & Drop aus der Download-Liste geöffnet) weiß
+    // Inkpane nicht, wo die Datei liegt: Dann öffnet sich der Dateidialog
+    openButton.title = entry.handle
+      ? 'Datei öffnen; die Änderungen werden wiederhergestellt.'
+      : `Inkpane kennt den Speicherort nicht. „${entry.name}“ bitte im Dateidialog auswählen – die Änderungen werden dann wiederhergestellt.`;
     openButton.addEventListener('click', () => void this.openEntry(entry));
     const discardButton = h('button', { type: 'button', class: 'btn' }, 'Verwerfen');
     discardButton.addEventListener('click', () => {
@@ -59,7 +64,10 @@ export class RecoveryList {
 
   private async openEntry(entry: RecoveryEntry): Promise<void> {
     const handle = entry.handle;
-    if (!handle) return;
+    if (!handle) {
+      await this.pickEntry(entry);
+      return;
+    }
     try {
       const descriptor = { mode: 'read' } as const;
       if (handle.queryPermission && (await handle.queryPermission(descriptor)) !== 'granted') {
@@ -69,7 +77,25 @@ export class RecoveryList {
       this.open({ name: file.name, file, handle });
     } catch (error) {
       console.error(error);
-      showToast(`„${entry.name}“ ist nicht mehr verfügbar (verschoben oder gelöscht?).`, 'error');
+      showToast(`„${entry.name}“ ist nicht mehr verfügbar (verschoben oder gelöscht?). Bitte im Dateidialog auswählen.`, 'error');
+      await this.pickEntry(entry);
     }
+  }
+
+  /** Datei im Dateidialog auswählen lassen; passt sie zum Eintrag, wird wiederhergestellt. */
+  private async pickEntry(entry: RecoveryEntry): Promise<void> {
+    let picked;
+    try {
+      picked = await pickPdfFiles();
+    } catch (error) {
+      console.error(error);
+      return;
+    }
+    const source = picked.sources[0];
+    if (!source) return;
+    if (source.name !== entry.name) {
+      showToast(`Ausgewählt wurde „${source.name}“, die Änderungen gehören zu „${entry.name}“. Sie bleiben in der Liste.`, 'info', 8000);
+    }
+    this.open(source);
   }
 }

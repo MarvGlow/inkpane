@@ -204,7 +204,7 @@ describe('InkDocument', () => {
 describe('Werkzeuge', () => {
   it('liest gespeicherte Einstellungen tolerant', () => {
     expect(parseToolSettings(null)).toEqual(DEFAULT_TOOL_SETTINGS);
-    const parsed = parseToolSettings({ tool: 'laser', penColor: 'red', penSize: 2, highlighterSize: 7 });
+    const parsed = parseToolSettings({ tool: 'zauberstab', penColor: 'red', penSize: 2, highlighterSize: 7 });
     expect(parsed.tool).toBe('pen');
     expect(parsed.penColor).toBe(DEFAULT_TOOL_SETTINGS.penColor);
     expect(parsed.penSize).toBe(2);

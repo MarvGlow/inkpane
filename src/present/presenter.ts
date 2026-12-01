@@ -10,8 +10,11 @@ import {
   presentationUrl,
   saveSettings,
   scrollFocus,
+  visibleRegion,
+  FIT_MODES,
   type FromPresentation,
   type PresentSettings,
+  type Region,
   type ShownView,
   type ToPresentation,
 } from './protocol';
@@ -79,6 +82,10 @@ export class Presenter {
   private lastHeard = 0;
   private watchdog = 0;
   private startTimer = 0;
+  private laserOn = false;
+  private pendingLaser: Extract<ToPresentation, { type: 'laser' }> | null = null;
+  private laserFrame = 0;
+  private laserTimer = 0;
   private readonly listeners = new Set<(state: PresenterState) => void>();
 
   constructor(private readonly events: PresenterEvents) {
@@ -161,6 +168,40 @@ export class Presenter {
     this.emit();
   }
 
+  /** Nächster Einpassmodus (Ganze Seite → Breite → Ausschnitt → …), für das Tastenkürzel. */
+  cycleFit(): void {
+    const next = FIT_MODES[(FIT_MODES.indexOf(this.settings.fit) + 1) % FIT_MODES.length]!;
+    this.setSettings({ fit: next });
+  }
+
+  /**
+   * Laserpointer auf Seite `page` des aktiven Tabs (PDF-Punkte) bzw. `null` zum Ausblenden.
+   * Übertragen wird höchstens einmal pro Frame. Eingefroren erscheint er nur, wenn er auf der
+   * eingefrorenen Seite ist.
+   */
+  laser(page: number, point: { x: number; y: number } | null, color: string): void {
+    const tab = this.tab;
+    if (this.status !== 'on' || !tab) return;
+    const pageId = tab.ink.pageId(page);
+    const shown = this.frozen ? this.snapshot?.view : this.lastView;
+    if (!shown || shown.docId !== tab.doc.id || shown.pageId !== pageId) point = null;
+    if (!point && !this.laserOn) return;
+    this.pendingLaser = { type: 'laser', docId: tab.doc.id, pageId, point, color };
+    if (this.laserFrame) return;
+    const send = (): void => {
+      cancelAnimationFrame(this.laserFrame);
+      clearTimeout(this.laserTimer);
+      this.laserFrame = 0;
+      const message = this.pendingLaser;
+      this.pendingLaser = null;
+      if (!message) return;
+      this.laserOn = message.point !== null;
+      this.post(message);
+    };
+    this.laserFrame = requestAnimationFrame(send);
+    this.laserTimer = window.setTimeout(send, 50);
+  }
+
   setSettings(change: Partial<PresentSettings>): void {
     this.settings = { ...this.settings, ...change };
     saveSettings(this.settings);
@@ -180,9 +221,15 @@ export class Presenter {
     this.tab = tab;
     if (tab) {
       const onScroll = (): void => this.schedule();
+      // „Ausschnitt“: auch während der Zwei-Finger-Geste folgen (deren Vorschau ist nur CSS)
+      const onTouchMove = (): void => {
+        if (this.settings.fit === 'view') this.schedule();
+      };
       tab.viewer.element.addEventListener('scroll', onScroll, { passive: true });
+      tab.viewer.element.addEventListener('touchmove', onTouchMove, { passive: true });
       this.tabCleanup.push(
         () => tab.viewer.element.removeEventListener('scroll', onScroll),
+        () => tab.viewer.element.removeEventListener('touchmove', onTouchMove),
         tab.viewer.onChange(() => this.schedule()),
         tab.ink.onStructureChanged(() => {
           // Seiten eingefügt, gelöscht oder verschoben: Seite und Striche neu übertragen
@@ -253,6 +300,11 @@ export class Presenter {
     cancelAnimationFrame(this.frame);
     clearTimeout(this.frameTimer);
     this.frame = 0;
+    cancelAnimationFrame(this.laserFrame);
+    clearTimeout(this.laserTimer);
+    this.laserFrame = 0;
+    this.pendingLaser = null;
+    this.laserOn = false;
     clearTimeout(this.startTimer);
     clearInterval(this.watchdog);
     this.channel?.close();
@@ -323,17 +375,30 @@ export class Presenter {
   private currentView(tab: PresentableTab): ShownView {
     const page = tab.viewer.state.page;
     let focus = 0;
-    if (this.settings.fit === 'width') {
-      const slot = tab.viewer.pageElement(page);
-      if (slot) {
-        const p = slot.getBoundingClientRect();
-        const v = tab.viewer.element.getBoundingClientRect();
+    let region: Region | null = null;
+    const slot = this.settings.fit === 'page' ? undefined : tab.viewer.pageElement(page);
+    if (slot) {
+      const p = slot.getBoundingClientRect();
+      const el = tab.viewer.element;
+      const v = el.getBoundingClientRect();
+      if (this.settings.fit === 'width') {
         focus = Math.round(scrollFocus(p.top, p.height, v.top, v.height) * 1000) / 1000;
+      } else {
+        // Sichtbarer Bereich ohne Rahmen und Scrollleisten
+        region = visibleRegion(p, { left: v.left + el.clientLeft, top: v.top + el.clientTop, width: el.clientWidth, height: el.clientHeight });
       }
     }
     const ink = tab.ink;
     const neighbours = [page + 1, page - 1].filter((i) => i >= 0 && i < ink.pageCount).map((i) => ink.pageSource(i)!);
-    return { docId: tab.doc.id, page, pageId: ink.pageId(page), source: ink.pageSource(page) ?? { kind: 'pdf', index: 0 }, neighbours, focus };
+    return {
+      docId: tab.doc.id,
+      page,
+      pageId: ink.pageId(page),
+      source: ink.pageSource(page) ?? { kind: 'pdf', index: 0 },
+      neighbours,
+      focus,
+      region,
+    };
   }
 
   private takeSnapshot(): Snapshot {
@@ -368,6 +433,7 @@ function sameView(a: ShownView | null, b: ShownView | null): boolean {
     a.page === b.page &&
     a.pageId === b.pageId &&
     a.focus === b.focus &&
+    JSON.stringify(a.region) === JSON.stringify(b.region) &&
     sourceKey(a.source) === sourceKey(b.source) &&
     a.neighbours.map(sourceKey).join() === b.neighbours.map(sourceKey).join()
   );

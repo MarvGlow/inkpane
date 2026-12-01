@@ -4,10 +4,14 @@ import { PageInkLayer } from '../ink/ink-overlay';
 import type { Stroke } from '../ink/stroke';
 import { LruCache } from '../pdf/lru';
 import { loadPdf } from '../pdf/pdfjs';
-import { outputScale, releaseCanvas, renderSourceCanvas } from '../pdf/render-page';
+import { outputScale, releaseCanvas, renderPageRegion, renderSourceCanvas } from '../pdf/render-page';
 import { sourceKey, type PageSource } from '../pdf/page-source';
 import { RenderScheduler, type RenderJob } from '../pdf/render-scheduler';
-import { DEFAULT_SETTINGS, fitPage, type PresentSettings, type Rect, type ShownView, type ToPresentation } from './protocol';
+import { LaserLayer } from '../ink/laser';
+import { DEFAULT_SETTINGS, fitPage, fitRegion, type PresentSettings, type Rect, type ShownView, type ToPresentation } from './protocol';
+
+/** Ausschnitt: so lange nach der letzten Änderung warten, bevor scharf nachgerendert wird (ms) */
+const DETAIL_DELAY_MS = 140;
 
 interface DocEntry {
   name: string;
@@ -58,9 +62,29 @@ export class PresentationView {
     if (rendered.canvas !== this.shownCanvas) releaseCanvas(rendered.canvas);
   });
 
+  /** Lage und Größe der gezeigten Seite (für Laserpointer und Ausschnitt) */
+  private placed: { rect: Rect; size: Size } | null = null;
+  /** Ausschnitt: scharf gerenderter sichtbarer Teil der Seite über dem Grundbild */
+  private detail: { canvas: HTMLCanvasElement; abort: AbortController } | null = null;
+  private detailTimer = 0;
+  private inkTimer = 0;
+  private readonly laser: LaserLayer;
+  /** Seite (Striche-Schlüssel), auf der der Laserpointer gerade ist */
+  private laserKey: string | null = null;
+
   constructor(private readonly stage: HTMLElement) {
     this.box = h('div', { class: 'present-page', hidden: true }, this.ink.element);
-    stage.append(this.box);
+    this.laser = new LaserLayer(
+      (x, y) => {
+        const p = this.placed;
+        if (!p || this.box.hidden) return null;
+        return { x: p.rect.left + (x * p.rect.width) / p.size.width, y: p.rect.top + (y * p.rect.height) / p.size.height };
+      },
+      'present-laser',
+      // Punktgröße passend zum Bildschirm (auf Full HD ca. 9 px)
+      () => Math.max(6, Math.min(stage.clientWidth, stage.clientHeight) / 120),
+    );
+    stage.append(this.box, this.laser.canvas);
     new ResizeObserver(() => void this.update()).observe(stage);
     this.applySettings();
   }
@@ -96,6 +120,18 @@ export class PresentationView {
         else this.ink.clearLiveLayer();
         break;
       }
+      case 'laser': {
+        const key = inkKey(message.docId, message.pageId);
+        this.laser.setColor(message.color);
+        if (!message.point || key !== this.shownInk) {
+          this.laser.hide();
+          break;
+        }
+        if (key !== this.laserKey) this.laser.clear();
+        this.laserKey = key;
+        this.laser.move(message.point.x, message.point.y);
+        break;
+      }
       case 'settings':
         this.settings = message.settings;
         this.applySettings();
@@ -123,6 +159,8 @@ export class PresentationView {
       this.box.hidden = true;
       this.shownKey = null;
       this.shownInk = null;
+      this.dropDetail();
+      this.laser.clear();
       this.releaseForgotten();
       return;
     }
@@ -132,8 +170,10 @@ export class PresentationView {
     if (!size || seq !== this.seq) return;
 
     const key = pageKey(view.docId, view.source);
-    const rect = this.rectFor(size, view.focus);
-    const scale = this.deviceScale(size, rect);
+    const rect = this.rectFor(size, view);
+    // Ausschnitt: Grundbild in der Auflösung „ganze Seite“ (sofort da, auch beim Zoomen);
+    // scharf wird der sichtbare Teil danach eigens gerendert
+    const scale = this.deviceScale(size, this.settings.fit === 'view' ? this.rectFor(size, null) : rect);
     const cached = this.cache.get(key);
     const jobs: RenderJob[] = [];
     if (cached && closeTo(cached.scale, scale)) {
@@ -162,7 +202,7 @@ export class PresentationView {
         const size = this.sizes.get(key)!;
         const wanted = this.wanted;
         // Nur zeigen, wenn die Seite noch gewünscht ist (sonst bleibt sie im Cache)
-        if (wanted && pageKey(wanted.docId, wanted.source) === key) this.display(key, canvas, this.rectFor(size, wanted.focus), size, wanted);
+        if (wanted && pageKey(wanted.docId, wanted.source) === key) this.display(key, canvas, this.rectFor(size, wanted), size, wanted);
         this.cache.set(key, { canvas, scale });
       },
     };
@@ -175,7 +215,7 @@ export class PresentationView {
       run: async (signal) => {
         const size = await this.pageSize(proxy, docId, source);
         if (!size || signal.aborted) return;
-        const scale = this.deviceScale(size, this.rectFor(size, 0));
+        const scale = this.deviceScale(size, this.rectFor(size, null));
         const cached = this.cache.peek(key);
         if (cached && closeTo(cached.scale, scale)) return;
         const canvas = await renderSourceCanvas(proxy, source, scale, signal);
@@ -190,6 +230,8 @@ export class PresentationView {
   private display(key: string, canvas: HTMLCanvasElement, rect: Rect, size: Size, view: ShownView): void {
     const ink = inkKey(view.docId, view.pageId);
     const keyChanged = key !== this.shownKey || ink !== this.shownInk;
+    if (ink !== this.shownInk) this.laser.clear();
+    if (keyChanged) this.dropDetail();
     this.shownInk = ink;
     if (canvas !== this.shownCanvas) {
       const old = this.shownCanvas;
@@ -216,20 +258,110 @@ export class PresentationView {
 
   /** Lage und Größe der Seite setzen; Zeichenebene bei Bedarf neu zeichnen. */
   private place(rect: Rect, size: Size, redrawInk: boolean): void {
+    const previous = this.placed?.rect;
+    const moved = !previous || previous.left !== rect.left || previous.top !== rect.top || previous.width !== rect.width || previous.height !== rect.height;
+    this.placed = { rect, size };
     const style = this.box.style;
     style.left = `${rect.left}px`;
     style.top = `${rect.top}px`;
     style.width = `${rect.width}px`;
     style.height = `${rect.height}px`;
+    this.laser.refresh();
+    if (this.settings.fit === 'view') {
+      if (moved || !this.detail) this.scheduleDetail();
+    } else {
+      this.dropDetail();
+    }
+    const key = this.shownInk;
+    if (!key) return;
+    clearTimeout(this.inkTimer);
+    // Ausschnitt: Beim Zoomen ändert sich die Größe laufend – die Zeichenebene wird so lange
+    // gestreckt und erst danach in der neuen Größe gezeichnet
+    if (this.settings.fit === 'view' && !redrawInk && moved) {
+      this.inkTimer = window.setTimeout(() => this.resizeInk(rect, size, false), DETAIL_DELAY_MS);
+    } else {
+      this.resizeInk(rect, size, redrawInk);
+    }
+  }
+
+  private resizeInk(rect: Rect, size: Size, redraw: boolean): void {
     const key = this.shownInk;
     if (!key) return;
     const resized = this.ink.resize(rect.width, rect.height, rect.width / size.width);
-    if (resized || redrawInk) this.ink.redraw(this.strokes.get(key) ?? [], this.liveFor(key));
+    if (resized || redraw) this.ink.redraw(this.strokes.get(key) ?? [], this.liveFor(key));
   }
 
-  /** Lage in ganzen CSS-Pixeln, damit das Bild scharf bleibt. */
-  private rectFor(size: Size, focus: number): Rect {
-    const r = fitPage(size.width, size.height, this.stage.clientWidth, this.stage.clientHeight, this.settings.fit, focus);
+  /**
+   * Ausschnitt: Nach einer kurzen Pause wird der sichtbare Teil der Seite in voller
+   * Bildschirmauflösung gerendert und über das Grundbild gelegt (das Grundbild hat nur die
+   * Auflösung „ganze Seite“ und wäre vergrößert unscharf).
+   */
+  private scheduleDetail(): void {
+    this.dropDetail();
+    this.detailTimer = window.setTimeout(() => void this.renderDetail(), DETAIL_DELAY_MS);
+  }
+
+  private dropDetail(): void {
+    clearTimeout(this.detailTimer);
+    if (!this.detail) return;
+    this.detail.abort.abort();
+    releaseCanvas(this.detail.canvas);
+    this.detail = null;
+  }
+
+  private async renderDetail(): Promise<void> {
+    const view = this.wanted;
+    const placed = this.placed;
+    const base = this.shownKey ? this.cache.peek(this.shownKey) : undefined;
+    if (!view || !placed || view.source.kind !== 'pdf' || this.settings.fit !== 'view') return;
+    const { rect, size } = placed;
+    const dpr = outputScale(this.stage.clientWidth, this.stage.clientHeight);
+    const scale = (rect.width / size.width) * dpr; // Geräte-Pixel pro PDF-Punkt
+    if (base && base.scale >= scale * 0.98) return; // Grundbild ist scharf genug
+    // Sichtbarer Teil der Seite (CSS-Pixel relativ zur Seite)
+    const left = Math.max(0, -rect.left);
+    const top = Math.max(0, -rect.top);
+    const right = Math.min(rect.width, this.stage.clientWidth - rect.left);
+    const bottom = Math.min(rect.height, this.stage.clientHeight - rect.top);
+    if (right <= left || bottom <= top) return;
+    const proxy = await this.proxy(view.docId);
+    if (!proxy || this.wanted !== view || this.placed !== placed) return;
+    const abort = new AbortController();
+    const canvas = document.createElement('canvas');
+    canvas.className = 'present-detail';
+    this.detail = { canvas, abort };
+    const rendered = await renderPageRegion(
+      proxy,
+      view.source.index,
+      scale,
+      { left: left * dpr, top: top * dpr, width: (right - left) * dpr, height: (bottom - top) * dpr },
+      canvas,
+      abort.signal,
+    ).catch((error: unknown) => {
+      console.error('Ausschnitt konnte nicht gerendert werden', error);
+      return false;
+    });
+    if (!rendered || this.detail?.canvas !== canvas) return;
+    canvas.style.left = `${left}px`;
+    canvas.style.top = `${top}px`;
+    canvas.style.width = `${right - left}px`;
+    canvas.style.height = `${bottom - top}px`;
+    // Über dem Grundbild, unter den Zeichnungen
+    if (this.shownCanvas) this.shownCanvas.after(canvas);
+    else this.box.prepend(canvas);
+  }
+
+  /** Lage in ganzen CSS-Pixeln, damit das Bild scharf bleibt. `view === null`: ohne Scrollstand und Ausschnitt. */
+  private rectFor(size: Size, view: ShownView | null): Rect {
+    const w = this.stage.clientWidth;
+    const h = this.stage.clientHeight;
+    const fit = this.settings.fit;
+    const r =
+      fit === 'view'
+        ? view?.region
+          ? fitRegion(size.width, size.height, view.region, w, h)
+          : fitPage(size.width, size.height, w, h, 'page')
+        : fitPage(size.width, size.height, w, h, fit, view?.focus ?? 0);
     return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
   }
 
