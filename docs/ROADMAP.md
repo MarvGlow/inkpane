@@ -189,13 +189,26 @@ Stand: 01.12.2026
 - Gefunden und behoben: Der Dialog löste erst im `close`-Ereignis auf, das in einem verdeckten
   Fenster verzögert kommt → Knöpfe lösen direkt aus
 
+### Rückmeldung vom Surface (0.7.0, 01.12.2026) und Nachbesserung 0.7.1
+
+- Laserpointer funktioniert gut, mit und ohne Stift; die Spur zeigte aber einzelne Punkte und
+  wirkte zackig → Spur aus allen Zwischenpunkten, geglättet, als eine sich verjüngende Fläche
+- Zwei-Finger-Zoom im Modus „Ausschnitt“ gut; Präsentationsfenster auf dem zweiten Bildschirm
+  ohne Probleme, Handhabung einwandfrei
+- Radieren war sehr ruckelig (mehrere Bereiche schwer zu treffen) → Ursache: jeder Treffer
+  zeichnete sofort die ganze Seite neu, oft mehrmals pro Bewegung. Jetzt einmal pro Frame und
+  nur der betroffene Bereich (Testseite mit 666 Strichen: ca. 108 statt mehrfach 666 Striche
+  je Bewegung)
+- „Schließen“ steht jetzt zwischen „Speichern“ und „Seite“; „Inkpane beenden“ heißt „Alle
+  Fenster schließen“; Symbole für Einfrieren (Schneeflocke) und Einstellungen (Zahnrad) neu
+- Offen: ob im Unterricht eine Presenter-Fernbedienung (Funk-Klicker zum Weiterblättern)
+  benutzt wird; die Tasten B und „.“ bleiben als Kürzel für Einfrieren erhalten
+
 ## Nächste Schritte
 
-1. **Etappe 6 auf dem Surface prüfen:** Laser beim Schweben des Slim Pen 2 (Latenz, Spur auf
-   dem Smartboard gut sichtbar?), Seitentaste als Laser, „Ausschnitt“ mit Zwei-Finger-Zoom
-   (folgt die Präsentation flüssig genug?), Presenter-Fernbedienung: welche Taste sendet
-   „Bild schwarz“ (B oder Punkt?), „Inkpane beenden“ im installierten App-Fenster,
-   „Mit Finger zeichnen“
+1. **0.7.1 auf dem Surface prüfen:** Radieren über mehrere Bereiche auf einer vollen Seite,
+   Laserspur, neue Symbole; außerdem noch offen: Seitentaste als Laser, „Alle Fenster
+   schließen“ im installierten App-Fenster, „Mit Finger zeichnen“
 2. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
    `https://marvglow.github.io/inkpane/` installieren, mit Smartboard/Beamer präsentieren
    (siehe „Noch zu prüfen“); Speichern: Dialog startet im Ordner des Originals, Strg+S danach
@@ -234,7 +247,7 @@ Stand: 01.12.2026
   erscheint dort Randfarbe. Bei sehr hohem Zoom ist die Zeichenebene auf 16 MP begrenzt
   (Striche dann etwas weicher); leere Seiten (kariert/liniert) werden nicht nachgeschärft
 - Laserpointer: Mit „Mit Finger zeichnen“ und Werkzeug Laser zeigt auch der Finger den Laser
-- „Inkpane beenden“ schließt das Fenster nur in der installierten App bzw. in einem von
+- „Alle Fenster schließen“ schließt das Inkpane-Fenster nur in der installierten App bzw. in einem von
   Inkpane geöffneten Fenster; ein normaler Browser-Tab bleibt (mit Hinweis) offen
 
 ## Noch zu prüfen

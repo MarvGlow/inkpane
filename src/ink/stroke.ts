@@ -87,8 +87,19 @@ export interface Bounds {
   maxY: number;
 }
 
+/** Zwischengespeicherte Rechtecke (beim Radieren wird je Bewegung jeder Strich geprüft) */
+const boundsCache = new WeakMap<Stroke, { length: number; bounds: Bounds }>();
+
 /** Umgebendes Rechteck inklusive halber maximaler Strichbreite. */
 export function strokeBounds(stroke: Stroke): Bounds {
+  const cached = boundsCache.get(stroke);
+  if (cached && cached.length === stroke.points.length) return cached.bounds;
+  const bounds = computeBounds(stroke);
+  boundsCache.set(stroke, { length: stroke.points.length, bounds });
+  return bounds;
+}
+
+function computeBounds(stroke: Stroke): Bounds {
   const pts = stroke.points;
   let minX = Infinity;
   let minY = Infinity;

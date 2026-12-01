@@ -212,6 +212,12 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   gelöscht wird nur sein umgebendes Rechteck. Beim Textmarker liegt die Live-Ebene unter dem
   Stift und sieht aus wie die Textmarker-Ebene. Am Strichende wird er einmal auf die Ebene
   seines Werkzeugs gezeichnet; die Live-Ebene bleibt 4 s für den nächsten Strich bestehen.
+- **Neuzeichnen nach Änderungen** (`onPageChanged`) ist auf einen Frame gebündelt. Beim
+  Radieren (`replaceNow`) meldet `InkDocument` zusätzlich den betroffenen Bereich (Rechteck der
+  entfernten und neuen Teilstücke); die Ebene löscht dann nur diesen Bereich (Clip) und zeichnet
+  nur die Striche, die ihn berühren. Vorher wurde bei jedem Treffer die ganze Seite neu
+  gezeichnet, oft mehrmals pro Bewegung – auf vollen Seiten ruckelte das Radieren. Die Rechtecke
+  der Striche (`strokeBounds`) sind zwischengespeichert.
 
 ### Glatte Darstellung (`ink/draw.ts`)
 
@@ -284,12 +290,15 @@ geändert“. Tab und Fenster fragen beim Schließen nur dann nach.
 - Werkzeug `laser` (Taste L) bzw. Seitentaste mit Belegung „Laserpointer“. `PenInput` meldet
   Punkte in **PDF-Punkten der Seite** an einen `LaserSink` – beim Schweben des Stifts, bei
   Mausbewegung und beim Aufsetzen; es entsteht kein Strich und kein Verlaufsschritt.
+- `PenInput` nutzt auch für den Laser alle Zwischenpunkte (`getCoalescedEvents`). Die Spur wird
+  mit Catmull-Rom geglättet und als **eine** Fläche gezeichnet, die mit dem Alter schmaler wird
+  (keine überlappenden Teilstücke, die als Punkte sichtbar wären).
 - `LaserLayer` zeichnet Punkt und Nachleuchtspur (420 ms) auf einem eigenen Canvas
   (`.laser-canvas` über der Seitenansicht, `.present-laser` über dem Präsentationsfenster).
   Gezeichnet wird nur per `requestAnimationFrame`, solange etwas zu sehen ist. Die
   Umrechnung in Bildschirmpixel passiert bei jedem Frame (Scrollen/Zoomen verschiebt mit).
 - `Presenter.laser` überträgt höchstens einmal pro Frame (`laser`-Nachricht mit Dokument,
-  Seiten-ID, Punkt oder `null`, Farbe); die Spur entsteht im Präsentationsfenster selbst.
+  Seiten-ID, allen neuen Punkten seit dem letzten Frame oder `null`, Farbe); die Spur entsteht im Präsentationsfenster selbst.
   Eingefroren erscheint der Laser nur auf der eingefrorenen Seite.
 
 ### Präsentations-Zoom „Ausschnitt“
@@ -321,7 +330,7 @@ F/B/./A kommen auch aus dem Präsentationsfenster (`FORWARDED_KEYS`).
 
 ### Schließen und Beenden (`app/dialog.ts`)
 
-Knopf „Schließen“ (bzw. × am Tab) und „Inkpane beenden“ (Ein/Aus-Symbol) fragen bei
+Knopf „Schließen“ (bzw. × am Tab) und „Alle Fenster schließen“ (Ein/Aus-Symbol) fragen bei
 ungespeicherten Änderungen mit einem eigenen Dialog: **Speichern** (Kopie, wie Strg+S; bricht
 der Nutzer den Speichern-Dialog ab, bleibt alles offen), **Nicht speichern** (Zwischenspeicher
 wird verworfen) oder **Abbrechen**. Beenden schließt danach alle Tabs, die Präsentation und
@@ -376,7 +385,7 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 | → Präsentation | `show` | Dokument, Seite, Scrollstand in der Seite (`focus` 0–1), sichtbarer Bereich (`region`, nur „Ausschnitt“) oder `null` |
 | → Präsentation | `ink` | alle Striche der gezeigten Seite |
 | → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
-| → Präsentation | `laser` | Laserpointer: Punkt in PDF-Punkten der Seite oder `null`, Farbe |
+| → Präsentation | `laser` | Laserpointer: neue Punkte in PDF-Punkten der Seite oder `null`, Farbe |
 | → Präsentation | `settings`, `forget`, `close` | Einpassen/Randfarbe, Tab geschlossen, Präsentation beenden |
 | ← Präsentation | `hello`, `ping`, `bye` | bereit (Bedienansicht schickt dann den vollen Stand), alle 2 s, geschlossen |
 | ← Präsentation | `fullscreen`, `key` | Vollbild an/aus, weitergereichte Blättertaste |

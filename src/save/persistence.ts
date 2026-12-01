@@ -251,10 +251,10 @@ export class DocumentPersistence {
   }
 
   /** Zeichnungen bewusst verwerfen (Tab ohne Speichern geschlossen). */
-  discard(): void {
+  discard(): Promise<unknown> {
     window.clearTimeout(this.autosaveTimer);
     const key = this.doc.recoveryKey;
-    void this.enqueue(() => deleteRecovery(key));
+    return this.enqueue(() => deleteRecovery(key));
   }
 
   destroy(): void {

@@ -1,5 +1,5 @@
 import { History } from './history';
-import { compareStrokes, createStroke, type Stroke } from './stroke';
+import { compareStrokes, createStroke, strokeBounds, type Bounds, type Stroke } from './stroke';
 import type { PageSource } from '../pdf/page-source';
 
 export interface InkState {
@@ -23,7 +23,8 @@ export interface StructureChange {
   focus: number;
 }
 
-type PageListener = (page: number) => void;
+/** `region`: nur dieser Bereich (PDF-Punkte) hat sich geändert; fehlt er, die ganze Seite */
+type PageListener = (page: number, region?: Bounds) => void;
 type StateListener = (state: InkState) => void;
 type StructureListener = (change: StructureChange) => void;
 
@@ -320,7 +321,15 @@ export class InkDocument {
     const removed = this.remove(id, removeIds, true);
     for (const stroke of add) this.insert(id, stroke, true);
     if (removed.length > 0 || add.length > 0) {
-      this.emitPage(page);
+      // Nur der Bereich der betroffenen Striche muss neu gezeichnet werden
+      let region: Bounds | undefined;
+      for (const stroke of [...removed, ...add]) {
+        const b = strokeBounds(stroke);
+        region = region
+          ? { minX: Math.min(region.minX, b.minX), minY: Math.min(region.minY, b.minY), maxX: Math.max(region.maxX, b.maxX), maxY: Math.max(region.maxY, b.maxY) }
+          : b;
+      }
+      this.emitPage(page, region);
       this.emitState();
     }
     return removed;
@@ -388,8 +397,8 @@ export class InkDocument {
     return removed;
   }
 
-  private emitPage(page: number): void {
-    for (const listener of this.pageListeners) listener(page);
+  private emitPage(page: number, region?: Bounds): void {
+    for (const listener of this.pageListeners) listener(page, region);
   }
 
   private emitContent(page: number, count = true): void {

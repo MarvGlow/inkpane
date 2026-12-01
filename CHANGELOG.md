@@ -3,6 +3,24 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.7.1] – 01.12.2026
+
+### Behoben
+
+- **Radieren ruckelte** auf Seiten mit vielen Strichen: Jeder Treffer zeichnete sofort die ganze
+  Seite neu, oft mehrmals pro Stiftbewegung. Jetzt wird höchstens einmal pro Bild und nur der
+  radierte Bereich neu gezeichnet
+- Nach „Nicht speichern“ stand das Dokument kurz noch in der Liste „Nicht gespeicherte
+  Änderungen“
+
+### Geändert
+
+- Laserspur ohne sichtbare Einzelpunkte: geglättete, sich verjüngende Linie aus allen
+  Zwischenpunkten des Stifts (auch im Präsentationsfenster)
+- „Schließen“ steht zwischen „Speichern“ und „Seite“
+- „Inkpane beenden“ heißt jetzt „Alle Fenster schließen“
+- Neue Symbole für Einfrieren (Schneeflocke) und Einstellungen (Zahnrad)
+
 ## [0.7.0] – 01.12.2026 – Etappe 6: Extras
 
 ### Hinzugefügt

@@ -28,7 +28,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Flüssiges Scrollen und Blättern; Seitenübersicht als Miniaturen
 - Große PDFs: nur sichtbare Seiten rendern, gerenderte Seiten zwischenspeichern
 - **Schließen und Beenden:** Knopf „Schließen“ (bzw. × am Tab) schließt das aktive Dokument,
-  Knopf „Inkpane beenden“ schließt alle Dokumente, die Präsentation und das App-Fenster. Bei
+  Knopf „Alle Fenster schließen“ (Ein/Aus-Symbol ganz rechts) schließt alle Dokumente, die Präsentation und das App-Fenster. Bei
   ungespeicherten Änderungen fragt ein Dialog: Speichern (Kopie) / Nicht speichern / Abbrechen
 
 ### 3.2 Bedienansicht und Präsentationsfenster
@@ -85,7 +85,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Strich zerfällt in Teilstücke). Automatisch aktiv beim Umdrehen des Stifts (Radierer-Ende);
   es gilt der gewählte Modus. Ein Kreis zeigt Lage und Wirkradius des Radierers
 - **Laserpointer:** eigenes Werkzeug (Taste L): leuchtender Punkt mit kurzer Nachleuchtspur
-  (ca. 0,4 s), erscheint beim **Schweben** des Stifts und beim Aufsetzen (Maus: bei Bewegung),
+  (ca. 0,4 s; eine glatte, sich verjüngende Linie), erscheint beim **Schweben** des Stifts und beim Aufsetzen (Maus: bei Bewegung),
   wird nicht gespeichert und ist kein Schritt für Rückgängig; im Präsentationsfenster an
   derselben Stelle der Seite sichtbar (auch im Modus „Ausschnitt“ und auf der eingefrorenen
   Seite). Farbe Rot, Grün oder Magenta (Einstellungen)

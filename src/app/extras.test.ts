@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore, DEFAULT_APP_SETTINGS, parseAppSettings } from './app-settings';
 import { fitRegion, loadSettings, visibleRegion } from '../present/protocol';
-import { LASER_TRAIL_MS, LaserTrail } from '../ink/laser';
+import { LASER_TRAIL_MS, LaserTrail, smoothTrail, trailOutline } from '../ink/laser';
+import { appendPoint, createStroke, strokeBounds } from '../ink/stroke';
 import { isBarrelButton, isEraserEnd } from '../ink/pen-input';
 import { parseToolSettings } from '../ink/tools';
 
@@ -84,5 +85,45 @@ describe('Laserpointer', () => {
     expect(trail.prune(LASER_TRAIL_MS + 50)).toBe(true);
     expect(trail.all).toHaveLength(1);
     expect(trail.prune(LASER_TRAIL_MS + 200)).toBe(false);
+  });
+});
+
+describe('Laserspur (0.7.1)', () => {
+  it('glättet die Spur mit Zwischenpunkten und endet am letzten Punkt', () => {
+    const pts = [
+      { x: 0, y: 0, age: 300 },
+      { x: 10, y: 0, age: 200 },
+      { x: 10, y: 10, age: 100 },
+      { x: 0, y: 10, age: 0 },
+    ];
+    const smooth = smoothTrail(pts, 4);
+    expect(smooth).toHaveLength(1 + 3 * 4);
+    expect(smooth[smooth.length - 1]).toMatchObject({ x: 0, y: 10, age: 0 });
+  });
+
+  it('verjüngt den Umriss zum alten Ende hin', () => {
+    const outline = trailOutline(
+      [
+        { x: 0, y: 0, age: LASER_TRAIL_MS },
+        { x: 10, y: 0, age: 0 },
+      ],
+      4,
+    );
+    expect(outline).toHaveLength(4);
+    // altes Ende: Breite 0; neues Ende: Breite 4
+    expect(Math.abs(outline[0]!.y - outline[3]!.y)).toBeCloseTo(0);
+    expect(Math.abs(outline[1]!.y - outline[2]!.y)).toBeCloseTo(4);
+  });
+});
+
+describe('Strichgrenzen (Radieren)', () => {
+  it('rechnet nach angehängten Punkten neu', () => {
+    const stroke = createStroke('pen', '#000', 2, 0);
+    appendPoint(stroke, 0, 0, 0.5, 0);
+    appendPoint(stroke, 10, 0, 0.5, 0);
+    const first = strokeBounds(stroke);
+    expect(strokeBounds(stroke)).toBe(first);
+    appendPoint(stroke, 50, 0, 0.5, 0);
+    expect(strokeBounds(stroke).maxX).toBeGreaterThan(50);
   });
 });

@@ -61,8 +61,8 @@ export type ToPresentation =
   | { type: 'show'; view: ShownView | null }
   | { type: 'ink'; docId: string; pageId: number; strokes: Stroke[] }
   | { type: 'live'; docId: string; pageId: number; stroke: Stroke | null }
-  /** Laserpointer: Punkt in PDF-Punkten der Seite oder `null` (ausblenden) */
-  | { type: 'laser'; docId: string; pageId: number; point: { x: number; y: number } | null; color: string }
+  /** Laserpointer: neue Punkte in PDF-Punkten der Seite (ältester zuerst) oder `null` (ausblenden) */
+  | { type: 'laser'; docId: string; pageId: number; points: { x: number; y: number }[] | null; color: string }
   | { type: 'settings'; settings: PresentSettings }
   | { type: 'close' };
 

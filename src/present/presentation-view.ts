@@ -123,13 +123,13 @@ export class PresentationView {
       case 'laser': {
         const key = inkKey(message.docId, message.pageId);
         this.laser.setColor(message.color);
-        if (!message.point || key !== this.shownInk) {
+        if (!message.points || message.points.length === 0 || key !== this.shownInk) {
           this.laser.hide();
           break;
         }
         if (key !== this.laserKey) this.laser.clear();
         this.laserKey = key;
-        this.laser.move(message.point.x, message.point.y);
+        this.laser.move(message.points);
         break;
       }
       case 'settings':

@@ -9,8 +9,8 @@ import type { AppSettingsStore } from '../app/app-settings';
 
 /** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
 export interface LaserSink {
-  /** Punkt auf Seite `page` in PDF-Punkten */
-  move(page: number, x: number, y: number): void;
+  /** Neue Punkte (ältester zuerst) auf Seite `page` in PDF-Punkten */
+  move(page: number, points: readonly { x: number; y: number }[]): void;
   hide(): void;
 }
 
@@ -177,7 +177,13 @@ export class PenInput {
     }
     const g: PageGesture = { pointerId: event.pointerId, page, slot, left: 0, top: 0, ptPerCss: 1 };
     this.locate(g);
-    this.laser.move(page, (event.clientX - g.left) * g.ptPerCss, (event.clientY - g.top) * g.ptPerCss);
+    // Alle Zwischenpunkte des Stifts nutzen: Die Spur wird dadurch rund statt eckig
+    const coalesced = event.type === 'pointermove' && typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
+    const events = coalesced.length > 0 ? coalesced : [event];
+    this.laser.move(
+      page,
+      events.map((e) => ({ x: (e.clientX - g.left) * g.ptPerCss, y: (e.clientY - g.top) * g.ptPerCss })),
+    );
     this.laserShown = true;
   }
 

@@ -175,18 +175,21 @@ export class Presenter {
   }
 
   /**
-   * Laserpointer auf Seite `page` des aktiven Tabs (PDF-Punkte) bzw. `null` zum Ausblenden.
-   * Übertragen wird höchstens einmal pro Frame. Eingefroren erscheint er nur, wenn er auf der
-   * eingefrorenen Seite ist.
+   * Laserpointer auf Seite `page` des aktiven Tabs (neue Punkte in PDF-Punkten) bzw. `null` zum
+   * Ausblenden. Übertragen wird höchstens einmal pro Frame, mit allen Punkten seitdem (für eine
+   * runde Spur). Eingefroren erscheint er nur, wenn er auf der eingefrorenen Seite ist.
    */
-  laser(page: number, point: { x: number; y: number } | null, color: string): void {
+  laser(page: number, points: readonly { x: number; y: number }[] | null, color: string): void {
     const tab = this.tab;
     if (this.status !== 'on' || !tab) return;
     const pageId = tab.ink.pageId(page);
     const shown = this.frozen ? this.snapshot?.view : this.lastView;
-    if (!shown || shown.docId !== tab.doc.id || shown.pageId !== pageId) point = null;
-    if (!point && !this.laserOn) return;
-    this.pendingLaser = { type: 'laser', docId: tab.doc.id, pageId, point, color };
+    if (!shown || shown.docId !== tab.doc.id || shown.pageId !== pageId) points = null;
+    if (!points && !this.laserOn && !this.pendingLaser?.points) return;
+    const pending = this.pendingLaser;
+    const merged =
+      points && pending?.points && pending.pageId === pageId && pending.docId === tab.doc.id ? [...pending.points, ...points] : points;
+    this.pendingLaser = { type: 'laser', docId: tab.doc.id, pageId, points: merged ? [...merged] : null, color };
     if (this.laserFrame) return;
     const send = (): void => {
       cancelAnimationFrame(this.laserFrame);
@@ -195,7 +198,7 @@ export class Presenter {
       const message = this.pendingLaser;
       this.pendingLaser = null;
       if (!message) return;
-      this.laserOn = message.point !== null;
+      this.laserOn = message.points !== null;
       this.post(message);
     };
     this.laserFrame = requestAnimationFrame(send);

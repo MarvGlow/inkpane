@@ -99,7 +99,7 @@ export class Workspace {
         return tab ? { index: tab.viewer.state.page, count: tab.ink.pageCount } : null;
       },
     );
-    shell.saveButton.after(this.pageMenu.button);
+    shell.closeButton.after(this.pageMenu.button);
 
     this.presenter = new Presenter({
       notify: (message, kind) => showToast(message, kind, 8000),
@@ -219,12 +219,12 @@ export class Workspace {
     });
     viewer.onPagesShown((first, last) => overlay.sync(first, last));
     const pen = new PenInput(viewer, overlay, ink, this.tools, this.app, {
-      move: (page, x, y) => {
+      move: (page, points) => {
         if (this.tabs.active !== tab) return;
         if (page !== this.laserPage) this.laser.clear();
         this.laserPage = page;
-        this.laser.move(x, y);
-        this.presenter.laser(page, { x, y }, this.app.settings.laserColor);
+        this.laser.move(points);
+        this.presenter.laser(page, points, this.app.settings.laserColor);
       },
       hide: () => {
         this.laser.hide();
@@ -285,7 +285,8 @@ export class Workspace {
       if (choice === 'save' && !(await this.saveTab(target))) return false;
     }
     if (target) {
-      target.persistence.discard();
+      // Erst löschen, dann die leere Ansicht zeigen (sonst stünde der Eintrag noch in der Liste)
+      await target.persistence.discard();
       target.persistence.destroy();
     }
     const wasActive = this.tabs.active?.id === id;
@@ -305,7 +306,7 @@ export class Workspace {
   }
 
   /**
-   * Inkpane beenden: Bei ungespeicherten Änderungen fragt ein Dialog (alle speichern, nicht
+   * Alle Fenster schließen (Inkpane beenden): Bei ungespeicherten Änderungen fragt ein Dialog (alle speichern, nicht
    * speichern, abbrechen). Danach werden Präsentation und Fenster geschlossen.
    */
   async quit(): Promise<void> {

@@ -53,20 +53,18 @@ export function drawLaser(
   radius: number,
 ): void {
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const life = Math.max(0, 1 - b.age / LASER_TRAIL_MS);
-    if (life <= 0) continue;
-    ctx.globalAlpha = 0.75 * life;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(1, radius * 1.1 * life);
+  // Spur als eine einzige, geglättete Fläche, die zum Ende hin schmaler wird: keine Überlappungen
+  // (die als Punkte sichtbar wären) und keine Ecken
+  const smooth = smoothTrail(dot ? [...points, { ...dot, age: 0 }] : points);
+  const ribbon = trailOutline(smooth, radius * 1.1);
+  if (ribbon.length > 0) {
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+    ctx.moveTo(ribbon[0]!.x, ribbon[0]!.y);
+    for (const p of ribbon) ctx.lineTo(p.x, p.y);
+    ctx.closePath();
+    ctx.fill();
   }
   if (dot) {
     ctx.globalAlpha = 1;
@@ -90,6 +88,54 @@ export function drawLaser(
     ctx.fill();
   }
   ctx.restore();
+}
+
+type AgedPoint = { x: number; y: number; age: number };
+
+/** Glättet die Spur (Catmull-Rom, mehrere Zwischenpunkte je Abschnitt). */
+export function smoothTrail(points: readonly AgedPoint[], steps = 4): AgedPoint[] {
+  if (points.length < 3) return [...points];
+  const out: AgedPoint[] = [points[0]!];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)]!;
+    const p1 = points[i]!;
+    const p2 = points[i + 1]!;
+    const p3 = points[Math.min(points.length - 1, i + 2)]!;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const cr = (a: number, b: number, c: number, d: number): number =>
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push({ x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y), age: p1.age + (p2.age - p1.age) * t });
+    }
+  }
+  return out;
+}
+
+/**
+ * Umriss der Spur: links hin, rechts zurück. Die Breite nimmt mit dem Alter ab (vorne `width`,
+ * am Ende 0), dadurch verblasst die Spur sichtbar.
+ */
+export function trailOutline(points: readonly AgedPoint[], width: number): { x: number; y: number }[] {
+  const n = points.length;
+  if (n < 2) return [];
+  const left: { x: number; y: number }[] = [];
+  const right: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = points[Math.max(0, i - 1)]!;
+    const b = points[Math.min(n - 1, i + 1)]!;
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    const length = Math.hypot(dx, dy) || 1;
+    dx /= length;
+    dy /= length;
+    const p = points[i]!;
+    const half = (width / 2) * Math.max(0, 1 - p.age / LASER_TRAIL_MS);
+    left.push({ x: p.x - dy * half, y: p.y + dx * half });
+    right.push({ x: p.x + dy * half, y: p.y - dx * half });
+  }
+  return [...left, ...right.reverse()];
 }
 
 /**
@@ -119,10 +165,19 @@ export class LaserLayer {
     this.request();
   }
 
-  /** Neuer Punkt (PDF-Punkte der Seite). */
-  move(x: number, y: number): void {
-    this.current = { x, y };
-    this.trail.add(x, y, performance.now());
+  /**
+   * Neue Punkte (PDF-Punkte der Seite, ältester zuerst). Mehrere Punkte auf einmal (Zwischenpunkte
+   * des Stifts, gebündelte Übertragung) werden zeitlich seit dem letzten Punkt verteilt, damit die
+   * Spur gleichmäßig verblasst.
+   */
+  move(points: readonly { x: number; y: number }[]): void {
+    const last = points[points.length - 1];
+    if (!last) return;
+    const now = performance.now();
+    const previous = this.trail.all[this.trail.all.length - 1]?.t ?? now;
+    const span = Math.min(50, Math.max(0, now - previous));
+    points.forEach((p, i) => this.trail.add(p.x, p.y, now - span * (1 - (i + 1) / points.length)));
+    this.current = { x: last.x, y: last.y };
     this.request();
   }
 

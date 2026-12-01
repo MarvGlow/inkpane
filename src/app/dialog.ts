@@ -62,7 +62,7 @@ export function askUnsaved(names: string[], closing: 'document' | 'app'): Promis
     h('p', { class: 'hint' }, 'Gespeichert wird immer eine Kopie (…_inkpane.pdf), das Original bleibt unverändert.'),
   );
   return askDialog<UnsavedChoice>({
-    title: closing === 'app' ? 'Inkpane beenden' : 'Dokument schließen',
+    title: closing === 'app' ? 'Alle Fenster schließen' : 'Dokument schließen',
     message,
     buttons: [
       { value: 'save', label: single ? 'Speichern' : 'Alle speichern', kind: 'accent' },

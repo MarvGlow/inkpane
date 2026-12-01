@@ -15,7 +15,7 @@ export interface Shell {
   readonly saveButton: HTMLButtonElement;
   /** Knopf „Schließen“ (aktives Dokument) */
   readonly closeButton: HTMLButtonElement;
-  /** Knöpfe „Einstellungen“ und „Inkpane beenden“ ganz rechts */
+  /** Knöpfe „Einstellungen“ und „Alle Fenster schließen“ ganz rechts */
   readonly settingsButton: HTMLButtonElement;
   readonly quitButton: HTMLButtonElement;
   /** In der leeren Ansicht: Liste nicht gespeicherter Zeichnungen */
@@ -74,7 +74,7 @@ export function createShell(root: HTMLElement): Shell {
   );
   const quitButton = h(
     'button',
-    { type: 'button', class: 'icon-btn', title: 'Inkpane beenden (fragt bei ungespeicherten Änderungen)', 'aria-label': 'Inkpane beenden' },
+    { type: 'button', class: 'icon-btn', title: 'Alle Fenster schließen: Dokumente, Präsentation und Inkpane (fragt bei ungespeicherten Änderungen)', 'aria-label': 'Alle Fenster schließen' },
     icon('power'),
   );
   const recoveryHost = h('div', { class: 'recovery-host' });

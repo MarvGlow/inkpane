@@ -2,7 +2,17 @@ import { h } from '../app/dom';
 import { outputScale, releaseCanvas } from '../pdf/render-page';
 import { drawStroke } from './draw';
 import type { InkDocument } from './ink-document';
-import type { Stroke, StrokeTool } from './stroke';
+import { strokeBounds, type Bounds as StrokeBounds, type Stroke, type StrokeTool } from './stroke';
+
+function overlaps(a: StrokeBounds, b: StrokeBounds): boolean {
+  return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+}
+
+/** Vereinigung zweier Bereiche (`null` = ganze Seite) */
+export function unionBounds(a: StrokeBounds | null, b: StrokeBounds | null): StrokeBounds | null {
+  if (!a || !b) return null;
+  return { minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) };
+}
 import { HIGHLIGHTER_OPACITY } from './tools';
 
 /**
@@ -84,16 +94,41 @@ export class PageInkLayer {
   }
 
   /** Zeichnet die fertigen Striche neu und ggf. den entstehenden auf der Live-Ebene. */
-  redraw(strokes: readonly Stroke[], live?: Stroke): void {
+  redraw(strokes: readonly Stroke[], live?: Stroke, region?: StrokeBounds): void {
+    // Nur ein Bereich (PDF-Punkte, z. B. beim Radieren): löschen und nur die Striche zeichnen, die
+    // ihn berühren – auf vollen Seiten viel schneller als alles neu zu zeichnen
+    const clip = region ? this.deviceRect(region) : null;
     for (const tool of ['highlighter', 'pen'] as const) {
       if (!strokes.some((s) => s.tool === tool)) {
         this.release(tool);
         continue;
       }
-      this.ensure(tool).ctx.clearRect(0, 0, this.width, this.height);
+      const { ctx } = this.ensure(tool);
+      if (clip) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(clip.x, clip.y, clip.w, clip.h);
+        ctx.clip();
+        ctx.clearRect(clip.x, clip.y, clip.w, clip.h);
+      } else {
+        ctx.clearRect(0, 0, this.width, this.height);
+      }
     }
-    for (const stroke of strokes) drawStroke(this.ensure(stroke.tool).ctx, stroke, this.scale);
+    for (const stroke of strokes) {
+      if (region && !overlaps(strokeBounds(stroke), region)) continue;
+      drawStroke(this.ensure(stroke.tool).ctx, stroke, this.scale);
+    }
+    if (clip) for (const tool of ['highlighter', 'pen'] as const) this.canvases.get(tool)?.ctx.restore();
     if (live) this.drawLive(live);
+  }
+
+  /** Bereich in PDF-Punkten → ganze Geräte-Pixel (etwas größer, wegen Kantenglättung) */
+  private deviceRect(b: StrokeBounds): { x: number; y: number; w: number; h: number } {
+    const x = Math.max(0, Math.floor(b.minX * this.scale) - 2);
+    const y = Math.max(0, Math.floor(b.minY * this.scale) - 2);
+    const right = Math.min(this.width, Math.ceil(b.maxX * this.scale) + 2);
+    const bottom = Math.min(this.height, Math.ceil(b.maxY * this.scale) + 2);
+    return { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) };
   }
 
   /** Zeichnet den entstehenden Strich komplett neu auf der Live-Ebene. */
@@ -191,12 +226,28 @@ export class InkOverlay {
   private readonly live = new Map<number, Stroke>();
   private readonly liveListeners = new Set<(page: number) => void>();
   private readonly unsubscribe: () => void;
+  /** Seiten, die im nächsten Frame neu gezeichnet werden, mit Bereich (`null` = ganze Seite) */
+  private readonly pendingRedraw = new Map<number, StrokeBounds | null>();
+  private redrawFrame = 0;
 
   constructor(
     private readonly host: PageHost,
     private readonly ink: InkDocument,
   ) {
-    this.unsubscribe = ink.onPageChanged((page) => this.redrawPage(page));
+    // Gebündelt einmal pro Frame und möglichst nur der geänderte Bereich: Beim Radieren ändert
+    // sich eine Seite oft mehrmals je Bewegung; alles neu zu zeichnen hätte den Stift ausgebremst
+    this.unsubscribe = ink.onPageChanged((page, region) => this.scheduleRedraw(page, region ?? null));
+  }
+
+  private scheduleRedraw(page: number, region: StrokeBounds | null): void {
+    this.pendingRedraw.set(page, this.pendingRedraw.has(page) ? unionBounds(this.pendingRedraw.get(page)!, region) : region);
+    if (this.redrawFrame) return;
+    this.redrawFrame = requestAnimationFrame(() => {
+      this.redrawFrame = 0;
+      const pages = [...this.pendingRedraw];
+      this.pendingRedraw.clear();
+      for (const [p, r] of pages) this.redrawPage(p, r ?? undefined);
+    });
   }
 
   /** Hält Ebenen genau für die Seiten `first`…`last` bereit und passt ihre Größe an. */
@@ -273,12 +324,14 @@ export class InkOverlay {
     this.layers.clear();
   }
 
-  redrawPage(page: number): void {
-    this.layers.get(page)?.redraw(this.ink.strokes(page), this.live.get(page));
+  redrawPage(page: number, region?: StrokeBounds): void {
+    this.layers.get(page)?.redraw(this.ink.strokes(page), this.live.get(page), region);
   }
 
   destroy(): void {
     this.unsubscribe();
+    cancelAnimationFrame(this.redrawFrame);
+    this.pendingRedraw.clear();
     this.live.clear();
     this.liveListeners.clear();
     for (const layer of this.layers.values()) layer.destroy();
