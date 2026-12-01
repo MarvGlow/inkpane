@@ -3,6 +3,14 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.5.1] – 01.12.2026
+
+### Behoben
+
+- Gespeicherte Striche zeigen in Edge kein kleines schwarzes Kommentar-Symbol mehr: Die
+  Anmerkungen bekommen keinen Kommentartext (`/Contents`) mehr. Bereits gespeicherte Kopien
+  werden beim nächsten Speichern in Inkpane bereinigt
+
 ## [0.5.0] – 01.12.2026 – Etappe 4: Speichern
 
 ### Hinzugefügt

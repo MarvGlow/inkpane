@@ -318,8 +318,8 @@ Siehe auch `decisions/003-speichern.md`.
 ### Anmerkungen (`appearance.ts`, `pdf-writer.ts`)
 
 - `/Subtype /Ink`, `/InkList` (Rohpunkte), `/C` Farbe, `/BS /W` Grundbreite, `/F 4` (drucken),
-  `/NM (inkpane-…)`, eigener Schlüssel `/Inkpane true`, `/Contents` „Stift (Inkpane)“ bzw.
-  „Textmarker (Inkpane)“.
+  `/NM (inkpane-…)`, eigener Schlüssel `/Inkpane true`. **Kein `/Contents`:** Edge zeigt an
+  jeder Anmerkung mit Kommentartext ein kleines Kommentar-Symbol (in 0.5.0 noch gesetzt).
 - Erscheinungsbild (`/AP /N`, Form-XObject, BBox = Rect, Koordinaten = Nutzerkoordinaten):
   dieselbe geglättete Mittellinie wie auf dem Bildschirm (`renderPoints`). Stift mit
   wechselnder Breite: Kreise (je vier Bézierkurven) plus Tangenten-Trapeze wie `outlinePath`,

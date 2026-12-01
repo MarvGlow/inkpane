@@ -112,7 +112,7 @@ function createInkAnnotation(context: PDFContext, pageRef: PDFRef, stroke: Strok
   });
   annot.set(PDFName.of('NM'), PDFString.of(`${NM_PREFIX}${stroke.id}-${now.getTime().toString(36)}`));
   annot.set(PDFName.of('M'), PDFString.fromDate(now));
-  annot.set(PDFName.of('Contents'), PDFHexString.fromText(highlighter ? 'Textmarker (Inkpane)' : 'Stift (Inkpane)'));
+  // Bewusst kein /Contents: Edge zeigt sonst an jedem Strich ein Kommentar-Symbol
   annot.set(KEY_MARK, PDFBool.True);
   return context.register(annot);
 }
