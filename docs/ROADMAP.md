@@ -149,35 +149,18 @@ Stand: 01.12.2026
 - Seitenmenü per Stift- und Finger-Langdruck an den Miniaturen, Verschieben und Menü auch auf
   eingefügten/bearbeiteten Seiten: funktioniert einwandfrei
 - Versionsanzeige funktioniert (GitHub Pages braucht nach dem Push einige Minuten)
-- **Offen: kleine Formen direkt nach dem Aufsetzen** (o, a, e, 2, z) werden auch in 0.6.1 zu
-  einem krummen Strich reduziert. Die Begrenzung der Glättung (0.6.1) hat das nicht behoben ⇒
-  vermutlich fehlen nach dem Aufsetzen Messpunkte (Windows/Edge liefern Bewegungen erst nach
-  einer Mindeststrecke oder -zeit). Eingrenzen mit der Stift-Diagnose (0.6.2):
-  1. Stifttest (dort keine Glättung, Scrollen immer gesperrt): kleines o schreiben. Ist es dort
-     auch verzerrt und „erste Bewegung“ zeigt einen Sprung von mehreren Pixeln ⇒ Ursache liegt
-     vor Inkpane (Windows-Einstellungen „Stift & Windows Ink“ prüfen, z. B. Gedrückthalten für
-     Rechtsklick)
-  2. Seitenansicht mit `?pendebug=1`: Werte und `touch-action` beim Aufsetzen vergleichen
-  3. Seitenansicht mit `?pendebug=1&touchaction=none`: Verschwindet das Problem, greift die
-     Handballen-Sperre zu spät
-- **Messergebnis (0.6.2, Surface):** Im Stifttest und in der Seitenansicht fehlen bei fast jedem
-  Strich die ersten ca. 10 px Bewegung (9,7–11,5 px, erste Bewegung nach 0–94 ms, auch die
-  Roh-Ereignisse enthalten nichts dazwischen). Canva zeigt dasselbe ⇒ Ursache liegt in
-  Windows/Edge, nicht in Inkpane. Fehlende Punkte lassen sich nicht rekonstruieren
-- **Windows „Gedrückt halten zum Rechtsklicken“ abgeschaltet:** Lücke bleibt (ca. 10–11 px)
-- **Spur:** Der einzige Strich mit kleiner Lücke (2 px) hatte `touch-action: pan-x pan-y`
-  (Sperre noch nicht aktiv). Test mit 0.6.3: Stifttest und Seitenansicht mit
-  `?pendebug=1&touchaction=pan` bzw. `…=auto`
-- **Ergebnis (0.6.3):** Mit `pan`/`auto` verschiebt der Stift nach ca. 10 px die Seite statt
-  zu zeichnen (Edge behandelt den Stift dann wie einen Finger), und die Lücke am Anfang bleibt
-  gleich (9,6–13,7 px). Die Handballen-Sperre (`touch-action: none`) ist also nötig und nicht
-  die Ursache; die 2 px aus 0.6.2 waren Zufall
-- **Stand:** Edge/Windows liefern die ersten ca. 10 px eines Stiftstrichs nicht an Webseiten
-  aus (auch keine Roh-Ereignisse); Inkpane kann sie nicht zurückholen. Abhilfe vorerst:
-  hineinzoomen bzw. etwas größer schreiben (die Lücke ist in Bildschirmpixeln fest). Offen:
-  Vergleich mit einer nativen Windows-App (Whiteboard, OneNote). Sind kleine Buchstaben dort
-  sauber, liegt es an Edge/Chromium – dann Rückmeldung an Microsoft (Edge: Alt+Umschalt+I)
-  und ggf. später eine Entscheidungsnotiz zu einer nativen Hülle prüfen (Entscheidung 001)
+- **Kleine Formen nach dem Aufsetzen (o, a, e, 2, z) – geklärt, kein Fehler in Edge.** Verzerrt
+  waren sie nur in **Firefox** (versehentlich dort getestet): Firefox liefert die ersten ca. 10 px
+  eines Stiftstrichs nicht aus (Lücke 9,6–13,7 px, auch ohne Roh-Ereignisse; dasselbe Verhalten
+  in Canva hat vermutlich dieselbe Ursache, falls im Firefox benutzt). In **Edge** (Zielbrowser) kommt die erste Bewegung nach 0–10 ms,
+  0,6–1,3 px vom Aufsetzpunkt, bei 190–250 Punkten/s; kleine Buchstaben bleiben sauber.
+  OneNote (native App) zum Vergleich ebenfalls sauber
+- Nebenbefunde: `touch-action: pan-x pan-y` lässt auch in Edge den Stift die Seite verschieben
+  ⇒ die Handballen-Sperre (`touch-action: none` bei Stiftnähe) ist nötig. Windows
+  „Gedrückt halten zum Rechtsklicken“ spielt keine Rolle. Die Glättungsgrenze aus 0.6.1 bleibt
+  (schadet nicht, hält sehr kleine Schleifen rund)
+- Die Stift-Diagnose bleibt drin (Stifttest, `?pendebug=1`, `?touchaction=…`), falls das
+  Schriftbild im Alltag auffällt. Inkpane immer in Edge öffnen bzw. als Edge-App installieren
 
 ## Nächste Schritte
 
