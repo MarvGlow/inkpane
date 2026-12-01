@@ -1,7 +1,7 @@
 import type { Shell } from './shell';
 import { ViewControls } from './view-controls';
 import { InkControls } from './ink-controls';
-import { installFileDrop, pickPdfFiles, type PickResult } from './open-files';
+import { installFileDrop, installLaunchHandler, pickPdfFiles, type PickResult } from './open-files';
 import { showToast } from './toast';
 import { PdfDocument, type DocumentSource } from '../pdf/document';
 import { RenderScheduler } from '../pdf/render-scheduler';
@@ -22,6 +22,7 @@ import { PageMenu } from './page-menu';
 import { documentPages, type PageSet } from '../pdf/pages';
 import type { BlankBackground } from '../pdf/page-source';
 import { AppSettingsStore } from './app-settings';
+import { applyTheme } from './theme';
 import { SettingsDialog } from './settings-dialog';
 import { askUnsaved } from './dialog';
 import { LaserLayer } from '../ink/laser';
@@ -115,7 +116,9 @@ export class Workspace {
     this.laser = new LaserLayer((x, y) => this.laserToScreen(x, y), 'laser-canvas');
     this.laser.setColor(this.app.settings.laserColor);
     shell.viewerHost.append(this.laser.canvas);
+    applyTheme(this.app.settings.theme);
     this.app.onChange((settings) => {
+      applyTheme(settings.theme);
       for (const tab of this.tabs.all) tab.ink.setHistoryLimit(settings.historyLimit);
       this.laser.setColor(settings.laserColor);
     });
@@ -130,6 +133,8 @@ export class Workspace {
     shell.quitButton.addEventListener('click', () => void this.quit());
     this.recoveryList = new RecoveryList(shell.recoveryHost, (source) => void this.open(source));
     installFileDrop(shell.dropOverlay, (result) => void this.openResult(result));
+    // „Öffnen mit → Inkpane“ im Explorer (nur in der installierten App)
+    installLaunchHandler((result) => void this.openResult(result));
     window.addEventListener('keydown', (event) => this.handleKey(event));
     // Browser-Zoom der ganzen App verhindern; die Seitenansicht zoomt selbst
     window.addEventListener('wheel', (event) => event.ctrlKey && event.preventDefault(), { passive: false });

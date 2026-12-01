@@ -35,6 +35,10 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         display_override: ['window-controls-overlay', 'standalone'],
+        // „Öffnen mit → Inkpane“ im Explorer (File Handling API). Weitere Dateien landen als
+        // Tabs im schon laufenden Fenster statt in einem neuen (launch_handler).
+        file_handlers: [{ action: './', accept: { 'application/pdf': ['.pdf'] } }],
+        launch_handler: { client_mode: ['focus-existing', 'auto'] },
         background_color: '#1e293b',
         theme_color: '#1e293b',
         icons: [

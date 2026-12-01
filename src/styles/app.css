@@ -20,8 +20,26 @@
   --page-shadow: 0 1px 3px rgb(0 0 0 / 0.45), 0 4px 14px rgb(0 0 0 / 0.25);
 }
 
+/* Helles Design: nach Windows-Einstellung oder fest gewählt (Einstellungen → Design, app/theme.ts) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #e2e8f0;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --accent: #2563eb;
+  --canvas-bg: #cbd5e1;
+  --page-shadow: 0 1px 3px rgb(15 23 42 / 0.25), 0 4px 14px rgb(15 23 42 / 0.12);
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme='dark']) {
     --bg: #f1f5f9;
     --surface: #ffffff;
     --surface-2: #e2e8f0;
@@ -743,6 +761,11 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* Scharfer Ausschnitt bei hohem Zoom (pdf/viewer.ts): über dem Grundbild, unter der Zeichenebene */
+.page-detail {
+  position: absolute;
 }
 
 /* Solange der Stift in der Nähe ist: kein Scrollen mit Finger oder Stift (Handballenerkennung) */

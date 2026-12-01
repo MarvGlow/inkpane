@@ -2,7 +2,8 @@ import { h } from '../app/dom';
 import type { PdfDocument } from './document';
 import { anchoredScroll, layoutPages, mostVisiblePage, pagesInRange, type PageLayout, type Point } from './layout';
 import { LruCache } from './lru';
-import { outputScale, releaseCanvas, renderSourceCanvas } from './render-page';
+import { outputScale, releaseCanvas, renderPageRegion, renderSourceCanvas } from './render-page';
+import { covers, detailRegion, needsDetail, type Rect } from './detail';
 import type { PageSet } from './pages';
 import type { RenderJob, RenderScheduler } from './render-scheduler';
 import type { PageHost } from '../ink/ink-overlay';
@@ -13,6 +14,8 @@ const PADDING = 16;
 /** Seiten vor bzw. nach dem sichtbaren Bereich, die vorab gerendert werden */
 const PREFETCH_BEFORE = 1;
 const PREFETCH_AFTER = 2;
+/** Pause nach Scrollen bzw. Zoomen, bevor der sichtbare Ausschnitt scharf nachgerendert wird */
+const DETAIL_DELAY_MS = 140;
 
 const EMPTY_LAYOUT: PageLayout = { tops: [], lefts: [], widths: [], heights: [], width: 0, height: 0 };
 
@@ -28,6 +31,14 @@ export interface ViewState {
   pageCount: number;
   zoom: number;
   mode: ZoomMode;
+}
+
+/** Scharfer Ausschnitt über einem Grundbild mit verringerter Auflösung (hoher Zoom) */
+interface DetailCanvas {
+  canvas: HTMLCanvasElement;
+  /** Lage auf der Seite in CSS-Pixeln */
+  css: Rect;
+  scale: number;
 }
 
 interface ZoomPreview {
@@ -65,6 +76,9 @@ export class DocumentViewer implements PageHost {
   private readonly cache = new LruCache<number, RenderedPage>(12, (_, rendered) => {
     releaseCanvas(rendered.canvas);
   });
+  /** Scharfe Ausschnitte je Seitenschlüssel (nur bei hohem Zoom) */
+  private readonly details = new Map<number, DetailCanvas>();
+  private detailTimer = 0;
   private readonly listeners = new Set<(state: ViewState) => void>();
   private readonly resizeObserver: ResizeObserver;
   private readonly unsubscribeSizes: () => void;
@@ -157,6 +171,8 @@ export class DocumentViewer implements PageHost {
       this.handleResize();
     } else {
       this.scheduler.setJobs('main', []);
+      this.scheduler.setJobs('detail', []);
+      clearTimeout(this.detailTimer);
     }
   }
 
@@ -240,6 +256,7 @@ export class DocumentViewer implements PageHost {
     for (const [key, slot] of this.slotByKey) {
       if (keys.has(key)) continue;
       this.cache.delete(key);
+      this.dropDetail(key);
       slot.remove();
       this.slotByKey.delete(key);
     }
@@ -255,9 +272,12 @@ export class DocumentViewer implements PageHost {
   destroy(): void {
     cancelAnimationFrame(this.frame);
     clearTimeout(this.wheelTimer);
+    clearTimeout(this.detailTimer);
     this.resizeObserver.disconnect();
     this.unsubscribeSizes();
     this.scheduler.setJobs('main', []);
+    this.scheduler.setJobs('detail', []);
+    for (const key of [...this.details.keys()]) this.dropDetail(key);
     this.cache.clear();
     this.listeners.clear();
     this.rangeListeners.clear();
@@ -297,6 +317,9 @@ export class DocumentViewer implements PageHost {
     );
     const scroll = { x: this.element.scrollLeft, y: this.element.scrollTop };
 
+    // Neue Seitengrößen: Ausschnitte passen nicht mehr (werden nach der Pause neu gerendert)
+    const resized = before.widths.length !== after.widths.length || before.widths.some((w, i) => w !== after.widths[i]);
+    if (resized) for (const key of [...this.details.keys()]) this.dropDetail(key);
     this.layout = after;
     this.sizer.style.width = `${after.width}px`;
     this.sizer.style.height = `${after.height}px`;
@@ -355,6 +378,91 @@ export class DocumentViewer implements PageHost {
       jobs.push(this.renderJob(index, wanted));
     }
     this.scheduler.setJobs('main', jobs);
+    this.scheduleDetails();
+  }
+
+  // ── Scharfe Ausschnitte bei hohem Zoom ────────────────────────────────────
+
+  /**
+   * Bei hohem Zoom würde ein Seiten-Canvas die Grenze von 16 MP sprengen; das Grundbild hat dann
+   * weniger Auflösung. Nach einer kurzen Pause wird deshalb der sichtbare Teil jeder solchen
+   * Seite in voller Auflösung gerendert und über das Grundbild gelegt (unter die Zeichenebene).
+   */
+  private scheduleDetails(): void {
+    clearTimeout(this.detailTimer);
+    this.scheduler.setJobs('detail', []);
+    this.detailTimer = window.setTimeout(() => this.updateDetails(), DETAIL_DELAY_MS);
+  }
+
+  private updateDetails(): void {
+    if (!this.active || this.preview) return;
+    const view: Rect = {
+      left: this.element.scrollLeft,
+      top: this.element.scrollTop,
+      width: this.element.clientWidth,
+      height: this.element.clientHeight,
+    };
+    const range = pagesInRange(this.layout, view.top, view.top + view.height);
+    const dpr = window.devicePixelRatio || 1;
+    const wantedKeys = new Set<number>();
+    const jobs: RenderJob[] = [];
+    if (range) {
+      for (let index = range[0]; index <= range[1]; index++) {
+        const source = this.pageSet.source(index);
+        const width = this.layout.widths[index] ?? 0;
+        const height = this.layout.heights[index] ?? 0;
+        if (source.kind !== 'pdf' || !needsDetail(width, height, dpr)) continue;
+        const page: Rect = { left: this.layout.lefts[index] ?? 0, top: this.layout.tops[index] ?? 0, width, height };
+        // Sehr große Ansicht: Pixeldichte so weit senken, dass schon der sichtbare Teil passt
+        const detailDpr = outputScale(Math.min(width, view.width), Math.min(height, view.height), dpr);
+        const region = detailRegion(page, view, detailDpr);
+        if (!region) continue;
+        const key = this.pageSet.key(index);
+        wantedKeys.add(key);
+        const scale = (width / this.pageSet.size(index).width) * detailDpr;
+        const visible = clipTo({ left: view.left - page.left, top: view.top - page.top, width: view.width, height: view.height }, width, height);
+        const existing = this.details.get(key);
+        if (existing && Math.abs(existing.scale - scale) / scale < 0.01 && covers(existing.css, visible)) continue;
+        jobs.push(this.detailJob(key, source.index, scale, region.clip, region.css));
+      }
+    }
+    for (const key of [...this.details.keys()]) if (!wantedKeys.has(key)) this.dropDetail(key);
+    this.scheduler.setJobs('detail', jobs);
+  }
+
+  private detailJob(key: number, pdfIndex: number, scale: number, clip: Rect, css: Rect): RenderJob {
+    return {
+      key: `detail ${key}@${scale.toFixed(4)} ${clip.left},${clip.top},${clip.width}x${clip.height}`,
+      run: async (signal) => {
+        const canvas = document.createElement('canvas');
+        const done = await renderPageRegion(this.doc.proxy, pdfIndex, scale, clip, canvas, signal);
+        const slot = this.slotByKey.get(key);
+        if (!done || !slot) {
+          releaseCanvas(canvas);
+          return;
+        }
+        canvas.className = 'page-detail';
+        Object.assign(canvas.style, {
+          left: `${css.left}px`,
+          top: `${css.top}px`,
+          width: `${css.width}px`,
+          height: `${css.height}px`,
+        });
+        // Über dem Grundbild, unter der Zeichenebene
+        const base = [...slot.querySelectorAll('.page-canvas')].pop();
+        if (base) base.after(canvas);
+        else slot.prepend(canvas);
+        this.dropDetail(key);
+        this.details.set(key, { canvas, css, scale });
+      },
+    };
+  }
+
+  private dropDetail(key: number): void {
+    const detail = this.details.get(key);
+    if (!detail) return;
+    releaseCanvas(detail.canvas);
+    this.details.delete(key);
   }
 
   private deviceScale(index: number): number {
@@ -470,6 +578,8 @@ export class DocumentViewer implements PageHost {
     const originY = this.element.scrollTop + focus.y;
     this.pages.style.transformOrigin = `${originX}px ${originY}px`;
     this.scheduler.setJobs('main', []);
+    this.scheduler.setJobs('detail', []);
+    clearTimeout(this.detailTimer);
   }
 
   private updatePreview(factor: number, shift: Point): void {
@@ -496,4 +606,16 @@ export class DocumentViewer implements PageHost {
     this.relayout(preview.focus, { x: preview.focus.x + preview.shift.x, y: preview.focus.y + preview.shift.y });
     this.emit();
   }
+}
+
+/** Sichtbaren Bereich auf die Seite (0…width, 0…height) begrenzen. */
+function clipTo(rect: Rect, width: number, height: number): Rect {
+  const left = Math.max(0, rect.left);
+  const top = Math.max(0, rect.top);
+  return {
+    left,
+    top,
+    width: Math.max(0, Math.min(width, rect.left + rect.width) - left),
+    height: Math.max(0, Math.min(height, rect.top + rect.height) - top),
+  };
 }

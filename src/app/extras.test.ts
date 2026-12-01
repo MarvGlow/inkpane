@@ -18,7 +18,10 @@ describe('Einstellungen (Etappe 6)', () => {
       fingerDraw: true,
       barrel: 'laser',
       laserColor: '#22e05a',
+      theme: 'system',
     });
+    expect(parseAppSettings({ theme: 'light' }).theme).toBe('light');
+    expect(parseAppSettings({ theme: 'lila' }).theme).toBe('system');
   });
 
   it('merkt sich Änderungen und meldet sie', () => {

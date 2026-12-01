@@ -11,7 +11,8 @@ Stand: 01.12.2026
 | 4 | Speichern | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
-| 7 | Feinschliff | ⏳ als Nächstes |
+| 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
+| 8 | Bedienkomfort | ⏳ als Nächstes (Inhalt wird noch festgelegt) |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
 
@@ -211,6 +212,25 @@ Stand: 01.12.2026
 - Neue Symbole gut; die Pipette bekam daraufhin ebenfalls ein neues Symbol (0.7.2)
 - Schreiben angenehm, sonst keine Auffälligkeiten
 
+## Etappe 7 – Feinschliff (abgeschlossen, 0.8.0)
+
+- **„Öffnen mit → Inkpane“:** `file_handlers` (`.pdf`) und `launch_handler` (`focus-existing`)
+  im Manifest, `launchQueue` öffnet die Dateien als Tabs samt Datei-Handle (Speichern neben dem
+  Original wie beim Dateidialog)
+- **Scharfe Ausschnitte bei hohem Zoom** statt fester 16-MP-Grenze: Grundbild mit verringerter
+  Auflösung, darüber der sichtbare Teil (+15 % Vorrat) in voller Pixeldichte, 140 ms nach dem
+  letzten Scrollen/Zoomen, eigene Spur in der Render-Warteschlange (`pdf/detail.ts`)
+- **Design:** helles Design durchgesehen (Werkzeugleiste, Zeichenleiste, Miniaturen,
+  Seitenmenü, Einstellungen, leere Ansicht, Stifttest – keine Fehlfarben gefunden); neue
+  Einstellung „Design“ (Wie Windows / Hell / Dunkel), Titelleiste folgt dem Design
+- **Leistung großer PDFs** mit dem 320-Seiten-Testdokument nachgeprüft: 10 belegte Canvas mit
+  zusammen ca. 8 MP bei offener Seitenleiste, Miniaturen nur für sichtbare Seiten
+- Tests: Ausschnitt-Berechnung, „Öffnen mit“, Design-Einstellung – insgesamt 123 Tests
+- Im Browser geprüft: 500 % Zoom (A4-Seite 3969 CSS-Pixel breit, Grundbild 0,87 statt
+  1,75 Geräte-Pixel je CSS-Pixel), Ausschnitt deckungsgleich und nach dem Scrollen an neuer
+  Stelle, Design Hell/Dunkel samt Neuladen. „Öffnen mit“ lässt sich nur in der installierten
+  App prüfen (Manifest im Build kontrolliert)
+
 ## Nächste Schritte
 
 1. **Restpunkte Etappe 6 (bei Gelegenheit):** Seitentaste als Laser, „Alle Fenster
@@ -223,13 +243,20 @@ Stand: 01.12.2026
    weiterzeichnen, Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
 2. **Seiten auf dem Surface noch prüfen:** Miniaturen mit Finger ziehen (langes Drücken,
    Mitscrollen), gespeicherte Kopie mit geänderter Seitenfolge in Edge/Acrobat
-4. **Etappe 7 – Feinschliff:** Leistung bei großen PDFs (Kachel-Rendering bei hohem Zoom),
-   Design (helles Design prüfen), Installation über „Öffnen mit“ (File Handling API)
+4. **Etappe 7 auf dem Surface prüfen:** App neu installieren (bzw. Update annehmen; die
+   Dateizuordnung kommt erst mit einer Neuinstallation sicher an), im Explorer Rechtsklick auf
+   eine PDF → „Öffnen mit“ → Inkpane (Edge fragt einmal nach), zweite PDF bei laufendem Inkpane
+   öffnen (soll als Tab erscheinen), danach Strg+S (Kopie neben dem Original); Zoom 300–500 %
+   auf einer Textseite (wird nach kurzer Pause scharf?); Design Hell/Dunkel im App-Fenster
+5. **Etappe 8 – Bedienkomfort:** Inhalt festlegen
 
 ## Bekannte Grenzen / später
 
-- Bei sehr hohem Zoom wird ein Seiten-Canvas auf 16 MP begrenzt; darüber wird mit geringerer
-  Auflösung gerendert. Kachel-Rendering bei Bedarf in Etappe 7
+- Bei sehr hohem Zoom hat das Grundbild einer Seite weniger Auflösung; scharf wird der
+  sichtbare Ausschnitt erst ca. 0,15 s nach dem Scrollen (beim schnellen Scrollen kurz weicher).
+  Die Zeichenebene bleibt auf 16 MP begrenzt (Striche dann etwas weicher); leere Seiten werden
+  nicht nachgeschärft
+- „Öffnen mit“ funktioniert nur in der installierten App, nicht im normalen Browser-Tab
 - „Breite einpassen“ richtet sich nach der breitesten Seite des Dokuments
 - Passwortgeschützte PDFs werden mit Hinweis abgelehnt
 - Messungen im ausgeblendeten Browser-Bereich von Claude sind unbrauchbar: Dort feuert

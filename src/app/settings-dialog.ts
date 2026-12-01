@@ -1,6 +1,7 @@
 import { h } from './dom';
 import { LASER_COLORS, type AppSettings, type AppSettingsStore, type BarrelAction } from './app-settings';
 import { MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT } from '../ink/history';
+import { THEMES } from './theme';
 
 /** Tastenkürzel für die Übersicht (Einstellungen und F1) */
 export const SHORTCUTS: readonly [string, string][] = [
@@ -31,6 +32,7 @@ export class SettingsDialog {
   private readonly finger: HTMLInputElement;
   private readonly barrelButtons: HTMLButtonElement[];
   private readonly laserButtons: HTMLButtonElement[];
+  private readonly themeButtons: HTMLButtonElement[];
   private readonly shortcuts: HTMLElement;
 
   constructor(store: AppSettingsStore) {
@@ -53,6 +55,12 @@ export class SettingsDialog {
       return button;
     });
 
+    this.themeButtons = THEMES.map(({ value, label }) => {
+      const button = h('button', { type: 'button', class: 'segment', 'data-value': value }, label);
+      button.addEventListener('click', () => store.update({ theme: value }));
+      return button;
+    });
+
     this.shortcuts = h(
       'table',
       { class: 'shortcut-table' },
@@ -69,6 +77,8 @@ export class SettingsDialog {
       h(
         'div',
         { class: 'settings-grid' },
+        h('span', {}, 'Design'),
+        h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Design' }, ...this.themeButtons),
         h('label', { for: 'setting-history' }, 'Rückgängig je Dokument'),
         this.history,
         h('span', {}, 'Seitentaste des Stifts'),
@@ -102,5 +112,6 @@ export class SettingsDialog {
     this.finger.checked = settings.fingerDraw;
     for (const b of this.barrelButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.barrel));
     for (const b of this.laserButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.laserColor));
+    for (const b of this.themeButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));
   }
 }

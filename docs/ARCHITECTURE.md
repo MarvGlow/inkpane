@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 5 (Seiten) · 01.12.2026
+Stand: Etappe 7 (Feinschliff) · 01.12.2026
 
 ## Überblick
 
@@ -21,6 +21,7 @@ index.html ──► src/main.ts
                  │    ├─ app/page-menu.ts   Seitenmenü (duplizieren, leere Seite, verschieben, löschen)
                  │    ├─ app/long-press.ts  langes Drücken mit Stift/Finger erkennen
                  │    ├─ app/browser-check.ts Hinweis, wenn nicht in Edge/Chromium (z. B. Firefox)
+                 │    ├─ app/theme.ts       Design (Wie Windows / Hell / Dunkel), Farbe der Titelleiste
                  │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
@@ -28,8 +29,8 @@ index.html ──► src/main.ts
                  │    └─ je Tab:
                  │         ├─ pdf/document.ts        PdfDocument: PDF.js-Dokument, Seitengrößen, Quelle/Handle
                  │         ├─ pdf/pages.ts           PageSet: Position → Herkunft, Größe, Schlüssel (Seitenfolge)
-                 │         ├─ pdf/render-scheduler.ts  Render-Warteschlange (Seitenansicht vor Miniaturen)
-                 │         ├─ pdf/viewer.ts          DocumentViewer: Seitenansicht, Zoom-Gesten
+                 │         ├─ pdf/render-scheduler.ts  Render-Warteschlange (Seiten, scharfe Ausschnitte, Miniaturen)
+                 │         ├─ pdf/viewer.ts          DocumentViewer: Seitenansicht, Zoom-Gesten, scharfe Ausschnitte (pdf/detail.ts)
                  │         ├─ pdf/thumbnails.ts      ThumbnailStrip: Miniaturen mit Zeichnungen, Ziehen zum Verschieben
                  │         ├─ ink/ink-document.ts    InkDocument: Seitenfolge, Striche je Seite, Rückgängig/Wiederholen
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
@@ -104,10 +105,22 @@ present.html ──► src/present/present-main.ts   Präsentationsfenster (eige
 
 ### Render-Warteschlange
 
-`RenderScheduler` führt einen Auftrag nach dem anderen aus, mit zwei Spuren: `main`
-(Seitenansicht) vor `thumbs` (Miniaturen). Jede Spur wird bei jedem Aufruf komplett ersetzt;
+`RenderScheduler` führt einen Auftrag nach dem anderen aus, mit drei Spuren: `main`
+(Seitenansicht) vor `detail` (scharfe Ausschnitte bei hohem Zoom) vor `thumbs` (Miniaturen). Jede Spur wird bei jedem Aufruf komplett ersetzt;
 ein laufender Auftrag, der nicht mehr gewünscht ist, wird über `AbortSignal` →
 `RenderTask.cancel()` abgebrochen. Inaktive Tabs rendern nicht.
+
+### Scharfe Ausschnitte bei hohem Zoom (Etappe 7, `pdf/detail.ts`)
+
+Ein Seiten-Canvas ist auf 16 MP begrenzt; bei hohem Zoom (A4 ab ca. 250 % auf dem Surface)
+wird das Grundbild der Seite deshalb mit verringerter Auflösung gerendert. 140 ms nach dem
+letzten Scrollen bzw. Zoomen rendert `DocumentViewer.updateDetails` für jede sichtbare
+PDF-Seite, die betroffen ist (`needsDetail`), nur den sichtbaren Teil plus 15 % Vorrat in
+jede Richtung (`detailRegion`) in voller Pixeldichte (`renderPageRegion`, Spur `detail`). Das
+Canvas `.page-detail` liegt über dem Grundbild und unter der Zeichenebene. Deckt ein
+vorhandener Ausschnitt den sichtbaren Bereich noch ab, wird nichts neu gerendert. Ändert sich
+die Seitengröße (Zoom), werden die Ausschnitte verworfen; während einer Zoom-Geste ruht die
+Spur. Leere Seiten (kariert/liniert) bekommen keinen Ausschnitt.
 
 ### Tabs
 
@@ -318,8 +331,14 @@ geändert“. Tab und Fenster fragen beim Schließen nur dann nach.
 
 `AppSettingsStore` (fehlertolerant in `localStorage` unter `inkpane.settings`): Schritte für
 Rückgängig (10–50, wirkt sofort auf alle Tabs), „Mit Finger zeichnen“, Belegung der
-Seitentaste, Laserfarbe. Der Dialog (Zahnrad, F1) zeigt auch die Tastenkürzel. Einpassen und
+Seitentaste, Laserfarbe, Design. Der Dialog (Zahnrad, F1) zeigt auch die Tastenkürzel. Einpassen und
 Randfarbe der Präsentation bleiben im Popover der Präsentation (`inkpane.present`).
+
+**Design (`app/theme.ts`):** „Wie Windows“ (Standard) entfernt `data-theme` am Wurzelelement,
+dann gilt `prefers-color-scheme`; „Hell“ bzw. „Dunkel“ setzen `data-theme`. Die Farben sind
+CSS-Variablen in `app.css`. Zusätzlich wird `<meta name="theme-color">` angepasst, damit die
+Titelleiste des App-Fensters (Window Controls Overlay) zum Design passt. Das
+Präsentationsfenster ist immer dunkel (zeigt nur die Seite).
 
 ### Tastenkürzel (`Workspace.handleKey`)
 
@@ -355,7 +374,14 @@ bleibt offen, dann erscheint ein Hinweis).
 Das Manifest (`vite.config.ts`) verwendet relative Pfade (`base: './'`), damit die App unter
 `localhost` und unter dem Unterpfad von GitHub Pages (`/inkpane/`) installierbar ist.
 `display_override: window-controls-overlay` erlaubt später eine Werkzeugleiste in der Titelleiste.
-Der Eintrag `file_handlers` für „Öffnen mit Inkpane“ folgt in Etappe 7.
+
+**„Öffnen mit → Inkpane“ (Etappe 7):** `file_handlers` meldet Inkpane bei der Installation in
+Windows für `.pdf` an (Explorer: „Öffnen mit“, ggf. Standard-App). Edge übergibt die Dateien als
+`FileSystemFileHandle` in `window.launchQueue`; `installLaunchHandler` (`app/open-files.ts`)
+öffnet sie wie Drag & Drop als Tabs – mit Handle, also klappt das Speichern der Kopie neben dem
+Original. `launch_handler: { client_mode: 'focus-existing' }` sorgt dafür, dass weitere Dateien
+im schon laufenden Inkpane-Fenster landen, statt ein zweites Fenster zu öffnen. Beim ersten
+„Öffnen mit“ fragt Edge einmal, ob Inkpane Dateien öffnen darf.
 
 ## Präsentationsfenster und Fenster-Kommunikation
 

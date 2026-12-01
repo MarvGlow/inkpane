@@ -1,4 +1,5 @@
 import { DEFAULT_HISTORY_LIMIT, History } from '../ink/history';
+import { parseTheme, type Theme } from './theme';
 
 /** Belegung der Seitentaste des Stifts (solange gedrückt, vor dem Aufsetzen) */
 export type BarrelAction = 'eraser' | 'laser' | 'none';
@@ -22,6 +23,8 @@ export interface AppSettings {
   fingerDraw: boolean;
   barrel: BarrelAction;
   laserColor: string;
+  /** Design der Bedienansicht */
+  theme: Theme;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -29,6 +32,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   fingerDraw: false,
   barrel: 'eraser',
   laserColor: LASER_COLORS[0]!.value,
+  theme: 'system',
 };
 
 /** Liest gespeicherte Einstellungen tolerant ein; Unbekanntes fällt auf den Standard zurück. */
@@ -41,6 +45,7 @@ export function parseAppSettings(raw: unknown): AppSettings {
     fingerDraw: r.fingerDraw === true,
     barrel: r.barrel === 'laser' || r.barrel === 'none' ? r.barrel : 'eraser',
     laserColor: LASER_COLORS.some((c) => c.value === r.laserColor) ? (r.laserColor as string) : d.laserColor,
+    theme: parseTheme(r.theme),
   };
 }
 

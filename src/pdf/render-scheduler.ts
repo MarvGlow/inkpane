@@ -4,9 +4,9 @@ export interface RenderJob {
   run(signal: AbortSignal): Promise<void>;
 }
 
-/** Warteschlangen in absteigender Priorität. */
-export type RenderLane = 'main' | 'thumbs';
-const LANES: RenderLane[] = ['main', 'thumbs'];
+/** Warteschlangen in absteigender Priorität: Seiten, scharfe Ausschnitte bei hohem Zoom, Miniaturen. */
+export type RenderLane = 'main' | 'detail' | 'thumbs';
+const LANES: RenderLane[] = ['main', 'detail', 'thumbs'];
 
 /**
  * Führt Renderaufträge nacheinander aus (der PDF.js-Worker arbeitet ohnehin seriell).

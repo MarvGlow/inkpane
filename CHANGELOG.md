@@ -3,6 +3,24 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.8.0] – 01.12.2026 – Etappe 7: Feinschliff
+
+### Hinzugefügt
+
+- **„Öffnen mit → Inkpane“** (File Handling API): Die installierte App meldet sich in Windows für
+  PDFs an. Doppelklick bzw. „Öffnen mit“ im Explorer öffnet die Datei als Tab im laufenden
+  Inkpane-Fenster; Speichern legt die Kopie wie gewohnt neben das Original
+- **Scharf bei hohem Zoom:** Wird eine Seite zu groß für ein Canvas (A4 ab ca. 250 %), rendert
+  Inkpane kurz nach dem Scrollen bzw. Zoomen den sichtbaren Ausschnitt in voller Auflösung nach,
+  statt die ganze Seite unscharf zu zeigen
+- **Design** in den Einstellungen: Wie Windows (Standard), Hell oder Dunkel; die Titelleiste
+  des App-Fensters passt sich an
+
+### Geändert
+
+- Render-Warteschlange mit eigener Spur für scharfe Ausschnitte (nach den Seiten, vor den
+  Miniaturen)
+
 ## [0.7.2] – 01.12.2026
 
 ### Geändert

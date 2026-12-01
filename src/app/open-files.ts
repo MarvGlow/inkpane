@@ -100,3 +100,36 @@ export function installFileDrop(overlay: HTMLElement, onDrop: (result: Promise<P
     );
   });
 }
+
+/**
+ * „Öffnen mit → Inkpane“ im Explorer (File Handling API). Edge reiht die Dateien in die
+ * `launchQueue` ein; wegen `launch_type: single-client` landen weitere Dateien im laufenden
+ * Fenster. Die Handles erlauben später das Speichern neben dem Original.
+ */
+export function installLaunchHandler(onLaunch: (result: Promise<PickResult>) => void): boolean {
+  const queue = window.launchQueue;
+  if (!queue) return false;
+  queue.setConsumer((params) => {
+    if (!params.files || params.files.length === 0) return;
+    onLaunch(launchFiles(params.files));
+  });
+  return true;
+}
+
+/** Datei-Handles aus einem Start in Dateien umsetzen; Ordner und Unlesbares werden übergangen. */
+export async function launchFiles(handles: readonly FileSystemHandle[]): Promise<PickResult> {
+  const entries: { file: File; handle?: FileSystemFileHandle }[] = [];
+  const unreadable: string[] = [];
+  for (const handle of handles) {
+    if (handle.kind !== 'file') continue;
+    const fileHandle = handle as FileSystemFileHandle;
+    try {
+      entries.push({ file: await fileHandle.getFile(), handle: fileHandle });
+    } catch {
+      unreadable.push(handle.name);
+    }
+  }
+  const result = partition(entries);
+  result.rejected.push(...unreadable);
+  return result;
+}

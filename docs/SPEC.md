@@ -1,6 +1,6 @@
 # Inkpane – Spezifikation
 
-Stand: 01.12.2026 · Version der Spezifikation: 0.6
+Stand: 01.12.2026 · Version der Spezifikation: 0.7
 
 ## 1. Ziel
 
@@ -27,6 +27,11 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Tabs erscheinen **nie** im Präsentationsfenster
 - Flüssiges Scrollen und Blättern; Seitenübersicht als Miniaturen
 - Große PDFs: nur sichtbare Seiten rendern, gerenderte Seiten zwischenspeichern
+- Hoher Zoom: Seiten bleiben scharf – der sichtbare Ausschnitt wird kurz nach dem Scrollen bzw.
+  Zoomen in voller Auflösung nachgerendert
+- **„Öffnen mit → Inkpane“:** In der installierten App öffnet ein Doppelklick bzw. „Öffnen mit“
+  im Explorer die PDF als Tab im laufenden Inkpane-Fenster (kein zweites Fenster); die Kopie
+  wird wie gewohnt neben dem Original gespeichert
 - **Schließen und Beenden:** Knopf „Schließen“ (bzw. × am Tab) schließt das aktive Dokument,
   Knopf „Alle Fenster schließen“ (Ein/Aus-Symbol ganz rechts) schließt alle Dokumente, die Präsentation und das App-Fenster. Bei
   ungespeicherten Änderungen fragt ein Dialog: Speichern (Kopie) / Nicht speichern / Abbrechen
@@ -177,8 +182,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 
 ### 3.10 Einstellungen und Tastenkürzel
 
-- Dialog „Einstellungen“ (Zahnrad rechts oben, F1): Rückgängig-Schritte (10–50), Seitentaste,
-  Laserfarbe, „Mit Finger zeichnen“ und eine Übersicht der Tastenkürzel; lokal gemerkt
+- Dialog „Einstellungen“ (Zahnrad rechts oben, F1): Design (Wie Windows / Hell / Dunkel),
+  Rückgängig-Schritte (10–50), Seitentaste, Laserfarbe, „Mit Finger zeichnen“ und eine Übersicht der Tastenkürzel; lokal gemerkt
 - Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, R Radierer, L Laserpointer,
   H Hand; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
   F5 Präsentieren; F, B, „.“ Einfrieren/Freigeben; A Einpassen wechseln; F1 Übersicht.
@@ -189,7 +194,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Stiftlatenz so gering wie im Browser möglich; Zeichnen darf nie durch Rendern blockiert werden
 - Flüssig bei PDFs mit 300+ Seiten
 - Bedienung mit großen Schaltflächen, gut mit Stift und Finger treffbar
-- Oberfläche schlicht und zurückhaltend; dunkles und helles Design
+- Oberfläche schlicht und zurückhaltend; dunkles und helles Design (folgt Windows oder fest
+  gewählt); das Präsentationsfenster ist immer neutral (nur die Seite)
 
 ## 5. Etappen
 
