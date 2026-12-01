@@ -9,8 +9,8 @@ Stand: 01.12.2026
 | 2 | Zeichnen | ✅ abgeschlossen (30.11.2026) |
 | 3 | Präsentieren | ✅ abgeschlossen (01.12.2026), Prüfung auf Surface und Smartboard steht aus |
 | 4 | Speichern | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
-| 5 | Seiten | ⏳ als Nächstes |
-| 6 | Extras | offen |
+| 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
+| 6 | Extras | ⏳ als Nächstes |
 | 7 | Feinschliff | offen |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -120,6 +120,29 @@ Stand: 01.12.2026
   Wiederöffnen ohne doppelte Striche, „Absturz“ (Neuladen ohne Speichern) mit Liste in der
   leeren Ansicht und Wiederherstellen, erneutes Speichern ohne Verdoppeln
 
+## Etappe 5 – Seiten (abgeschlossen)
+
+- Seitenfolge je Dokument im `InkDocument`: PDF-Seiten (auch dupliziert) und leere Seiten;
+  Striche hängen an der Seite und wandern beim Verschieben mit
+- Seitenmenü (Knopf „Seite“ bzw. Rechtsklick/langes Drücken auf eine Miniatur): Seite
+  duplizieren (mit Zeichnungen), leere Seite dahinter (weiß, kariert 5 mm, liniert 8 mm; Format
+  der aktuellen Seite), nach vorne/hinten, löschen (Hinweis mit „Rückgängig“)
+- Miniaturen ziehen zum Verschieben (Stift/Maus sofort, Finger nach langem Drücken), mit
+  Einfügemarke und Mitscrollen am Rand
+- Miniaturen zeigen die Zeichnungen (Textmarker wie in der Ansicht)
+- Jede Seitenoperation ist ein Schritt für Rückgängig/Wiederholen
+- Präsentationsfenster zeigt duplizierte und leere Seiten, folgt Seitenänderungen
+- Speichern übernimmt die Seitenfolge in die Kopie (pdf-lib im Save-Worker), gelöschte Seiten
+  werden samt nicht mehr benötigter Objekte entfernt; Zwischenspeicher sichert die Seitenfolge
+- Tests: Seitenoperationen und Verlauf, Muster, Zwischenspeicher-Prüfung, Ziel beim Ziehen,
+  Speichern mit neuer Folge (Umordnen, Duplikat, leere Seite, geerbte Drehung, Entfernen)
+  – insgesamt 98 Tests
+- Im Browser geprüft: Duplizieren mit Strich, karierte Seite einfügen und bezeichnen,
+  Miniatur an den Anfang ziehen, Rückgängig per Strg+Z, Löschen mit „Rückgängig“ im Hinweis,
+  Speichern (14 Seiten) und Wiederöffnen der Kopie (Folge und Striche stimmen, nicht doppelt),
+  Kopie in PDF.js mit Anmerkungen gerendert, Wiederherstellen nach Neuladen samt Seitenfolge
+  und „Verwerfen“, Präsentationsfenster mit linierter Seite und Rückgängig
+
 ## Nächste Schritte
 
 1. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
@@ -127,8 +150,10 @@ Stand: 01.12.2026
    (siehe „Noch zu prüfen“); Speichern: Dialog startet im Ordner des Originals, Strg+S danach
    ohne Dialog, Kopie in Edge und ggf. Acrobat ansehen, Kopie wieder in Inkpane öffnen und
    weiterzeichnen, Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
-2. Etappe 5 – Seiten: Duplizieren, leere Seite, löschen, verschieben (Speichern muss dann die
-   Seitenstruktur der Kopie mitschreiben)
+2. **Seiten auf dem Surface prüfen:** Miniaturen mit Stift und Finger ziehen (langes Drücken,
+   Mitscrollen), Seitenmenü per Stift-Langdruck/Seitentaste, karierte/linierte Seiten auf dem
+   Smartboard (Linien hell genug?), gespeicherte Kopie in Edge/Acrobat
+3. Etappe 6 – Extras: Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel
 
 ## Bekannte Grenzen / später
 
@@ -146,7 +171,9 @@ Stand: 01.12.2026
   Zeichnungen – diese öffnen?“ beim Öffnen des Originals wäre möglich (Handle merken)
 - Verschlüsselte PDFs (ohne Passwort zu öffnen, aber mit Rechtebeschränkung) lassen sich nicht
   als Kopie speichern
-- Miniaturen zeigen die Zeichnungen noch nicht (mit Etappe 5, Seiten, erledigen)
+- Seiten: Eine Radiergeste oder ein Strich, der gerade läuft, während per Tastatur eine
+  Seitenoperation rückgängig gemacht wird, kann auf der falschen Seite landen (sehr selten)
+- Seiten: Beim Duplizieren werden Formularfelder und Kommentar-Popups nicht mitkopiert
 - „Mit Finger zeichnen“ (optional) ist noch nicht umgesetzt (Einstellungen, Etappe 6)
 - Eine Radiergeste wirkt nur auf der Seite, auf der sie beginnt
 - Präsentation „Breite“ zeigt nur die aktuelle Seite (beim Scrollen über eine Seitengrenze

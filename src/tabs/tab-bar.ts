@@ -26,7 +26,7 @@ export class TabBar {
             class: 'tab-label',
             role: 'tab',
             'aria-selected': String(active),
-            title: tab.dirty ? `${tab.name} – nicht gespeicherte Zeichnungen` : tab.name,
+            title: tab.dirty ? `${tab.name} – nicht gespeicherte Änderungen` : tab.name,
           },
           tab.name.replace(/\.pdf$/i, ''),
         );

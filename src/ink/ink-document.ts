@@ -1,34 +1,71 @@
 import { History } from './history';
-import { compareStrokes, type Stroke } from './stroke';
+import { compareStrokes, createStroke, type Stroke } from './stroke';
+import type { PageSource } from '../pdf/page-source';
 
 export interface InkState {
   canUndo: boolean;
   canRedo: boolean;
   strokeCount: number;
-  /** Änderungen seit dem letzten Speichern bzw. Laden */
+  /** Änderungen (Striche oder Seiten) seit dem letzten Speichern bzw. Laden */
   dirty: boolean;
+}
+
+/** Eine Seite des Dokuments, wie Inkpane sie zeigt. */
+interface PageEntry {
+  /** Bleibt beim Verschieben gleich (Schlüssel für Caches und den Verlauf) */
+  readonly id: number;
+  readonly source: PageSource;
+  strokes: Stroke[];
+}
+
+/** Meldung nach einer Änderung der Seitenfolge: `focus` ist die Seite, die gezeigt werden soll. */
+export interface StructureChange {
+  focus: number;
 }
 
 type PageListener = (page: number) => void;
 type StateListener = (state: InkState) => void;
+type StructureListener = (change: StructureChange) => void;
+
+let nextPageId = 1;
+
+/** Kopie eines Strichs mit neuer ID (Seite duplizieren); die Zeichenreihenfolge bleibt. */
+function cloneStroke(stroke: Stroke): Stroke {
+  return { ...createStroke(stroke.tool, stroke.color, stroke.width, stroke.spread), z: stroke.z, points: [...stroke.points] };
+}
 
 /**
- * Zeichnungen eines Dokuments: Striche je Seite (in Zeichenreihenfolge) und der Verlauf für
+ * Inhalt eines Dokuments, wie Inkpane ihn zeigt: die Seitenfolge (PDF-Seiten, Duplikate, leere
+ * Seiten), die Striche je Seite (in Zeichenreihenfolge) und der Verlauf für
  * Rückgängig/Wiederholen. Ohne DOM; die Zeichenebenen hören auf `onPageChanged`.
+ *
+ * Seiten werden nach außen über ihre **Position** (0-basiert) angesprochen. Intern hängen die
+ * Striche an der Seite selbst (`id`), damit sie beim Verschieben, Einfügen und Löschen von Seiten
+ * mitwandern; Verlaufsschritte merken sich ebenfalls die Seite, nicht die Position.
  */
 export class InkDocument {
-  private readonly pages = new Map<number, Stroke[]>();
+  private entries: PageEntry[];
   private readonly history: History;
   private readonly pageListeners = new Set<PageListener>();
   private readonly stateListeners = new Set<StateListener>();
   private readonly contentListeners = new Set<PageListener>();
+  private readonly structureListeners = new Set<StructureListener>();
   private count = 0;
-  /** Zählt jede Änderung der Striche; `savedRevision` ist der Stand beim Speichern/Laden */
+  /** Zählt jede Änderung; `savedRevision` ist der Stand beim Speichern/Laden */
   private revision = 0;
   private savedRevision = 0;
 
-  constructor(historyLimit?: number) {
+  /** `pdfPageCount`: Seiten des geöffneten PDFs (Ausgangsfolge 1, 2, 3, …) */
+  constructor(
+    readonly pdfPageCount = 1,
+    historyLimit?: number,
+  ) {
+    this.entries = InkDocument.identityEntries(pdfPageCount);
     this.history = new History(historyLimit);
+  }
+
+  private static identityEntries(count: number): PageEntry[] {
+    return Array.from({ length: count }, (_, index) => ({ id: nextPageId++, source: { kind: 'pdf', index }, strokes: [] }));
   }
 
   get state(): InkState {
@@ -55,28 +92,161 @@ export class InkDocument {
     this.emitState();
   }
 
-  /** Alle Seiten mit Strichen (für Speichern und Zwischenspeichern). */
+  // ── Seiten ────────────────────────────────────────────────────────────────
+
+  get pageCount(): number {
+    return this.entries.length;
+  }
+
+  /** Woher die Seite an Position `index` stammt. */
+  pageSource(index: number): PageSource | undefined {
+    return this.entries[index]?.source;
+  }
+
+  /** Dauerhafte Kennung der Seite an Position `index` (ändert sich beim Verschieben nicht). */
+  pageId(index: number): number {
+    return this.entries[index]?.id ?? -1;
+  }
+
+  /** Die Seitenfolge (für Speichern und Zwischenspeichern). */
+  pagePlan(): PageSource[] {
+    return this.entries.map((e) => e.source);
+  }
+
+  /** Seitenfolge unverändert gegenüber dem PDF? */
+  get hasOriginalPages(): boolean {
+    return this.entries.length === this.pdfPageCount && this.entries.every((e, i) => e.source.kind === 'pdf' && e.source.index === i);
+  }
+
+  /** Meldet Änderungen der Seitenfolge (Einfügen, Löschen, Verschieben, Laden). */
+  onStructureChanged(listener: StructureListener): () => void {
+    this.structureListeners.add(listener);
+    return () => this.structureListeners.delete(listener);
+  }
+
+  /** Dupliziert die Seite samt Zeichnungen; das Duplikat folgt direkt dahinter (ein Schritt). */
+  duplicatePage(index: number): boolean {
+    const entry = this.entries[index];
+    if (!entry) return false;
+    const copy: PageEntry = { id: nextPageId++, source: entry.source, strokes: entry.strokes.map(cloneStroke) };
+    this.insertEntryStep(index + 1, copy);
+    return true;
+  }
+
+  /** Fügt eine leere Seite an Position `index` ein (ein Schritt). */
+  insertPage(index: number, source: PageSource): boolean {
+    if (index < 0 || index > this.entries.length) return false;
+    this.insertEntryStep(index, { id: nextPageId++, source, strokes: [] });
+    return true;
+  }
+
+  /** Löscht eine Seite samt Zeichnungen (ein Schritt). Die letzte verbleibende Seite bleibt. */
+  deletePage(index: number): boolean {
+    const entry = this.entries[index];
+    if (!entry || this.entries.length <= 1) return false;
+    const id = entry.id;
+    this.removeEntry(index);
+    this.history.push({
+      undo: () => this.insertEntry(index, entry),
+      redo: () => {
+        const at = this.indexOf(id);
+        if (at >= 0) this.removeEntry(at);
+      },
+    });
+    this.emitState();
+    return true;
+  }
+
+  /** Verschiebt eine Seite; `to` ist ihre neue Position (ein Schritt). */
+  movePage(from: number, to: number): boolean {
+    const count = this.entries.length;
+    if (from < 0 || from >= count || to < 0 || to >= count || from === to) return false;
+    const id = this.entries[from]!.id;
+    const move = (target: number): void => {
+      const at = this.indexOf(id);
+      if (at < 0) return;
+      const [entry] = this.entries.splice(at, 1);
+      this.entries.splice(target, 0, entry!);
+      this.structureChanged(target);
+    };
+    move(to);
+    this.history.push({ undo: () => move(from), redo: () => move(to) });
+    this.emitState();
+    return true;
+  }
+
+  private insertEntryStep(index: number, entry: PageEntry): void {
+    this.insertEntry(index, entry);
+    this.history.push({
+      undo: () => {
+        const at = this.indexOf(entry.id);
+        if (at >= 0) this.removeEntry(at);
+      },
+      redo: () => this.insertEntry(index, entry),
+    });
+    this.emitState();
+  }
+
+  private insertEntry(index: number, entry: PageEntry): void {
+    const at = Math.max(0, Math.min(this.entries.length, index));
+    this.entries.splice(at, 0, entry);
+    this.count += entry.strokes.length;
+    this.structureChanged(at);
+  }
+
+  private removeEntry(index: number): void {
+    const [entry] = this.entries.splice(index, 1);
+    if (!entry) return;
+    this.count -= entry.strokes.length;
+    this.structureChanged(Math.min(index, this.entries.length - 1));
+  }
+
+  private indexOf(id: number): number {
+    return this.entries.findIndex((e) => e.id === id);
+  }
+
+  private structureChanged(focus: number): void {
+    this.revision++;
+    for (const listener of this.structureListeners) listener({ focus });
+  }
+
+  // ── Striche ───────────────────────────────────────────────────────────────
+
+  /** Alle Seiten mit Strichen, nach Position (für Speichern und Zwischenspeichern). */
   allPages(): ReadonlyMap<number, readonly Stroke[]> {
-    return new Map([...this.pages].filter(([, strokes]) => strokes.length > 0));
+    const out = new Map<number, readonly Stroke[]>();
+    this.entries.forEach((e, i) => {
+      if (e.strokes.length > 0) out.set(i, e.strokes);
+    });
+    return out;
   }
 
   /**
-   * Ersetzt alle Striche (Wiederöffnen einer Kopie, Wiederherstellen). Der Verlauf beginnt neu.
-   * `dirty`: Der geladene Stand ist noch nicht gespeichert (wiederhergestellte Zeichnungen).
+   * Ersetzt alle Striche und ggf. die Seitenfolge (Wiederöffnen einer Kopie, Wiederherstellen).
+   * Der Verlauf beginnt neu. `dirty`: Der geladene Stand ist noch nicht gespeichert
+   * (wiederhergestellte Zeichnungen). Striche auf Seiten, die es nicht gibt, fallen weg.
    */
-  load(pages: ReadonlyMap<number, readonly Stroke[]>, dirty = false): void {
-    const touched = new Set([...this.pages.keys(), ...pages.keys()]);
-    this.pages.clear();
+  load(pages: ReadonlyMap<number, readonly Stroke[]>, dirty = false, plan?: readonly PageSource[]): void {
+    const structure = plan && plan.length > 0;
+    if (structure) {
+      this.entries = plan.map((source) => ({ id: nextPageId++, source, strokes: [] }));
+    } else {
+      for (const entry of this.entries) entry.strokes = [];
+    }
     this.count = 0;
     for (const [page, strokes] of pages) {
-      if (strokes.length === 0) continue;
-      this.pages.set(page, [...strokes].sort(compareStrokes));
+      const entry = this.entries[page];
+      if (!entry || strokes.length === 0) continue;
+      entry.strokes = [...strokes].sort(compareStrokes);
       this.count += strokes.length;
     }
     this.history.clear();
     this.revision++;
     if (!dirty) this.savedRevision = this.revision;
-    for (const page of touched) {
+    if (structure) {
+      for (const listener of this.structureListeners) listener({ focus: 0 });
+    }
+    for (let page = 0; page < this.entries.length; page++) {
       this.emitContent(page, false);
       this.emitPage(page);
     }
@@ -88,15 +258,16 @@ export class InkDocument {
   }
 
   strokes(page: number): readonly Stroke[] {
-    return this.pages.get(page) ?? [];
+    return this.entries[page]?.strokes ?? [];
   }
 
   /** Seiten, auf denen etwas gezeichnet ist (aufsteigend). */
   pagesWithInk(): number[] {
-    return [...this.pages.entries()]
-      .filter(([, strokes]) => strokes.length > 0)
-      .map(([page]) => page)
-      .sort((a, b) => a - b);
+    const out: number[] = [];
+    this.entries.forEach((e, i) => {
+      if (e.strokes.length > 0) out.push(i);
+    });
+    return out;
   }
 
   onPageChanged(listener: PageListener): () => void {
@@ -106,7 +277,7 @@ export class InkDocument {
 
   /**
    * Meldet **jede** Änderung der Striche einer Seite – auch stille, die die Zeichenebene schon
-   * selbst gezeichnet hat (für das Präsentationsfenster).
+   * selbst gezeichnet hat (für das Präsentationsfenster und die Miniaturen).
    */
   onContentChanged(listener: PageListener): () => void {
     this.contentListeners.add(listener);
@@ -128,10 +299,12 @@ export class InkDocument {
    * selbst gezeichnet, ein Neuzeichnen der Seite ist nicht nötig.
    */
   addStroke(page: number, stroke: Stroke, silent = false): void {
-    this.insert(page, stroke, silent);
+    const id = this.pageId(page);
+    if (id < 0) return;
+    this.insert(id, stroke, silent);
     this.history.push({
-      undo: () => this.remove(page, [stroke.id]),
-      redo: () => this.insert(page, stroke, false),
+      undo: () => this.remove(id, [stroke.id]),
+      redo: () => this.insert(id, stroke, false),
     });
     this.emitState();
   }
@@ -142,8 +315,10 @@ export class InkDocument {
    * Gibt die entfernten Striche zurück.
    */
   replaceNow(page: number, removeIds: number[], add: readonly Stroke[] = []): Stroke[] {
-    const removed = this.remove(page, removeIds, true);
-    for (const stroke of add) this.insert(page, stroke, true);
+    const id = this.pageId(page);
+    if (id < 0) return [];
+    const removed = this.remove(id, removeIds, true);
+    for (const stroke of add) this.insert(id, stroke, true);
     if (removed.length > 0 || add.length > 0) {
       this.emitPage(page);
       this.emitState();
@@ -157,12 +332,15 @@ export class InkDocument {
    */
   commitChange(page: number, removed: readonly Stroke[], added: readonly Stroke[] = []): void {
     if (removed.length === 0 && added.length === 0) return;
+    const id = this.pageId(page);
+    if (id < 0) return;
     const before = [...removed];
     const after = [...added];
     const swap = (out: Stroke[], into: Stroke[]): void => {
-      this.remove(page, out.map((s) => s.id), true);
-      for (const stroke of into) this.insert(page, stroke, true);
-      this.emitPage(page);
+      this.remove(id, out.map((s) => s.id), true);
+      for (const stroke of into) this.insert(id, stroke, true);
+      const at = this.indexOf(id);
+      if (at >= 0) this.emitPage(at);
     };
     this.history.push({ undo: () => swap(after, before), redo: () => swap(before, after) });
     this.emitState();
@@ -184,12 +362,10 @@ export class InkDocument {
    * Fügt nach Zeichenreihenfolge (`z`, dann ID) ein – so kommen radierte Striche und
    * Teilstücke an ihre alte Stelle.
    */
-  private insert(page: number, stroke: Stroke, silent: boolean): void {
-    let list = this.pages.get(page);
-    if (!list) {
-      list = [];
-      this.pages.set(page, list);
-    }
+  private insert(pageId: number, stroke: Stroke, silent: boolean): void {
+    const page = this.indexOf(pageId);
+    const list = this.entries[page]?.strokes;
+    if (!list) return;
     let index = list.length;
     while (index > 0 && compareStrokes(list[index - 1]!, stroke) > 0) index--;
     list.splice(index, 0, stroke);
@@ -198,16 +374,14 @@ export class InkDocument {
     if (!silent) this.emitPage(page);
   }
 
-  private remove(page: number, ids: number[], silent = false): Stroke[] {
-    const list = this.pages.get(page);
-    if (!list) return [];
+  private remove(pageId: number, ids: number[], silent = false): Stroke[] {
+    const page = this.indexOf(pageId);
+    const entry = this.entries[page];
+    if (!entry) return [];
     const wanted = new Set(ids);
-    const removed = list.filter((s) => wanted.has(s.id));
+    const removed = entry.strokes.filter((s) => wanted.has(s.id));
     if (removed.length === 0) return removed;
-    this.pages.set(
-      page,
-      list.filter((s) => !wanted.has(s.id)),
-    );
+    entry.strokes = entry.strokes.filter((s) => !wanted.has(s.id));
     this.count -= removed.length;
     this.emitContent(page);
     if (!silent) this.emitPage(page);

@@ -1,4 +1,5 @@
 import type { Stroke } from '../ink/stroke';
+import type { PageSource } from '../pdf/page-source';
 
 /**
  * Nachrichten zwischen Bedienansicht und Präsentationsfenster. Beide Fenster sprechen über einen
@@ -27,8 +28,14 @@ export const BORDER_COLORS: readonly { value: string; label: string }[] = [
 /** Was das Präsentationsfenster zeigen soll. */
 export interface ShownView {
   docId: string;
-  /** Seite, 0-basiert */
+  /** Position der Seite in der Bedienansicht, 0-basiert (für Anzeigen wie „Seite 3“) */
   page: number;
+  /** Dauerhafte Kennung der Seite (bleibt beim Verschieben gleich) */
+  pageId: number;
+  /** Was zu zeigen ist: PDF-Seite (auch dupliziert) oder leere Seite */
+  source: PageSource;
+  /** Nachbarseiten (nächste, vorige) zum Vorausrendern */
+  neighbours: PageSource[];
   /** Scrollstand innerhalb der Seite (0 = Seitenanfang oben, 1 = Seitenende unten), nur bei `fit: 'width'` */
   focus: number;
 }
@@ -37,8 +44,8 @@ export type ToPresentation =
   | { type: 'doc'; id: string; name: string; file: File }
   | { type: 'forget'; id: string }
   | { type: 'show'; view: ShownView | null }
-  | { type: 'ink'; docId: string; page: number; strokes: Stroke[] }
-  | { type: 'live'; docId: string; page: number; stroke: Stroke | null }
+  | { type: 'ink'; docId: string; pageId: number; strokes: Stroke[] }
+  | { type: 'live'; docId: string; pageId: number; stroke: Stroke | null }
   | { type: 'settings'; settings: PresentSettings }
   | { type: 'close' };
 

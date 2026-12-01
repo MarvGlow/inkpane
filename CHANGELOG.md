@@ -3,6 +3,31 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.6.0] – 01.12.2026 – Etappe 5: Seiten
+
+### Hinzugefügt
+
+- Knopf „Seite“ in der Werkzeugleiste und Seitenmenü an jeder Miniatur (Rechtsklick, mit Stift
+  oder Finger lange drücken): Seite duplizieren (samt Zeichnungen, direkt dahinter), leere
+  Seite dahinter einfügen – weiß, kariert (5 mm) oder liniert (8 mm), im Format der Seite –,
+  Seite nach vorne/hinten verschieben, Seite löschen
+- Seiten verschieben durch Ziehen der Miniaturen (Stift und Maus direkt, Finger nach kurzem
+  Halten), mit Einfügemarke; am Rand scrollt die Seitenleiste mit
+- Miniaturen zeigen die Zeichnungen der Seite
+- Seitenänderungen lassen sich rückgängig machen und wiederholen (Knöpfe, Strg+Z/Strg+Y); nach
+  dem Löschen bietet ein Hinweis „Rückgängig“ an
+- Die gespeicherte Kopie übernimmt die Seitenfolge; gelöschte Seiten sind darin wirklich
+  entfernt, leere Seiten und Muster sind normale PDF-Inhalte
+- Das Präsentationsfenster zeigt duplizierte und leere Seiten und folgt Seitenänderungen
+- Versionsnummer in der Kopfzeile neben „Inkpane“ (aus `package.json`), damit sofort sichtbar ist,
+  welche Version läuft
+
+### Geändert
+
+- Seitenänderungen zählen wie Zeichnungen als „nicht gespeichert“ (Punkt am Tab, Nachfrage beim
+  Schließen) und werden lokal zwischengespeichert und wiederhergestellt; Texte sprechen jetzt
+  von „Änderungen“
+
 ## [0.5.1] – 01.12.2026
 
 ### Behoben

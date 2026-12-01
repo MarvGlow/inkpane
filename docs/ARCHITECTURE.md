@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 4 (Speichern) · 01.12.2026
+Stand: Etappe 5 (Seiten) · 01.12.2026
 
 ## Überblick
 
@@ -17,17 +17,19 @@ index.html ──► src/main.ts
                  │    ├─ app/view-controls.ts  Seiten- und Zoomsteuerung
                  │    ├─ app/ink-controls.ts   Zeichenleiste (Werkzeuge, Farben, Stärken, Rückgängig)
                  │    ├─ app/present-controls.ts  Präsentieren, Einfrieren, Einstellungen, Anzeige „eingefroren“
-                 │    ├─ app/recovery-list.ts  leere Ansicht: nicht gespeicherte Zeichnungen
+                 │    ├─ app/recovery-list.ts  leere Ansicht: nicht gespeicherte Änderungen
+                 │    ├─ app/page-menu.ts   Seitenmenü (duplizieren, leere Seite, verschieben, löschen)
                  │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
                  │    ├─ tabs/tab-bar.ts    Tab-Leiste
                  │    └─ je Tab:
                  │         ├─ pdf/document.ts        PdfDocument: PDF.js-Dokument, Seitengrößen, Quelle/Handle
+                 │         ├─ pdf/pages.ts           PageSet: Position → Herkunft, Größe, Schlüssel (Seitenfolge)
                  │         ├─ pdf/render-scheduler.ts  Render-Warteschlange (Seitenansicht vor Miniaturen)
                  │         ├─ pdf/viewer.ts          DocumentViewer: Seitenansicht, Zoom-Gesten
-                 │         ├─ pdf/thumbnails.ts      ThumbnailStrip: Miniaturen
-                 │         ├─ ink/ink-document.ts    InkDocument: Striche je Seite, Rückgängig/Wiederholen
+                 │         ├─ pdf/thumbnails.ts      ThumbnailStrip: Miniaturen mit Zeichnungen, Ziehen zum Verschieben
+                 │         ├─ ink/ink-document.ts    InkDocument: Seitenfolge, Striche je Seite, Rückgängig/Wiederholen
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
                  │         ├─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
                  │         └─ save/persistence.ts    DocumentPersistence: Kopie speichern, Wiederöffnen, Zwischenspeicher
@@ -110,6 +112,55 @@ Jeder Tab hat eigene `PdfDocument`-, `DocumentViewer`-, `ThumbnailStrip`- und
 `RenderScheduler`-Instanzen. Inaktive Tabs bleiben im DOM (ausgeblendet), daher bleiben
 Scrollposition und Zoom erhalten. Beim Schließen werden Canvas, Warteschlange und das
 PDF.js-Dokument freigegeben.
+
+## Seiten (Etappe 5)
+
+### Seitenfolge (`pdf/page-source.ts`, `ink/ink-document.ts`)
+
+- Jede angezeigte Seite hat eine **Herkunft** (`PageSource`): eine Seite des geöffneten PDFs
+  (`{ kind: 'pdf', index }`, bei Duplikaten mehrfach) oder eine leere Seite
+  (`{ kind: 'blank', width, height, background }` mit `plain` | `grid` | `lined`).
+- `InkDocument` hält die Seitenfolge als Liste von Einträgen `{ id, source, strokes }`. Nach außen
+  werden Seiten über ihre **Position** angesprochen (wie bisher); die Striche hängen am Eintrag,
+  wandern also beim Einfügen, Löschen und Verschieben mit. Verlaufsschritte merken sich die
+  Kennung `id`, nicht die Position – so trifft ein späteres Rückgängig immer die richtige Seite.
+- Seitenoperationen (`duplicatePage`, `insertPage`, `deletePage`, `movePage`) sind je ein
+  Schritt im selben Verlauf wie die Striche und zählen als ungespeicherte Änderung.
+  `onStructureChanged({ focus })` meldet jede Änderung der Folge (auch durch Rückgängig).
+- `PageSet` (`pdf/pages.ts`) verbindet Folge und Seitengrößen des PDFs für Seitenansicht und
+  Miniaturen: Position → Herkunft, Größe, Schlüssel (`id`).
+
+### Darstellung
+
+- Der Workspace reagiert auf `onStructureChanged`: Zeichenebenen freigeben
+  (`InkOverlay.reset`), Seitenansicht (`pagesChanged(focus)`) und Miniaturen neu ordnen.
+- Seitenansicht und Miniaturen führen ihre Platzhalter und gerenderten Bilder **je Schlüssel**:
+  Eine verschobene Seite behält ihr Bild, nur Lage und Nummer ändern sich. Die Seitenansicht
+  scrollt nur dann zur gemeldeten Seite, wenn sie nicht ohnehin überwiegend zu sehen ist.
+- `renderSourceCanvas` rendert eine PDF-Seite mit PDF.js bzw. eine leere Seite direkt in ein
+  Canvas (weiß, Muster aus `patternLines`). Dieselben Linien schreibt der Save-Worker als
+  Vektorlinien in die Kopie.
+- Miniaturen zeigen die Zeichnungen: Das gerenderte Seitenbild bleibt als Grundlage erhalten,
+  darüber werden die Striche gezeichnet (Textmarker auf eigener Ebene, 40 % deckend,
+  multiplizierend). Nach Änderungen wird 300 ms später neu zusammengesetzt.
+
+### Bedienung
+
+- Seitenmenü (`app/page-menu.ts`, natives Popover): über den Knopf „Seite“ (aktuelle Seite) oder
+  eine Miniatur (Rechtsklick, Stift lange drücken = Rechtsklick in Windows, Finger lange
+  drücken). Löschen zeigt einen Hinweis mit „Rückgängig“ (nur, solange seitdem nichts anderes
+  geändert wurde).
+- Verschieben durch Ziehen einer Miniatur: Stift und Maus ab 8 px Bewegung; Finger erst nach
+  450 ms Halten (sonst scrollt der Finger die Leiste). Während des Ziehens verhindert ein
+  nicht-passiver `touchmove`-Listener das Scrollen; am Rand scrollt die Leiste mit. Eine
+  Einfügemarke zeigt die Lücke, `dropTarget` rechnet die Lücke in die neue Position um.
+
+### Präsentationsfenster
+
+`show` überträgt neben der Position die Kennung der Seite (`pageId`), ihre Herkunft (`source`)
+und die Herkunft der Nachbarseiten (`neighbours`, zum Vorausrendern). Das Präsentationsfenster
+rendert nach Herkunft (Bild-Cache je Herkunft, Duplikate teilen sich ein Bild) und ordnet
+Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
 
 ## Zeichnen
 
@@ -298,6 +349,16 @@ Siehe auch `decisions/003-speichern.md`.
 
 ### Ablauf beim Speichern (`DocumentPersistence.save`, Knopf bzw. Strg+S)
 
+Seit Etappe 5 bekommt der Save-Worker zusätzlich die Seitenfolge (`plan`, `null` = unverändert).
+`applyPagePlan` (pdf-lib) schreibt geerbte Werte (Größe, Ressourcen, Drehung) an jede Seite,
+nimmt alle Seiten aus dem Seitenbaum und hängt sie in der neuen Folge wieder ein: Duplikate als
+Kopie des Seitenobjekts (Inhalt und Ressourcen geteilt, Anmerkungen kopiert ohne
+Formularfelder/Popups), leere Seiten mit dem Muster als Linien. Fehlen danach Seiten, löscht
+`pruneUnreachable` alle nicht mehr erreichbaren Objekte – gelöschte Seiten stehen nicht mehr in
+der Datei. Die Umrechnung für die Anmerkungen nimmt bei Duplikaten die Matrix der Vorlage, bei
+leeren Seiten `[1, 0, 0, −1, 0, Höhe]`. Die eingebetteten Strichdaten beziehen sich auf die
+neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Folge.
+
 1. **Ziel klären** (zuerst, solange die Nutzeraktion gilt): bereits gewähltes Ziel dieser
    Sitzung, sonst die geöffnete Inkpane-Kopie selbst (Schreibberechtigung per
    `requestPermission`), sonst `showSaveFilePicker` mit `startIn` = Handle des Originals und
@@ -350,7 +411,8 @@ Verlauf, nicht „ungespeichert“).
 ### Zwischenspeichern (`recovery.ts`)
 
 - IndexedDB `inkpane`, Speicher `recovery`, Schlüssel `recoveryKey` (PDF.js-Fingerabdruck,
-  Name, Größe). Wert: Name, Zeit, Strichdaten, ggf. Datei-Handle.
+  Name, Größe). Wert: Name, Zeit, Strichdaten, ggf. Seitenfolge (`pages`, nur wenn geändert;
+  beim Laden geprüft), ggf. Datei-Handle.
 - Geschrieben 1,5 s nach der letzten Änderung, sofort bei `visibilitychange` (verdeckt) und
   `beforeunload`; gelöscht nach erfolgreichem Speichern, beim Schließen ohne Speichern und bei
   „Verwerfen“. Zugriffe laufen nacheinander (eine Promise-Kette je Dokument).
@@ -371,7 +433,9 @@ jedem Push auf `main`), siehe `decisions/002-github-pages.md`. Vite baut zwei Se
   Strichmodell, Radierer-Treffer, Verlauf, Werkzeugeinstellungen, Stifttasten, Einpassen und
   Scrollstand der Präsentation, Bildschirmwahl, Strichdaten-Format, Umrechnung und
   Erscheinungsbild, Schreiben/Entfernen der Anmerkungen und des Anhangs mit pdf-lib,
-  „ungespeichert“-Zustand).
+  „ungespeichert“-Zustand, Seitenoperationen mit Rückgängig, Muster leerer Seiten, Ziel beim
+  Ziehen, Speichern mit neuer Seitenfolge inklusive geerbter Drehung und Entfernen gelöschter
+  Seiten).
 - Speichern im Claude-Browser: `showSaveFilePicker` wird durch eine Datei im Origin Private
   File System ersetzt; die Kopie lässt sich im PDF-Viewer von Chromium (wie Edge) ansehen.
 - Präsentieren im Claude-Browser: Der Browser-Bereich kann keine Popups öffnen. Geprüft wird mit

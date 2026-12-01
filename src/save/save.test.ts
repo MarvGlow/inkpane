@@ -189,7 +189,7 @@ describe('PDF-Kopie', () => {
 
 describe('InkDocument: ungespeichert', () => {
   it('merkt Änderungen seit dem Speichern und lädt ohne Verlauf', () => {
-    const ink = new InkDocument();
+    const ink = new InkDocument(5);
     expect(ink.dirty).toBe(false);
     ink.addStroke(0, stroke('pen', [1, 1, 0.5]));
     expect(ink.dirty).toBe(true);

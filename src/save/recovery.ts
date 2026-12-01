@@ -1,4 +1,5 @@
 import type { InkData } from './ink-data';
+import type { PageSource } from '../pdf/page-source';
 
 /**
  * Automatisches Zwischenspeichern in IndexedDB: Ungespeicherte Zeichnungen überstehen so einen
@@ -12,6 +13,8 @@ export interface RecoveryEntry {
   /** Zeitpunkt (ms) */
   updated: number;
   ink: InkData;
+  /** Seitenfolge, falls Seiten eingefügt, gelöscht oder verschoben wurden (seit Etappe 5) */
+  pages?: PageSource[];
   /** Datei-Handle (sofern vorhanden), damit das Dokument direkt wieder geöffnet werden kann */
   handle?: FileSystemFileHandle;
 }

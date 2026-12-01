@@ -2,14 +2,25 @@ import { h } from '../app/dom';
 import type { PdfDocument } from './document';
 import { layoutPages, pagesInRange, type PageLayout, type Size } from './layout';
 import { LruCache } from './lru';
-import { releaseCanvas, renderPageCanvas } from './render-page';
+import type { PageSet } from './pages';
+import { releaseCanvas, renderSourceCanvas } from './render-page';
 import type { RenderJob, RenderScheduler } from './render-scheduler';
+import { drawStroke } from '../ink/draw';
+import type { InkDocument } from '../ink/ink-document';
+import type { Stroke } from '../ink/stroke';
+import { HIGHLIGHTER_OPACITY } from '../ink/tools';
 
 const THUMB_WIDTH = 112;
 const MAX_THUMB_HEIGHT = 2 * THUMB_WIDTH;
 const LABEL_HEIGHT = 22;
 const GAP = 10;
 const PADDING = 12;
+/** Bewegung (CSS-Pixel), ab der Stift oder Maus eine Miniatur ziehen */
+const DRAG_THRESHOLD = 8;
+/** Finger: so lange halten, dann lässt sich die Miniatur ziehen (sonst scrollt der Finger) */
+const LONG_PRESS_MS = 450;
+/** Zeichnungen auf den Miniaturen werden nach dieser Ruhezeit aktualisiert */
+const INK_REFRESH_MS = 300;
 
 /** Größe des Miniaturbilds in CSS-Pixeln (ohne Beschriftung). */
 export function thumbnailSize(page: Size): Size {
@@ -18,49 +29,104 @@ export function thumbnailSize(page: Size): Size {
 }
 
 /**
- * Seitenübersicht als Miniaturen. Wie die Seitenansicht werden nur sichtbare Miniaturen
- * gerendert – mit niedriger Priorität, damit die große Ansicht immer vorgeht.
+ * Zielposition beim Verschieben: `from` ist die gezogene Seite, `slot` die Lücke, in die sie
+ * fallen soll (0 = vor der ersten Seite, `count` = hinter der letzten). Ergebnis ist die neue
+ * Position der Seite nach dem Verschieben.
+ */
+export function dropTarget(from: number, slot: number): number {
+  return slot > from ? slot - 1 : slot;
+}
+
+export interface ThumbnailEvents {
+  select(index: number): void;
+  /** Seite von `from` nach `to` verschieben (neue Position) */
+  move(from: number, to: number): void;
+  /** Seitenmenü für die Seite öffnen (Rechtsklick bzw. langes Drücken) */
+  menu(index: number, anchor: DOMRect): void;
+}
+
+interface Thumb {
+  item: HTMLButtonElement;
+  box: HTMLDivElement;
+  label: HTMLSpanElement;
+}
+
+interface Rendered {
+  /** Seite ohne Zeichnungen */
+  base: HTMLCanvasElement;
+  /** Angezeigt: Seite mit Zeichnungen */
+  view: HTMLCanvasElement;
+  /** Geräte-Pixel pro PDF-Punkt */
+  scale: number;
+}
+
+interface Drag {
+  pointerId: number;
+  index: number;
+  startX: number;
+  startY: number;
+  pointerType: string;
+  /** Ziehen hat begonnen */
+  active: boolean;
+  /** Finger lange genug gehalten (Ziehen erlaubt) */
+  armed: boolean;
+  timer: number;
+  /** Lücke, in die die Seite fallen würde */
+  slot: number;
+  lastY: number;
+  ghost: HTMLDivElement | null;
+}
+
+/**
+ * Seitenübersicht als Miniaturen – mit Zeichnungen. Wie die Seitenansicht werden nur sichtbare
+ * Miniaturen gerendert, mit niedriger Priorität. Seiten lassen sich durch Ziehen verschieben
+ * (Stift und Maus sofort, Finger nach langem Drücken); Rechtsklick bzw. langes Drücken ohne
+ * Ziehen öffnet das Seitenmenü.
  */
 export class ThumbnailStrip {
   readonly element: HTMLDivElement;
   private readonly sizer: HTMLDivElement;
-  private readonly items: HTMLButtonElement[];
-  private readonly boxes: HTMLDivElement[];
+  private readonly marker: HTMLDivElement;
+  private thumbs: Thumb[] = [];
+  private readonly thumbByKey = new Map<number, Thumb>();
   private layout: PageLayout = { tops: [], lefts: [], widths: [], heights: [], width: 0, height: 0 };
   private thumbSizes: Size[] = [];
   private current = -1;
   private active = false;
   private frame = 0;
-  private readonly cache = new LruCache<number, HTMLCanvasElement>(60, (_, canvas) => releaseCanvas(canvas));
+  private drag: Drag | null = null;
+  private suppressClick = false;
+  private dragEndedAt = 0;
+  private autoScroll = 0;
+  private inkTimer = 0;
+  private readonly inkDirty = new Set<number>();
+  private readonly cache = new LruCache<number, Rendered>(60, (_, r) => {
+    releaseCanvas(r.base);
+    releaseCanvas(r.view);
+  });
   private readonly resizeObserver: ResizeObserver;
-  private readonly unsubscribeSizes: () => void;
+  private readonly cleanup: (() => void)[] = [];
 
   constructor(
     private readonly doc: PdfDocument,
+    private readonly pageSet: PageSet,
+    private readonly ink: InkDocument,
     private readonly scheduler: RenderScheduler,
-    onSelect: (pageIndex: number) => void,
+    private readonly events: ThumbnailEvents,
   ) {
-    this.boxes = [];
-    this.items = Array.from({ length: doc.pageCount }, (_, i) => {
-      const box = h('div', { class: 'thumb-page' });
-      this.boxes.push(box);
-      const item = h(
-        'button',
-        { type: 'button', class: 'thumb', 'aria-label': `Seite ${i + 1}` },
-        box,
-        h('span', { class: 'thumb-label' }, String(i + 1)),
-      );
-      item.addEventListener('click', () => onSelect(i));
-      return item;
-    });
-    this.sizer = h('div', { class: 'thumbs-sizer' }, ...this.items);
+    this.marker = h('div', { class: 'thumb-drop', hidden: true });
+    this.sizer = h('div', { class: 'thumbs-sizer' }, this.marker);
     this.element = h('div', { class: 'thumbs', role: 'navigation', 'aria-label': 'Seitenübersicht' }, this.sizer);
 
     this.element.addEventListener('scroll', () => this.scheduleUpdate(), { passive: true });
     this.resizeObserver = new ResizeObserver(() => this.update());
     this.resizeObserver.observe(this.element);
-    this.unsubscribeSizes = doc.onPageSizesChanged(() => this.relayout());
-    this.relayout();
+    this.cleanup.push(
+      doc.onPageSizesChanged(() => this.relayout()),
+      ink.onContentChanged((page) => this.markInk(page)),
+    );
+    this.installDrag();
+    this.pagesChanged();
   }
 
   setActive(active: boolean): void {
@@ -70,12 +136,14 @@ export class ThumbnailStrip {
   }
 
   /** Hebt die aktuelle Seite hervor und holt sie bei Bedarf in den sichtbaren Bereich. */
-  setCurrent(index: number): void {
-    if (index === this.current) return;
-    this.items[this.current]?.classList.remove('current');
-    this.items[this.current]?.removeAttribute('aria-current');
+  setCurrent(index: number, force = false): void {
+    if (index === this.current && !force) return;
+    for (const thumb of this.thumbs) {
+      thumb.item.classList.remove('current');
+      thumb.item.removeAttribute('aria-current');
+    }
     this.current = index;
-    const item = this.items[index];
+    const item = this.thumbs[index]?.item;
     if (!item) return;
     item.classList.add('current');
     item.setAttribute('aria-current', 'page');
@@ -89,33 +157,74 @@ export class ThumbnailStrip {
     }
   }
 
+  /** Die Seitenfolge hat sich geändert: Miniaturen neu ordnen (gerenderte bleiben erhalten). */
+  pagesChanged(): void {
+    const keys = new Set<number>();
+    const thumbs: Thumb[] = [];
+    for (let i = 0; i < this.pageSet.count; i++) {
+      const key = this.pageSet.key(i);
+      keys.add(key);
+      let thumb = this.thumbByKey.get(key);
+      if (!thumb) {
+        const box = h('div', { class: 'thumb-page' });
+        const label = h('span', { class: 'thumb-label' });
+        const item = h('button', { type: 'button', class: 'thumb' }, box, label);
+        item.addEventListener('click', () => {
+          if (this.suppressClick) return;
+          const index = this.thumbs.indexOf(thumb!);
+          if (index >= 0) this.events.select(index);
+        });
+        thumb = { item, box, label };
+        this.thumbByKey.set(key, thumb);
+      }
+      thumb.item.dataset.index = String(i);
+      thumb.item.setAttribute('aria-label', `Seite ${i + 1}`);
+      thumb.item.title = 'Ziehen zum Verschieben, Rechtsklick oder lange drücken für das Seitenmenü';
+      thumb.label.textContent = String(i + 1);
+      thumbs.push(thumb);
+    }
+    for (const [key, thumb] of this.thumbByKey) {
+      if (keys.has(key)) continue;
+      thumb.item.remove();
+      this.cache.delete(key);
+      this.thumbByKey.delete(key);
+    }
+    this.thumbs = thumbs;
+    this.sizer.replaceChildren(...thumbs.map((t) => t.item), this.marker);
+    this.relayout(false);
+    if (this.current >= 0) this.setCurrent(Math.min(this.current, thumbs.length - 1), true);
+  }
+
   destroy(): void {
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.autoScroll);
+    clearTimeout(this.inkTimer);
+    this.endDrag(false);
     this.resizeObserver.disconnect();
-    this.unsubscribeSizes();
+    for (const fn of this.cleanup) fn();
     this.scheduler.setJobs('thumbs', []);
     this.cache.clear();
     this.element.remove();
   }
 
-  private relayout(): void {
-    this.thumbSizes = this.doc.pageSizes.map(thumbnailSize);
+  private relayout(clearCache = true): void {
+    this.thumbSizes = Array.from({ length: this.pageSet.count }, (_, i) => thumbnailSize(this.pageSet.size(i)));
     const layout = layoutPages(
       this.thumbSizes.map((s) => ({ width: THUMB_WIDTH, height: s.height + LABEL_HEIGHT })),
       { gap: GAP, padding: PADDING, minWidth: THUMB_WIDTH + 2 * PADDING },
     );
     this.layout = layout;
     this.sizer.style.height = `${layout.height}px`;
-    for (let i = 0; i < this.items.length; i++) {
-      const style = this.items[i]!.style;
-      style.top = `${layout.tops[i]}px`;
-      style.height = `${layout.heights[i]}px`;
+    for (let i = 0; i < this.thumbs.length; i++) {
+      const { item, box } = this.thumbs[i]!;
+      item.style.top = `${layout.tops[i]}px`;
+      item.style.height = `${layout.heights[i]}px`;
       const size = this.thumbSizes[i]!;
-      this.boxes[i]!.style.width = `${size.width}px`;
-      this.boxes[i]!.style.height = `${size.height}px`;
+      box.style.width = `${size.width}px`;
+      box.style.height = `${size.height}px`;
     }
     // Größen haben sich geändert: alte Miniaturen sind verzerrt
-    this.cache.clear();
+    if (clearCache) this.cache.clear();
     this.update();
   }
 
@@ -139,25 +248,268 @@ export class ThumbnailStrip {
     this.cache.setCapacity(Math.max(60, (range[1] - range[0] + 1) * 2));
     const jobs: RenderJob[] = [];
     for (let i = range[0]; i <= range[1]; i++) {
-      if (this.cache.get(i)) continue;
+      const key = this.pageSet.key(i);
+      const cached = this.cache.get(key);
+      if (cached && closeTo(cached.scale, this.deviceScale(i))) {
+        // Nach dem Verschieben kann eine Miniatur ihr Bild noch nicht tragen
+        const box = this.thumbs[i]!.box;
+        if (cached.view.parentElement !== box) box.replaceChildren(cached.view);
+        continue;
+      }
       jobs.push(this.renderJob(i));
     }
     this.scheduler.setJobs('thumbs', jobs);
   }
 
+  private deviceScale(index: number): number {
+    const size = this.thumbSizes[index]!;
+    return (size.width / this.pageSet.size(index).width) * Math.min(2, window.devicePixelRatio || 1);
+  }
+
   private renderJob(index: number): RenderJob {
+    const key = this.pageSet.key(index);
+    const source = this.pageSet.source(index);
+    const scale = this.deviceScale(index);
     return {
-      key: `thumb-${index}`,
+      key: `thumb-${key}@${scale.toFixed(4)}`,
       run: async (signal) => {
-        const size = this.thumbSizes[index]!;
-        const page = this.doc.pageSizes[index]!;
-        const scale = (size.width / page.width) * Math.min(2, window.devicePixelRatio || 1);
-        const canvas = await renderPageCanvas(this.doc.proxy, index, scale, signal);
-        if (!canvas) return;
-        canvas.className = 'thumb-canvas';
-        this.boxes[index]!.replaceChildren(canvas);
-        this.cache.set(index, canvas);
+        const base = await renderSourceCanvas(this.doc.proxy, source, scale, signal);
+        if (!base) return;
+        const thumb = this.thumbByKey.get(key);
+        if (!thumb) {
+          releaseCanvas(base);
+          return;
+        }
+        base.remove();
+        const view = document.createElement('canvas');
+        view.className = 'thumb-canvas';
+        const rendered = { base, view, scale };
+        this.composite(rendered, this.thumbs.indexOf(thumb));
+        thumb.box.replaceChildren(view);
+        this.cache.set(key, rendered);
       },
     };
   }
+
+  /** Seite plus Zeichnungen (Textmarker multiplizierend und halbtransparent wie in der Ansicht). */
+  private composite(rendered: Rendered, index: number): void {
+    const { base, view, scale } = rendered;
+    if (view.width !== base.width || view.height !== base.height) {
+      view.width = base.width;
+      view.height = base.height;
+    }
+    const ctx = view.getContext('2d')!;
+    ctx.drawImage(base, 0, 0);
+    const strokes = index >= 0 ? this.ink.strokes(index) : [];
+    const highlights = strokes.filter((s) => s.tool === 'highlighter');
+    if (highlights.length > 0) {
+      const layer = document.createElement('canvas');
+      layer.width = view.width;
+      layer.height = view.height;
+      const lctx = layer.getContext('2d')!;
+      for (const stroke of highlights) drawStroke(lctx, stroke, scale);
+      ctx.save();
+      ctx.globalAlpha = HIGHLIGHTER_OPACITY;
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(layer, 0, 0);
+      ctx.restore();
+      releaseCanvas(layer);
+    }
+    for (const stroke of strokes) if (stroke.tool === 'pen') drawStroke(ctx, stroke as Stroke, scale);
+  }
+
+  /** Zeichnungen einer Seite haben sich geändert: Miniatur nach kurzer Ruhe neu zusammensetzen. */
+  private markInk(page: number): void {
+    const key = this.pageSet.key(page);
+    if (key < 0) return;
+    this.inkDirty.add(key);
+    clearTimeout(this.inkTimer);
+    this.inkTimer = window.setTimeout(() => {
+      for (const dirtyKey of this.inkDirty) {
+        const rendered = this.cache.peek(dirtyKey);
+        const thumb = this.thumbByKey.get(dirtyKey);
+        if (rendered && thumb) this.composite(rendered, this.thumbs.indexOf(thumb));
+      }
+      this.inkDirty.clear();
+    }, INK_REFRESH_MS);
+  }
+
+  // ── Verschieben per Ziehen, Seitenmenü ──────────────────────────────────
+
+  private indexAt(target: EventTarget | null): number {
+    const item = target instanceof Element ? target.closest<HTMLElement>('.thumb') : null;
+    return item ? this.thumbs.findIndex((t) => t.item === item) : -1;
+  }
+
+  private installDrag(): void {
+    const el = this.element;
+    el.addEventListener('contextmenu', (event) => {
+      const index = this.indexAt(event.target);
+      event.preventDefault();
+      // Finger: eigenes langes Drücken (siehe pointerdown); direkt nach dem Ziehen nichts öffnen
+      const touch = 'pointerType' in event && (event as PointerEvent).pointerType === 'touch';
+      if (touch || index < 0 || this.drag?.active || performance.now() - this.dragEndedAt < 500) return;
+      this.endDrag(false);
+      this.events.menu(index, this.thumbs[index]!.box.getBoundingClientRect());
+    });
+
+    el.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      // Seitentaste des Stifts: Kontextmenü statt Ziehen
+      if (event.pointerType === 'pen' && (event.buttons & 2) !== 0) return;
+      const index = this.indexAt(event.target);
+      if (index < 0) return;
+      this.endDrag(false);
+      const drag: Drag = {
+        pointerId: event.pointerId,
+        index,
+        startX: event.clientX,
+        startY: event.clientY,
+        pointerType: event.pointerType,
+        active: false,
+        armed: event.pointerType !== 'touch',
+        timer: 0,
+        slot: index,
+        lastY: event.clientY,
+        ghost: null,
+      };
+      if (event.pointerType === 'touch') {
+        drag.timer = window.setTimeout(() => {
+          drag.armed = true;
+          this.thumbs[index]?.item.classList.add('lifted');
+          navigator.vibrate?.(10);
+        }, LONG_PRESS_MS);
+      }
+      this.drag = drag;
+    });
+
+    el.addEventListener('pointermove', (event) => {
+      const drag = this.drag;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      drag.lastY = event.clientY;
+      const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+      if (!drag.active) {
+        if (moved < DRAG_THRESHOLD) return;
+        if (!drag.armed) {
+          // Finger hat sich vor Ablauf des langen Drückens bewegt: normales Scrollen
+          this.endDrag(false);
+          return;
+        }
+        this.beginDrag(drag, event);
+      }
+      this.moveDrag(drag, event.clientY);
+    });
+
+    const finish = (event: PointerEvent, commit: boolean): void => {
+      const drag = this.drag;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      if (!drag.active && drag.armed && drag.pointerType === 'touch' && commit) {
+        // Lange gedrückt, nicht gezogen: Seitenmenü
+        this.suppressNextClick();
+        this.endDrag(false);
+        this.events.menu(drag.index, this.thumbs[drag.index]!.box.getBoundingClientRect());
+        return;
+      }
+      if (drag.active) this.suppressNextClick();
+      this.endDrag(commit);
+    };
+    el.addEventListener('pointerup', (event) => finish(event, true));
+    el.addEventListener('pointercancel', (event) => finish(event, false));
+    // Während des Ziehens mit dem Finger nicht scrollen
+    el.addEventListener(
+      'touchmove',
+      (event) => {
+        if (this.drag?.armed && event.cancelable) event.preventDefault();
+      },
+      { passive: false },
+    );
+  }
+
+  private suppressNextClick(): void {
+    this.suppressClick = true;
+    window.setTimeout(() => (this.suppressClick = false), 0);
+  }
+
+  private beginDrag(drag: Drag, event: PointerEvent): void {
+    drag.active = true;
+    clearTimeout(drag.timer);
+    try {
+      this.element.setPointerCapture(event.pointerId);
+    } catch {
+      // Zeiger schon weg
+    }
+    const thumb = this.thumbs[drag.index]!;
+    thumb.item.classList.add('dragging');
+    const ghost = h('div', { class: 'thumb-ghost' });
+    const rect = thumb.box.getBoundingClientRect();
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    ghost.style.left = `${rect.left}px`;
+    const canvas = thumb.box.querySelector('canvas');
+    if (canvas) {
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext('2d')?.drawImage(canvas, 0, 0);
+      ghost.append(copy);
+    }
+    document.body.append(ghost);
+    drag.ghost = ghost;
+    this.element.classList.add('reordering');
+    const step = (): void => {
+      if (!this.drag?.active) return;
+      const r = this.element.getBoundingClientRect();
+      const edge = 48;
+      const y = this.drag.lastY;
+      const speed = y < r.top + edge ? -(r.top + edge - y) / 3 : y > r.bottom - edge ? (y - (r.bottom - edge)) / 3 : 0;
+      if (speed !== 0) {
+        this.element.scrollTop += speed;
+        this.moveDrag(this.drag, y);
+      }
+      this.autoScroll = requestAnimationFrame(step);
+    };
+    this.autoScroll = requestAnimationFrame(step);
+  }
+
+  private moveDrag(drag: Drag, clientY: number): void {
+    const rect = this.element.getBoundingClientRect();
+    if (drag.ghost) drag.ghost.style.top = `${clientY - drag.ghost.offsetHeight / 2}px`;
+    // Lücke unter dem Zeiger: vor der Miniatur, deren Mitte darunter liegt
+    const y = clientY - rect.top + this.element.scrollTop;
+    let slot = this.thumbs.length;
+    for (let i = 0; i < this.thumbs.length; i++) {
+      const mid = (this.layout.tops[i] ?? 0) + (this.layout.heights[i] ?? 0) / 2;
+      if (y < mid) {
+        slot = i;
+        break;
+      }
+    }
+    drag.slot = slot;
+    const markerTop =
+      slot < this.thumbs.length
+        ? (this.layout.tops[slot] ?? 0) - GAP / 2
+        : (this.layout.tops[slot - 1] ?? 0) + (this.layout.heights[slot - 1] ?? 0) + GAP / 2;
+    this.marker.style.top = `${markerTop - 2}px`;
+    this.marker.hidden = dropTarget(drag.index, slot) === drag.index;
+  }
+
+  private endDrag(commit: boolean): void {
+    const drag = this.drag;
+    if (!drag) return;
+    this.drag = null;
+    if (drag.active) this.dragEndedAt = performance.now();
+    clearTimeout(drag.timer);
+    cancelAnimationFrame(this.autoScroll);
+    drag.ghost?.remove();
+    this.marker.hidden = true;
+    this.element.classList.remove('reordering');
+    for (const thumb of this.thumbs) thumb.item.classList.remove('dragging', 'lifted');
+    if (!commit || !drag.active) return;
+    const to = dropTarget(drag.index, drag.slot);
+    if (to !== drag.index) this.events.move(drag.index, to);
+  }
+}
+
+function closeTo(a: number, b: number): boolean {
+  return Math.abs(a - b) / b < 0.01;
 }

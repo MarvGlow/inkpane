@@ -18,6 +18,9 @@ import { Presenter } from '../present/presenter';
 import { PresentControls } from './present-controls';
 import { DocumentPersistence } from '../save/persistence';
 import { RecoveryList } from './recovery-list';
+import { PageMenu } from './page-menu';
+import { documentPages, type PageSet } from '../pdf/pages';
+import type { BlankBackground } from '../pdf/page-source';
 
 interface OpenTab {
   id: string;
@@ -26,6 +29,7 @@ interface OpenTab {
   viewer: DocumentViewer;
   thumbs: ThumbnailStrip;
   ink: InkDocument;
+  pages: PageSet;
   overlay: InkOverlay;
   pen: PenInput;
   persistence: DocumentPersistence;
@@ -40,6 +44,7 @@ export class Workspace {
   private readonly inkControls: InkControls;
   private readonly presenter: Presenter;
   private readonly recoveryList: RecoveryList;
+  private readonly pageMenu: PageMenu;
   private sidebarOpen = window.matchMedia('(min-width: 900px)').matches;
 
   constructor(private readonly shell: Shell) {
@@ -68,6 +73,20 @@ export class Workspace {
       redo: () => this.tabs.active?.ink.redo(),
     });
     shell.inkbarHost.append(this.inkControls.element);
+
+    this.pageMenu = new PageMenu(
+      {
+        duplicate: (index) => this.withTab((tab) => tab.ink.duplicatePage(index)),
+        insertBlank: (index, background) => this.insertBlank(index, background),
+        moveBy: (index, delta) => this.withTab((tab) => tab.ink.movePage(index, index + delta)),
+        remove: (index) => this.removePage(index),
+      },
+      () => {
+        const tab = this.tabs.active;
+        return tab ? { index: tab.viewer.state.page, count: tab.ink.pageCount } : null;
+      },
+    );
+    shell.saveButton.after(this.pageMenu.button);
 
     this.presenter = new Presenter({
       notify: (message, kind) => showToast(message, kind, 8000),
@@ -140,17 +159,29 @@ export class Workspace {
     }
 
     const scheduler = new RenderScheduler((error) => console.error('Rendern fehlgeschlagen', error));
-    const viewer = new DocumentViewer(doc, scheduler);
-    const thumbs = new ThumbnailStrip(doc, scheduler, (index) => {
-      viewer.goToPage(index);
-      viewer.focus();
+    const ink = new InkDocument(doc.pageCount);
+    const pages = documentPages(doc, ink);
+    const viewer = new DocumentViewer(doc, pages, scheduler);
+    const thumbs = new ThumbnailStrip(doc, pages, ink, scheduler, {
+      select: (index) => {
+        viewer.goToPage(index);
+        viewer.focus();
+      },
+      move: (from, to) => ink.movePage(from, to),
+      menu: (index, anchor) => this.pageMenu.open({ index, count: ink.pageCount }, anchor),
     });
-    const ink = new InkDocument();
     const overlay = new InkOverlay(viewer, ink);
+    // Seitenfolge geändert (auch durch Rückgängig): Ebenen, Seitenansicht und Miniaturen anpassen
+    ink.onStructureChanged(({ focus }) => {
+      overlay.reset();
+      viewer.pagesChanged(focus);
+      thumbs.pagesChanged();
+      if (this.tabs.active === tab) thumbs.setCurrent(viewer.state.page, true);
+    });
     viewer.onPagesShown((first, last) => overlay.sync(first, last));
     const pen = new PenInput(viewer, overlay, ink, this.tools);
     const persistence = new DocumentPersistence(doc, ink, (message, kind, action) => showToast(message, kind, 6000, action));
-    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, overlay, pen, persistence };
+    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, pages, overlay, pen, persistence };
     let wasDirty = false;
     ink.onStateChanged((state) => {
       if (this.tabs.active === tab) this.inkControls.updateInk(state);
@@ -189,7 +220,7 @@ export class Workspace {
     if (
       target &&
       target.ink.dirty &&
-      !window.confirm(`„${target.doc.name}“ enthält ungespeicherte Zeichnungen. Ohne Speichern schließen?`)
+      !window.confirm(`„${target.doc.name}“ enthält ungespeicherte Änderungen (Zeichnungen oder Seiten). Ohne Speichern schließen?`)
     ) {
       return;
     }
@@ -247,6 +278,34 @@ export class Workspace {
     this.refresh();
   }
 
+  private withTab(action: (tab: OpenTab) => void): void {
+    const tab = this.tabs.active;
+    if (tab) action(tab);
+  }
+
+  /** Leere Seite im Format der Seite `index` direkt dahinter einfügen. */
+  private insertBlank(index: number, background: BlankBackground): void {
+    this.withTab((tab) => {
+      const size = tab.pages.size(index);
+      tab.ink.insertPage(index + 1, { kind: 'blank', width: size.width, height: size.height, background });
+    });
+  }
+
+  /** Seite löschen – mit Hinweis und Knopf „Rückgängig“. */
+  private removePage(index: number): void {
+    this.withTab((tab) => {
+      if (!tab.ink.deletePage(index)) return;
+      const revision = tab.ink.currentRevision;
+      showToast(`Seite ${index + 1} gelöscht.`, 'info', 6000, {
+        label: 'Rückgängig',
+        // Nur, wenn seitdem nichts anderes passiert ist (sonst ginge ein anderer Schritt verloren)
+        run: () => {
+          if (tab.ink.currentRevision === revision) tab.ink.undo();
+        },
+      });
+    });
+  }
+
   private renderTabs(): void {
     this.tabBar.render(
       this.tabs.all.map((t) => ({ id: t.id, name: t.doc.name, dirty: t.ink.dirty })),
@@ -273,6 +332,7 @@ export class Workspace {
     const tab = this.tabs.active;
     this.renderTabs();
     this.shell.saveButton.disabled = tab === null;
+    this.pageMenu.setEnabled(tab !== null);
     if (tab === null) void this.recoveryList.refresh();
     this.shell.emptyState.hidden = tab !== null;
     this.shell.viewerHost.hidden = tab === null;

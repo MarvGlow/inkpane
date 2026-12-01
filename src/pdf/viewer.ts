@@ -2,7 +2,8 @@ import { h } from '../app/dom';
 import type { PdfDocument } from './document';
 import { anchoredScroll, layoutPages, mostVisiblePage, pagesInRange, type PageLayout, type Point } from './layout';
 import { LruCache } from './lru';
-import { outputScale, releaseCanvas, renderPageCanvas } from './render-page';
+import { outputScale, releaseCanvas, renderSourceCanvas } from './render-page';
+import type { PageSet } from './pages';
 import type { RenderJob, RenderScheduler } from './render-scheduler';
 import type { PageHost } from '../ink/ink-overlay';
 import { PDF_TO_CSS, clampZoom, fitPageZoom, fitWidthZoom, type ZoomMode } from './zoom';
@@ -44,7 +45,9 @@ export class DocumentViewer implements PageHost {
   readonly element: HTMLDivElement;
   private readonly sizer: HTMLDivElement;
   private readonly pages: HTMLDivElement;
-  private readonly slots: HTMLDivElement[];
+  private slots: HTMLDivElement[] = [];
+  /** Platzhalter je Seitenschlüssel: Beim Verschieben wandern Seite, Bild und Zeichenebene mit */
+  private readonly slotByKey = new Map<number, HTMLDivElement>();
   private layout = EMPTY_LAYOUT;
   private zoom = 1;
   private mode: ZoomMode = 'fit-width';
@@ -68,12 +71,11 @@ export class DocumentViewer implements PageHost {
 
   constructor(
     private readonly doc: PdfDocument,
+    private readonly pageSet: PageSet,
     private readonly scheduler: RenderScheduler,
   ) {
-    this.slots = Array.from({ length: doc.pageCount }, (_, i) =>
-      h('div', { class: 'page', 'data-page': String(i + 1), 'aria-label': `Seite ${i + 1}` }),
-    );
-    this.pages = h('div', { class: 'viewer-pages' }, ...this.slots);
+    this.pages = h('div', { class: 'viewer-pages' });
+    this.syncSlots();
     // Der Sizer hält die Scrollfläche fest, während `pages` beim Zoomen per CSS skaliert wird
     this.sizer = h('div', { class: 'viewer-sizer' }, this.pages);
     this.element = h('div', { class: 'viewer', tabindex: '0', role: 'document', 'aria-label': doc.name }, this.sizer);
@@ -93,7 +95,7 @@ export class DocumentViewer implements PageHost {
   }
 
   get state(): ViewState {
-    return { page: this.currentPage, pageCount: this.doc.pageCount, zoom: this.zoom, mode: this.mode };
+    return { page: this.currentPage, pageCount: this.pageSet.count, zoom: this.zoom, mode: this.mode };
   }
 
   onChange(listener: (state: ViewState) => void): () => void {
@@ -115,7 +117,7 @@ export class DocumentViewer implements PageHost {
   }
 
   cssPerPoint(index: number): number {
-    const size = this.doc.pageSizes[index];
+    const size = index < this.pageSet.count ? this.pageSet.size(index) : undefined;
     const width = this.layout.widths[index];
     return size && width ? width / size.width : this.zoom * PDF_TO_CSS;
   }
@@ -176,7 +178,7 @@ export class DocumentViewer implements PageHost {
   }
 
   goToPage(index: number): void {
-    const count = this.doc.pageCount;
+    const count = this.pageSet.count;
     const target = Math.max(0, Math.min(count - 1, index));
     const top = this.layout.tops[target];
     if (top === undefined) return;
@@ -195,6 +197,55 @@ export class DocumentViewer implements PageHost {
     const top = this.layout.tops[this.currentPage] ?? 0;
     const cutOff = this.element.scrollTop > top - GAP / 2 + 4;
     this.goToPage(cutOff ? this.currentPage : this.currentPage - 1);
+  }
+
+  /**
+   * Die Seitenfolge hat sich geändert (Seite eingefügt, gelöscht, verschoben): Platzhalter neu
+   * ordnen, Layout neu berechnen und `focus` zeigen. Bereits gerenderte Seiten bleiben erhalten.
+   */
+  pagesChanged(focus: number): void {
+    this.syncSlots();
+    if (this.element.clientWidth === 0) return;
+    if (this.mode !== 'custom') this.zoom = this.fitZoom();
+    this.relayout();
+    const target = Math.max(0, Math.min(this.pageSet.count - 1, focus));
+    const top = this.layout.tops[target] ?? 0;
+    const bottom = top + (this.layout.heights[target] ?? 0);
+    const viewTop = this.element.scrollTop;
+    const viewBottom = viewTop + this.element.clientHeight;
+    // Nur scrollen, wenn die Seite nicht ohnehin überwiegend zu sehen ist
+    const visible = Math.min(bottom, viewBottom) - Math.max(top, viewTop);
+    if (visible < Math.min(bottom - top, this.element.clientHeight) * 0.6) this.goToPage(target);
+    else this.update();
+    this.emit();
+  }
+
+  /** Platzhalter passend zur Seitenfolge anlegen, wiederverwenden und ordnen. */
+  private syncSlots(): void {
+    const count = this.pageSet.count;
+    const keys = new Set<number>();
+    const slots: HTMLDivElement[] = [];
+    for (let i = 0; i < count; i++) {
+      const key = this.pageSet.key(i);
+      keys.add(key);
+      let slot = this.slotByKey.get(key);
+      if (!slot) {
+        slot = h('div', { class: 'page' });
+        this.slotByKey.set(key, slot);
+      }
+      slot.dataset.page = String(i + 1);
+      slot.setAttribute('aria-label', `Seite ${i + 1}`);
+      slots.push(slot);
+    }
+    for (const [key, slot] of this.slotByKey) {
+      if (keys.has(key)) continue;
+      this.cache.delete(key);
+      slot.remove();
+      this.slotByKey.delete(key);
+    }
+    this.slots = slots;
+    this.pages.replaceChildren(...slots);
+    if (this.currentPage >= count) this.currentPage = Math.max(0, count - 1);
   }
 
   focus(): void {
@@ -225,7 +276,7 @@ export class DocumentViewer implements PageHost {
   private fitZoom(): number {
     const width = this.element.clientWidth - 2 * PADDING;
     const height = this.element.clientHeight - 2 * PADDING;
-    const sizes = this.doc.pageSizes;
+    const sizes = this.allSizes();
     if (this.mode === 'fit-page') {
       const size = sizes[this.currentPage] ?? sizes[0];
       return size ? fitPageZoom(size.width, size.height, width, height) : 1;
@@ -241,7 +292,7 @@ export class DocumentViewer implements PageHost {
     const scale = this.zoom * PDF_TO_CSS;
     const before = this.layout;
     const after = layoutPages(
-      this.doc.pageSizes.map((s) => ({ width: Math.round(s.width * scale), height: Math.round(s.height * scale) })),
+      this.allSizes().map((s) => ({ width: Math.round(s.width * scale), height: Math.round(s.height * scale) })),
       { gap: GAP, padding: PADDING, minWidth: viewportWidth },
     );
     const scroll = { x: this.element.scrollLeft, y: this.element.scrollTop };
@@ -285,7 +336,7 @@ export class DocumentViewer implements PageHost {
 
     const range = pagesInRange(this.layout, top, bottom);
     if (!range) return;
-    const count = this.doc.pageCount;
+    const count = this.pageSet.count;
     const order = [this.currentPage];
     for (let i = range[0]; i <= range[1]; i++) if (i !== this.currentPage) order.push(i);
     for (let i = 1; i <= PREFETCH_AFTER; i++) if (range[1] + i < count) order.push(range[1] + i);
@@ -299,7 +350,7 @@ export class DocumentViewer implements PageHost {
     const jobs: RenderJob[] = [];
     for (const index of order) {
       const wanted = this.deviceScale(index);
-      const cached = this.cache.get(index);
+      const cached = this.cache.get(this.pageSet.key(index));
       if (cached && Math.abs(cached.scale - wanted) / wanted < 0.01) continue;
       jobs.push(this.renderJob(index, wanted));
     }
@@ -309,22 +360,33 @@ export class DocumentViewer implements PageHost {
   private deviceScale(index: number): number {
     const width = this.layout.widths[index] ?? 0;
     const height = this.layout.heights[index] ?? 0;
-    const size = this.doc.pageSizes[index];
-    if (!size) return 1;
+    if (index >= this.pageSet.count) return 1;
+    const size = this.pageSet.size(index);
     return (width / size.width) * outputScale(width, height);
   }
 
+  private allSizes(): { width: number; height: number }[] {
+    return Array.from({ length: this.pageSet.count }, (_, i) => this.pageSet.size(i));
+  }
+
   private renderJob(index: number, scale: number): RenderJob {
+    const key = this.pageSet.key(index);
+    const source = this.pageSet.source(index);
     return {
-      key: `${index}@${scale.toFixed(4)}`,
+      key: `${key}@${scale.toFixed(4)}`,
       run: async (signal) => {
-        const canvas = await renderPageCanvas(this.doc.proxy, index, scale, signal);
+        const canvas = await renderSourceCanvas(this.doc.proxy, source, scale, signal);
         if (!canvas) return;
+        const slot = this.slotByKey.get(key);
+        if (!slot) {
+          releaseCanvas(canvas); // Seite inzwischen gelöscht
+          return;
+        }
         canvas.className = 'page-canvas';
         // Neues Canvas zuerst einhängen, dann das alte freigeben: kein Aufblitzen.
         // Vorne einfügen, damit die Zeichenebene darüber bleibt.
-        this.slots[index]!.prepend(canvas);
-        this.cache.set(index, { canvas, scale });
+        slot.prepend(canvas);
+        this.cache.set(key, { canvas, scale });
       },
     };
   }

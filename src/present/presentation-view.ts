@@ -4,7 +4,8 @@ import { PageInkLayer } from '../ink/ink-overlay';
 import type { Stroke } from '../ink/stroke';
 import { LruCache } from '../pdf/lru';
 import { loadPdf } from '../pdf/pdfjs';
-import { outputScale, releaseCanvas, renderPageCanvas } from '../pdf/render-page';
+import { outputScale, releaseCanvas, renderSourceCanvas } from '../pdf/render-page';
+import { sourceKey, type PageSource } from '../pdf/page-source';
 import { RenderScheduler, type RenderJob } from '../pdf/render-scheduler';
 import { DEFAULT_SETTINGS, fitPage, type PresentSettings, type Rect, type ShownView, type ToPresentation } from './protocol';
 
@@ -27,7 +28,10 @@ interface Size {
   height: number;
 }
 
-const pageKey = (docId: string, page: number): string => `${docId}:${page}`;
+/** Schlüssel des Seitenbilds: gleiche Herkunft ⇒ gleiches Bild (auch bei duplizierten Seiten) */
+const pageKey = (docId: string, source: PageSource): string => `${docId}:${sourceKey(source)}`;
+/** Schlüssel der Striche: je Seite (Kennung bleibt beim Verschieben gleich) */
+const inkKey = (docId: string, pageId: number): string => `${docId}#${pageId}`;
 
 /**
  * Inhalt des Präsentationsfensters: genau eine Seite, eingepasst, mit Zeichnungen. Keine
@@ -43,8 +47,10 @@ export class PresentationView {
   private live: { key: string; stroke: Stroke } | null = null;
   private settings: PresentSettings = { ...DEFAULT_SETTINGS };
   private wanted: ShownView | null = null;
-  /** Seite, die gerade zu sehen ist */
+  /** Seitenbild, das gerade zu sehen ist */
   private shownKey: string | null = null;
+  /** Striche, die gerade zu sehen sind */
+  private shownInk: string | null = null;
   private shownCanvas: HTMLCanvasElement | null = null;
   private seq = 0;
   private readonly scheduler = new RenderScheduler((error) => console.error('Rendern fehlgeschlagen', error));
@@ -76,16 +82,16 @@ export class PresentationView {
         void this.update();
         break;
       case 'ink': {
-        const key = pageKey(message.docId, message.page);
+        const key = inkKey(message.docId, message.pageId);
         this.strokes.clear(); // nur die zuletzt gemeldete Seite ist von Belang
         this.strokes.set(key, message.strokes);
-        if (key === this.shownKey) this.ink.redraw(message.strokes, this.liveFor(key));
+        if (key === this.shownInk) this.ink.redraw(message.strokes, this.liveFor(key));
         break;
       }
       case 'live': {
-        const key = pageKey(message.docId, message.page);
+        const key = inkKey(message.docId, message.pageId);
         this.live = message.stroke ? { key, stroke: message.stroke } : null;
-        if (key !== this.shownKey) break;
+        if (key !== this.shownInk) break;
         if (message.stroke) this.ink.drawLive(message.stroke);
         else this.ink.clearLiveLayer();
         break;
@@ -116,62 +122,63 @@ export class PresentationView {
       this.scheduler.setJobs('main', []);
       this.box.hidden = true;
       this.shownKey = null;
+      this.shownInk = null;
       this.releaseForgotten();
       return;
     }
     const proxy = await this.proxy(view.docId);
     if (!proxy || seq !== this.seq) return;
-    const size = await this.pageSize(proxy, view.docId, view.page);
+    const size = await this.pageSize(proxy, view.docId, view.source);
     if (!size || seq !== this.seq) return;
 
-    const key = pageKey(view.docId, view.page);
+    const key = pageKey(view.docId, view.source);
     const rect = this.rectFor(size, view.focus);
     const scale = this.deviceScale(size, rect);
     const cached = this.cache.get(key);
     const jobs: RenderJob[] = [];
     if (cached && closeTo(cached.scale, scale)) {
-      this.display(key, cached.canvas, rect, size);
+      this.display(key, cached.canvas, rect, size, view);
     } else {
       // Gleiche Seite in anderer Größe (Vollbild, Fenstergröße): altes Bild bleibt bis dahin gestreckt stehen
-      if (key === this.shownKey) this.place(rect, size, false);
-      jobs.push(this.renderJob(proxy, view.docId, view.page, scale));
+      if (key === this.shownKey && inkKey(view.docId, view.pageId) === this.shownInk) this.place(rect, size, false);
+      jobs.push(this.renderJob(proxy, view.docId, view.source, scale));
     }
     // Vorausrendern: nächste und vorige Seite
-    for (const neighbour of [view.page + 1, view.page - 1]) {
-      if (neighbour < 0 || neighbour >= proxy.numPages) continue;
+    for (const neighbour of view.neighbours) {
+      if (neighbour.kind === 'pdf' && neighbour.index >= proxy.numPages) continue;
       jobs.push(this.prefetchJob(proxy, view.docId, neighbour));
     }
     this.scheduler.setJobs('main', jobs);
   }
 
-  private renderJob(proxy: PDFDocumentProxy, docId: string, page: number, scale: number): RenderJob {
-    const key = pageKey(docId, page);
+  private renderJob(proxy: PDFDocumentProxy, docId: string, source: PageSource, scale: number): RenderJob {
+    const key = pageKey(docId, source);
     return {
       key: `${key}@${scale.toFixed(4)}`,
       run: async (signal) => {
-        const canvas = await renderPageCanvas(proxy, page, scale, signal);
+        const canvas = await renderSourceCanvas(proxy, source, scale, signal);
         if (!canvas) return;
         canvas.className = 'present-canvas';
         const size = this.sizes.get(key)!;
         const wanted = this.wanted;
         // Nur zeigen, wenn die Seite noch gewünscht ist (sonst bleibt sie im Cache)
-        if (wanted && pageKey(wanted.docId, wanted.page) === key) this.display(key, canvas, this.rectFor(size, wanted.focus), size);
+        if (wanted && pageKey(wanted.docId, wanted.source) === key) this.display(key, canvas, this.rectFor(size, wanted.focus), size, wanted);
         this.cache.set(key, { canvas, scale });
       },
     };
   }
 
-  private prefetchJob(proxy: PDFDocumentProxy, docId: string, page: number): RenderJob {
-    const key = pageKey(docId, page);
+  private prefetchJob(proxy: PDFDocumentProxy, docId: string, source: PageSource): RenderJob {
+    const key = pageKey(docId, source);
     return {
       key: `prefetch:${key}`,
       run: async (signal) => {
-        const size = await this.pageSize(proxy, docId, page);
+        const size = await this.pageSize(proxy, docId, source);
         if (!size || signal.aborted) return;
         const scale = this.deviceScale(size, this.rectFor(size, 0));
         const cached = this.cache.peek(key);
         if (cached && closeTo(cached.scale, scale)) return;
-        const canvas = await renderPageCanvas(proxy, page, scale, signal);
+        const canvas = await renderSourceCanvas(proxy, source, scale, signal);
         if (!canvas) return;
         canvas.className = 'present-canvas';
         this.cache.set(key, { canvas, scale });
@@ -180,8 +187,10 @@ export class PresentationView {
   }
 
   /** Tauscht das Seitenbild aus und zeichnet die Striche dazu. */
-  private display(key: string, canvas: HTMLCanvasElement, rect: Rect, size: Size): void {
-    const keyChanged = key !== this.shownKey;
+  private display(key: string, canvas: HTMLCanvasElement, rect: Rect, size: Size, view: ShownView): void {
+    const ink = inkKey(view.docId, view.pageId);
+    const keyChanged = key !== this.shownKey || ink !== this.shownInk;
+    this.shownInk = ink;
     if (canvas !== this.shownCanvas) {
       const old = this.shownCanvas;
       this.box.prepend(canvas);
@@ -212,7 +221,7 @@ export class PresentationView {
     style.top = `${rect.top}px`;
     style.width = `${rect.width}px`;
     style.height = `${rect.height}px`;
-    const key = this.shownKey;
+    const key = this.shownInk;
     if (!key) return;
     const resized = this.ink.resize(rect.width, rect.height, rect.width / size.width);
     if (resized || redrawInk) this.ink.redraw(this.strokes.get(key) ?? [], this.liveFor(key));
@@ -239,12 +248,17 @@ export class PresentationView {
     });
   }
 
-  private async pageSize(proxy: PDFDocumentProxy, docId: string, page: number): Promise<Size | null> {
-    const key = pageKey(docId, page);
+  private async pageSize(proxy: PDFDocumentProxy, docId: string, source: PageSource): Promise<Size | null> {
+    const key = pageKey(docId, source);
     const known = this.sizes.get(key);
     if (known) return known;
+    if (source.kind === 'blank') {
+      const size = { width: source.width, height: source.height };
+      this.sizes.set(key, size);
+      return size;
+    }
     try {
-      const vp = (await proxy.getPage(page + 1)).getViewport({ scale: 1 });
+      const vp = (await proxy.getPage(source.index + 1)).getViewport({ scale: 1 });
       const size = { width: vp.width, height: vp.height };
       this.sizes.set(key, size);
       return size;

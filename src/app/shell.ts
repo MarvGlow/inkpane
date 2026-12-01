@@ -90,6 +90,7 @@ export function createShell(root: HTMLElement): Shell {
       { class: 'toolbar' },
       h('img', { class: 'logo', src: './icons/icon-192.png', alt: '' }),
       h('h1', {}, 'Inkpane'),
+      h('span', { class: 'app-version', title: 'Installierte Version von Inkpane' }, `v${__APP_VERSION__}`),
       toolbarOpen,
       saveButton,
       controlsHost,

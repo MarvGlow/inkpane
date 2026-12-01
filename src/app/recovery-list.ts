@@ -30,8 +30,8 @@ export class RecoveryList {
       h(
         'section',
         { class: 'recovery' },
-        h('h3', {}, 'Nicht gespeicherte Zeichnungen'),
-        h('p', { class: 'hint' }, 'Diese Zeichnungen wurden noch nicht als Kopie gespeichert. Beim Öffnen werden sie wiederhergestellt.'),
+        h('h3', {}, 'Nicht gespeicherte Änderungen'),
+        h('p', { class: 'hint' }, 'Diese Änderungen (Zeichnungen, Seiten) wurden noch nicht als Kopie gespeichert. Beim Öffnen werden sie wiederhergestellt.'),
         h('ul', {}, ...items),
       ),
     );
@@ -44,7 +44,7 @@ export class RecoveryList {
     openButton.addEventListener('click', () => void this.openEntry(entry));
     const discardButton = h('button', { type: 'button', class: 'btn' }, 'Verwerfen');
     discardButton.addEventListener('click', () => {
-      if (!window.confirm(`Die nicht gespeicherten Zeichnungen in „${entry.name}“ endgültig verwerfen?`)) return;
+      if (!window.confirm(`Die nicht gespeicherten Änderungen in „${entry.name}“ endgültig verwerfen?`)) return;
       void deleteRecovery(entry.key).finally(() => void this.refresh());
     });
     return h(

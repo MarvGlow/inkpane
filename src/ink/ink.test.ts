@@ -132,7 +132,7 @@ describe('History', () => {
 
 describe('InkDocument', () => {
   it('macht Striche rückgängig und wiederholt sie', () => {
-    const ink = new InkDocument();
+    const ink = new InkDocument(5);
     const changed: number[] = [];
     ink.onPageChanged((p) => changed.push(p));
     const a = line([[0, 0]]);
@@ -148,7 +148,7 @@ describe('InkDocument', () => {
   });
 
   it('meldet beim stillen Hinzufügen keine Seitenänderung', () => {
-    const ink = new InkDocument();
+    const ink = new InkDocument(5);
     const changed: number[] = [];
     ink.onPageChanged((p) => changed.push(p));
     ink.addStroke(0, line([[0, 0]]), true);
@@ -157,7 +157,7 @@ describe('InkDocument', () => {
   });
 
   it('fasst eine Radiergeste zu einem Schritt zusammen und stellt die Reihenfolge wieder her', () => {
-    const ink = new InkDocument();
+    const ink = new InkDocument(5);
     const [a, b, c] = [line([[0, 0]]), line([[1, 1]]), line([[2, 2]])];
     for (const s of [a, b, c]) ink.addStroke(0, s);
     // erst a, dann c radieren – in getrennten Aufrufen wie bei einer echten Geste
@@ -175,13 +175,13 @@ describe('InkDocument', () => {
   });
 
   it('legt für eine Radiergeste ohne Treffer keinen Schritt an', () => {
-    const ink = new InkDocument();
+    const ink = new InkDocument(5);
     ink.commitChange(0, ink.replaceNow(0, [123]));
     expect(ink.state.canUndo).toBe(false);
   });
 
   it('macht Teilradieren als einen Schritt rückgängig; Teilstücke bleiben an der Stelle des Originals', () => {
-    const ink = new InkDocument();
+    const ink = new InkDocument(5);
     const a = line([
       [0, 0],
       [100, 0],

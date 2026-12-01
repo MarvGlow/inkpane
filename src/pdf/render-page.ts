@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { PATTERN_COLOR, PATTERN_WIDTH, patternLines, type PageSource } from './page-source';
 
 /**
  * Obergrenze für die Pixelzahl eines Seiten-Canvas (16 MP ≈ 64 MB). Bei sehr hohem Zoom wird
@@ -44,6 +45,40 @@ export async function renderPageCanvas(
     signal.removeEventListener('abort', abort);
   }
   return signal.aborted ? null : canvas;
+}
+
+/** Zeichnet eine leere Seite (weiß, ggf. kariert oder liniert). `scale`: Geräte-Pixel pro PDF-Punkt. */
+export function renderBlankCanvas(source: Extract<PageSource, { kind: 'blank' }>, scale: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(source.width * scale));
+  canvas.height = Math.max(1, Math.floor(source.height * scale));
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const lines = patternLines(source.width, source.height, source.background);
+  if (lines.length > 0) {
+    const [r, g, b] = PATTERN_COLOR.map((c) => Math.round(c * 255));
+    ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+    ctx.lineWidth = Math.max(1, PATTERN_WIDTH * scale);
+    ctx.beginPath();
+    for (const l of lines) {
+      ctx.moveTo(l.x1 * scale, l.y1 * scale);
+      ctx.lineTo(l.x2 * scale, l.y2 * scale);
+    }
+    ctx.stroke();
+  }
+  return canvas;
+}
+
+/** Rendert eine Seite nach ihrer Herkunft (PDF-Seite oder leere Seite). */
+export async function renderSourceCanvas(
+  proxy: PDFDocumentProxy,
+  source: PageSource,
+  scale: number,
+  signal: AbortSignal,
+): Promise<HTMLCanvasElement | null> {
+  if (source.kind === 'pdf') return renderPageCanvas(proxy, source.index, scale, signal);
+  return signal.aborted ? null : renderBlankCanvas(source, scale);
 }
 
 /** Gibt den Speicher eines Canvas sofort frei (wichtig bei vielen großen Seiten). */

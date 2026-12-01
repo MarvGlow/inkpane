@@ -1,6 +1,6 @@
 # Inkpane – Spezifikation
 
-Stand: 01.12.2026 · Version der Spezifikation: 0.4
+Stand: 01.12.2026 · Version der Spezifikation: 0.5
 
 ## 1. Ziel
 
@@ -114,8 +114,18 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 
 - **Seite duplizieren:** gleiche Maße, Inhalt und Zeichnungen, direkt hinter der aktuellen Seite
 - **Leere Seite einfügen:** übernimmt Format und Ausrichtung der aktuellen Seite
-  (z. B. A4 hochkant, 16:9-Folie); Hintergrund weiß, optional kariert oder liniert
-- Seiten löschen und verschieben (über die Miniaturen)
+  (z. B. A4 hochkant, 16:9-Folie), direkt dahinter; Hintergrund weiß, kariert (5 mm) oder
+  liniert (8 mm), Muster in hellem Blaugrau
+- Seiten löschen und verschieben über die Miniaturen: **Ziehen** verschiebt (Stift und Maus
+  sofort, Finger nach langem Drücken), **Rechtsklick bzw. langes Drücken** öffnet das
+  Seitenmenü (Duplizieren, leere Seite, nach vorne/hinten, löschen). Dasselbe Menü öffnet der
+  Knopf „Seite“ in der Werkzeugleiste für die aktuelle Seite
+- Die letzte verbleibende Seite lässt sich nicht löschen; nach dem Löschen bietet ein Hinweis
+  „Rückgängig“ an
+- Jede Seitenoperation ist ein Schritt für Rückgängig/Wiederholen; Seitenänderungen gelten wie
+  Zeichnungen als ungespeichert, werden zwischengespeichert und beim Speichern in die Kopie
+  übernommen (siehe 3.8). Gelöschte Seiten sind in der Kopie wirklich entfernt
+- Miniaturen zeigen die Zeichnungen der Seite
 
 ### 3.8 Speichern
 
@@ -128,6 +138,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - Zeichnungen werden als **echte PDF-Anmerkungen** (Ink-Annotationen mit eigenem
   Erscheinungsbild, auch für den Textmarker) geschrieben, damit sie in Edge, Acrobat usw.
   sichtbar sind
+- Die Kopie hat die Seitenfolge, die Inkpane zeigt (duplizierte, eingefügte, verschobene und
+  gelöschte Seiten); leere Seiten und ihre Muster sind normale PDF-Inhalte
 - Zusätzlich werden die Inkpane-Strichdaten in der Kopie eingebettet, sodass sie beim erneuten
   Öffnen in Inkpane **wieder bearbeitbar** sind
 - Automatisches Zwischenspeichern (lokal in der App), damit bei Absturz nichts verloren geht;
@@ -170,4 +182,5 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
 
 - Soll der Laserpointer automatisch beim Hover des Stifts erscheinen oder nur als Werkzeug?
 - Gewünschte Tastenkürzel (z. B. für Presenter-Fernbedienungen: Pfeiltasten, Bild auf/ab)?
-- Hintergrundvorlagen für leere Seiten: reicht weiß/kariert/liniert?
+- Hintergrundvorlagen für leere Seiten: reicht weiß/kariert (5 mm)/liniert (8 mm)? Weitere
+  (z. B. Lineatur Klasse 1–4, Millimeterpapier) wären leicht ergänzbar

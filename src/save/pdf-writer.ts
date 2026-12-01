@@ -1,5 +1,8 @@
 import {
   PDFArray,
+  PDFPage,
+  PDFPageLeaf,
+  rgb,
   PDFBool,
   PDFDict,
   PDFDocument,
@@ -14,6 +17,7 @@ import {
 import { strokeToAnnotation, type Matrix } from './appearance';
 import { INK_ATTACHMENT_NAME } from './ink-data';
 import type { Stroke } from '../ink/stroke';
+import { PATTERN_COLOR, PATTERN_WIDTH, isIdentityPlan, patternLines, type PageSource } from '../pdf/page-source';
 
 /**
  * Schreibt und entfernt Inkpane-Anmerkungen mit pdf-lib. Läuft im Save-Worker, damit das
@@ -65,12 +69,17 @@ export async function stripInkpane(bytes: Uint8Array): Promise<Uint8Array | null
  * Baut die Kopie: vorhandene Inkpane-Daten entfernen (falls die Basis selbst eine Kopie ist),
  * je Strich eine Ink-Anmerkung mit Erscheinungsbild anlegen und die Strichdaten anhängen.
  */
-export async function writeCopy(base: Uint8Array, pages: readonly PageInk[], inkJson: Uint8Array): Promise<Uint8Array> {
+export async function writeCopy(
+  base: Uint8Array,
+  pages: readonly PageInk[],
+  inkJson: Uint8Array,
+  plan: readonly PageSource[] | null = null,
+): Promise<Uint8Array> {
   const doc = await load(base);
   removeInkpaneAnnotations(doc);
   removeInkAttachment(doc);
   const now = new Date();
-  const allPages = doc.getPages();
+  const allPages = plan ? applyPagePlan(doc, plan) : doc.getPages();
   for (const { pageIndex, toPdf, strokes } of pages) {
     const page = allPages[pageIndex];
     if (!page) continue;
@@ -82,6 +91,121 @@ export async function writeCopy(base: Uint8Array, pages: readonly PageInk[], ink
   attachInkData(doc, inkJson, now);
   doc.setModificationDate(now);
   return doc.save();
+}
+
+const INHERITABLE = ['Resources', 'MediaBox', 'CropBox', 'Rotate'] as const;
+
+/**
+ * Bringt die Seiten in die Folge, die Inkpane zeigt: Seiten des PDFs (auch mehrfach =
+ * dupliziert), leere Seiten mit Muster; nicht mehr vorkommende Seiten fallen heraus. Gibt die
+ * Seiten in der neuen Reihenfolge zurück. Wurden Seiten entfernt, werden danach alle nicht mehr
+ * erreichbaren Objekte gelöscht – gelöschte Seiten stehen dann wirklich nicht mehr in der Datei.
+ */
+export function applyPagePlan(doc: PDFDocument, plan: readonly PageSource[]): PDFPage[] {
+  const original = doc.getPages();
+  if (isIdentityPlan(plan, original.length)) return original;
+  if (plan.length === 0) throw new Error('Leere Seitenfolge');
+
+  // Geerbte Werte (Größe, Ressourcen, Drehung) an jede Seite schreiben: Die Seiten hängen danach
+  // direkt unter dem Wurzelknoten und dürfen nichts verlieren
+  for (const page of original) {
+    for (const key of INHERITABLE) {
+      const name = PDFName.of(key);
+      const value = page.node.getInheritableAttribute(name);
+      if (value && !page.node.get(name)) page.node.set(name, value);
+    }
+  }
+
+  const used = new Set<number>();
+  const result = plan.map((source): PDFPage => {
+    if (source.kind === 'blank') return createBlankPage(doc, source);
+    const page = original[source.index];
+    if (!page) throw new Error(`Seite ${source.index + 1} fehlt`);
+    if (!used.has(source.index)) {
+      used.add(source.index);
+      return page;
+    }
+    return clonePage(doc, page);
+  });
+
+  for (let i = doc.getPageCount() - 1; i >= 0; i--) doc.removePage(i);
+  for (const page of result) doc.addPage(page);
+  if (used.size < original.length) pruneUnreachable(doc);
+  return result;
+}
+
+/** Duplikat einer Seite: gleicher Inhalt (Streams und Ressourcen geteilt), eigene Anmerkungen. */
+function clonePage(doc: PDFDocument, page: PDFPage): PDFPage {
+  const context = doc.context;
+  const node = page.node.clone(context);
+  const ref = context.register(node);
+  // Strukturbaum (Barrierefreiheit) gehört zur Originalseite
+  node.delete(PDFName.of('StructParents'));
+  const annots = page.node.Annots();
+  node.delete(PDFName.of('Annots'));
+  if (annots) {
+    const copies: PDFRef[] = [];
+    for (let i = 0; i < annots.size(); i++) {
+      const dict = annots.lookup(i);
+      if (!(dict instanceof PDFDict)) continue;
+      const subtype = dict.lookup(PDFName.of('Subtype'));
+      // Formularfelder und Popups hängen an anderen Objekten – nicht mitkopieren
+      if (subtype === PDFName.of('Widget') || subtype === PDFName.of('Popup')) continue;
+      const copy = dict.clone(context);
+      copy.delete(PDFName.of('Popup'));
+      copy.delete(PDFName.of('IRT'));
+      copy.set(PDFName.of('P'), ref);
+      copies.push(context.register(copy));
+    }
+    if (copies.length > 0) node.set(PDFName.of('Annots'), context.obj(copies));
+  }
+  return PDFPage.of(node as PDFPageLeaf, ref, doc);
+}
+
+/** Leere Seite, weiß oder mit Muster (kariert, liniert) als Vektorlinien. */
+function createBlankPage(doc: PDFDocument, source: Extract<PageSource, { kind: 'blank' }>): PDFPage {
+  const page = PDFPage.create(doc);
+  page.setSize(source.width, source.height);
+  const [r, g, b] = PATTERN_COLOR;
+  for (const line of patternLines(source.width, source.height, source.background)) {
+    page.drawLine({
+      start: { x: line.x1, y: source.height - line.y1 },
+      end: { x: line.x2, y: source.height - line.y2 },
+      thickness: PATTERN_WIDTH,
+      color: rgb(r, g, b),
+    });
+  }
+  return page;
+}
+
+/** Löscht alle indirekten Objekte, die vom Trailer aus nicht mehr erreichbar sind. */
+export function pruneUnreachable(doc: PDFDocument): number {
+  const context = doc.context;
+  const seen = new Set<string>();
+  const info = context.trailerInfo;
+  const stack: (PDFObject | undefined)[] = [info.Root, info.Info, info.Encrypt, info.ID];
+  while (stack.length > 0) {
+    const object = stack.pop();
+    if (!object) continue;
+    if (object instanceof PDFRef) {
+      if (seen.has(object.tag)) continue;
+      seen.add(object.tag);
+      stack.push(context.lookup(object));
+    } else if (object instanceof PDFStream) {
+      stack.push(object.dict);
+    } else if (object instanceof PDFDict) {
+      for (const [, value] of object.entries()) stack.push(value);
+    } else if (object instanceof PDFArray) {
+      for (let i = 0; i < object.size(); i++) stack.push(object.get(i));
+    }
+  }
+  let removed = 0;
+  for (const [ref] of context.enumerateIndirectObjects()) {
+    if (seen.has(ref.tag)) continue;
+    context.delete(ref);
+    removed++;
+  }
+  return removed;
 }
 
 function createInkAnnotation(context: PDFContext, pageRef: PDFRef, stroke: Stroke, toPdf: Matrix, now: Date): PDFRef | null {

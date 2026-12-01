@@ -1,5 +1,6 @@
 import type { PageInk } from './pdf-writer';
 import type { SaveRequest, SaveResponse } from './save-worker';
+import type { PageSource } from '../pdf/page-source';
 
 /** Fehler aus dem Save-Worker mit dem ursprünglichen Namen (z. B. `EncryptedPdfError`). */
 export class SaveWorkerError extends Error {
@@ -51,9 +52,12 @@ export function stripInkpaneInWorker(bytes: Uint8Array): Promise<Uint8Array | nu
   return request({ type: 'strip', bytes }, [bytes.buffer as ArrayBuffer]);
 }
 
-/** Baut die Kopie mit Anmerkungen und eingebetteten Strichdaten. Übernimmt `base` (Transfer). */
-export async function writeCopyInWorker(base: Uint8Array, pages: PageInk[], ink: Uint8Array): Promise<Uint8Array> {
-  const bytes = await request({ type: 'write', base, pages, ink }, [base.buffer as ArrayBuffer, ink.buffer as ArrayBuffer]);
+/**
+ * Baut die Kopie mit Anmerkungen und eingebetteten Strichdaten, ggf. mit neuer Seitenfolge
+ * (`plan`, `null` = unverändert). Übernimmt `base` (Transfer).
+ */
+export async function writeCopyInWorker(base: Uint8Array, pages: PageInk[], ink: Uint8Array, plan: PageSource[] | null = null): Promise<Uint8Array> {
+  const bytes = await request({ type: 'write', base, pages, ink, plan }, [base.buffer as ArrayBuffer, ink.buffer as ArrayBuffer]);
   if (!bytes) throw new Error('Keine Daten vom Save-Worker');
   return bytes;
 }

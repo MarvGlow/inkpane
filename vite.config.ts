@@ -1,9 +1,14 @@
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
   // Relative Pfade, damit die App auch unter einem Unterpfad (z. B. GitHub Pages) läuft
   base: './',
+  // Versionsnummer aus package.json, sichtbar in der Kopfzeile
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   build: {
     target: 'es2023',
     sourcemap: true,

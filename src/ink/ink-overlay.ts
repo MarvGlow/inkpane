@@ -257,6 +257,15 @@ export class InkOverlay {
     for (const listener of this.liveListeners) listener(page);
   }
 
+  /**
+   * Die Seitenfolge hat sich geändert: Alle Ebenen freigeben, die Seitenansicht legt danach die
+   * sichtbaren neu an (Positionen haben sich verschoben).
+   */
+  reset(): void {
+    for (const layer of this.layers.values()) layer.destroy();
+    this.layers.clear();
+  }
+
   redrawPage(page: number): void {
     this.layers.get(page)?.redraw(this.ink.strokes(page), this.live.get(page));
   }

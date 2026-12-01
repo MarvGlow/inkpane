@@ -105,7 +105,7 @@ describe('Bildschirmwahl', () => {
 
 describe('InkDocument.onContentChanged', () => {
   it('meldet auch stille Änderungen (für das Präsentationsfenster)', () => {
-    const ink = new InkDocument();
+    const ink = new InkDocument(5);
     const content: number[] = [];
     const pages: number[] = [];
     ink.onContentChanged((p) => content.push(p));

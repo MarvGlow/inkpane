@@ -3,6 +3,7 @@ import type { DocumentViewer } from '../pdf/viewer';
 import type { InkDocument } from '../ink/ink-document';
 import type { InkOverlay } from '../ink/ink-overlay';
 import type { Stroke } from '../ink/stroke';
+import { sourceKey } from '../pdf/page-source';
 import {
   channelName,
   loadSettings,
@@ -155,7 +156,7 @@ export class Presenter {
       this.frozen = true;
       // Ein angefangener Strich soll nicht als halber Strich stehen bleiben
       const view = this.lastView;
-      if (view) this.post({ type: 'live', docId: view.docId, page: view.page, stroke: null });
+      if (view) this.post({ type: 'live', docId: view.docId, pageId: view.pageId, stroke: null });
     }
     this.emit();
   }
@@ -183,6 +184,12 @@ export class Presenter {
       this.tabCleanup.push(
         () => tab.viewer.element.removeEventListener('scroll', onScroll),
         tab.viewer.onChange(() => this.schedule()),
+        tab.ink.onStructureChanged(() => {
+          // Seiten eingefügt, gelöscht oder verschoben: Seite und Striche neu übertragen
+          this.lastView = undefined;
+          this.inkDirty = this.liveDirty = true;
+          this.schedule();
+        }),
         tab.ink.onContentChanged((page) => {
           if (page !== this.lastView?.page) return;
           this.inkDirty = true;
@@ -300,15 +307,15 @@ export class Presenter {
     }
     const last = this.lastView;
     if (last === undefined || !sameView(view, last)) {
-      if (!view || !last || view.docId !== last.docId || view.page !== last.page) this.inkDirty = this.liveDirty = true;
+      if (!view || !last || view.docId !== last.docId || view.pageId !== last.pageId) this.inkDirty = this.liveDirty = true;
       this.post({ type: 'show', view });
       this.lastView = view;
     }
     if (tab && view && this.inkDirty) {
-      this.post({ type: 'ink', docId: view.docId, page: view.page, strokes: [...tab.ink.strokes(view.page)] });
+      this.post({ type: 'ink', docId: view.docId, pageId: view.pageId, strokes: [...tab.ink.strokes(view.page)] });
     }
     if (tab && view && this.liveDirty) {
-      this.post({ type: 'live', docId: view.docId, page: view.page, stroke: tab.overlay.liveStroke(view.page) ?? null });
+      this.post({ type: 'live', docId: view.docId, pageId: view.pageId, stroke: tab.overlay.liveStroke(view.page) ?? null });
     }
     this.inkDirty = this.liveDirty = false;
   }
@@ -324,7 +331,9 @@ export class Presenter {
         focus = Math.round(scrollFocus(p.top, p.height, v.top, v.height) * 1000) / 1000;
       }
     }
-    return { docId: tab.doc.id, page, focus };
+    const ink = tab.ink;
+    const neighbours = [page + 1, page - 1].filter((i) => i >= 0 && i < ink.pageCount).map((i) => ink.pageSource(i)!);
+    return { docId: tab.doc.id, page, pageId: ink.pageId(page), source: ink.pageSource(page) ?? { kind: 'pdf', index: 0 }, neighbours, focus };
   }
 
   private takeSnapshot(): Snapshot {
@@ -345,7 +354,7 @@ export class Presenter {
       this.post({ type: 'doc', ...snap.doc });
       this.sentDocs.add(snap.doc.id);
       this.post({ type: 'show', view: snap.view });
-      this.post({ type: 'ink', docId: snap.view.docId, page: snap.view.page, strokes: snap.strokes });
+      this.post({ type: 'ink', docId: snap.view.docId, pageId: snap.view.pageId, strokes: snap.strokes });
     } else {
       this.post({ type: 'show', view: null });
     }
@@ -354,5 +363,12 @@ export class Presenter {
 
 function sameView(a: ShownView | null, b: ShownView | null): boolean {
   if (!a || !b) return a === b;
-  return a.docId === b.docId && a.page === b.page && a.focus === b.focus;
+  return (
+    a.docId === b.docId &&
+    a.page === b.page &&
+    a.pageId === b.pageId &&
+    a.focus === b.focus &&
+    sourceKey(a.source) === sourceKey(b.source) &&
+    a.neighbours.map(sourceKey).join() === b.neighbours.map(sourceKey).join()
+  );
 }

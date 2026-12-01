@@ -21,6 +21,11 @@ const PATHS = {
   presentStop: 'M3 4h18v12H3z M8 20h8 M12 16v4 M9.5 7.5l5 5 M14.5 7.5l-5 5',
   freeze: 'M12 3v18 M4.2 7.5l15.6 9 M19.8 7.5l-15.6 9 M9.5 4.5L12 6l2.5-1.5 M9.5 19.5L12 18l2.5 1.5',
   release: 'M8 5l11 7-11 7z',
+  pages: 'M8 3h9l3 3v11H8z M17 3v3h3 M5 7v14h11',
+  duplicate: 'M8 8h12v12H8z M4 16V4h12 M14 11v6 M11 14h6',
+  pageUp: 'M12 19V5 M6 11l6-6 6 6',
+  pageDown: 'M12 5v14 M6 13l6 6 6-6',
+  trash: 'M4 7h16 M10 4h4 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',
   settings: 'M4 7h9 M17 7h3 M15 5v4 M4 12h3 M11 12h9 M9 10v4 M4 17h11 M19 17h1 M17 15v4',
 } as const;
 

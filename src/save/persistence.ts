@@ -4,6 +4,7 @@ import { invertMatrix, type Matrix } from './appearance';
 import { encodeInk, parseInk, serializeInk } from './ink-data';
 import type { PageInk } from './pdf-writer';
 import { deleteRecovery, getRecovery, putRecovery } from './recovery';
+import { parsePageSource, type PageSource } from '../pdf/page-source';
 
 /** Ergebnis eines Speicherversuchs */
 export type SaveOutcome = { status: 'saved'; fileName: string } | { status: 'cancelled' } | { status: 'failed'; message: string };
@@ -65,13 +66,14 @@ export class DocumentPersistence {
     this.loadEmbedded();
     if (!entry) return;
     const pages = parseInk(JSON.stringify(entry.ink));
-    if (!pages || pages.size === 0) {
+    const plan = this.parsePlan(entry.pages);
+    if (!pages || (pages.size === 0 && !plan)) {
       void this.enqueue(() => deleteRecovery(this.doc.recoveryKey));
       return;
     }
-    this.ink.load(pages, true);
+    this.ink.load(pages, true, plan ?? this.identityPlan());
     const time = new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-    this.notify(`Nicht gespeicherte Zeichnungen in „${this.doc.name}“ wiederhergestellt (Stand ${time}).`, 'info', {
+    this.notify(`Nicht gespeicherte Änderungen in „${this.doc.name}“ wiederhergestellt (Stand ${time}).`, 'info', {
       label: 'Verwerfen',
       run: () => {
         this.loadEmbedded();
@@ -80,10 +82,22 @@ export class DocumentPersistence {
     });
   }
 
-  /** Lädt den Stand der Datei selbst: eingebettete Striche oder leer. */
+  /** Seitenfolge aus dem Zwischenspeicher; `null`, wenn keine (gültige) gespeichert ist. */
+  private parsePlan(raw: unknown): PageSource[] | null {
+    if (!Array.isArray(raw) || raw.length === 0) return null;
+    const plan = raw.map((s) => parsePageSource(s, this.doc.pageCount));
+    return plan.every((s): s is PageSource => s !== null) ? plan : null;
+  }
+
+  private identityPlan(): PageSource[] | undefined {
+    if (this.ink.hasOriginalPages) return undefined;
+    return Array.from({ length: this.doc.pageCount }, (_, index) => ({ kind: 'pdf' as const, index }));
+  }
+
+  /** Lädt den Stand der Datei selbst: eingebettete Striche oder leer (Seitenfolge des PDFs). */
   private loadEmbedded(): void {
     if (!this.doc.embeddedInk) {
-      if (!this.ink.isEmpty) this.ink.load(new Map());
+      if (!this.ink.isEmpty || !this.ink.hasOriginalPages) this.ink.load(new Map(), false, this.identityPlan());
       return;
     }
     const pages = parseInk(this.doc.embeddedInk);
@@ -92,7 +106,7 @@ export class DocumentPersistence {
       return;
     }
     for (const page of [...pages.keys()]) if (page >= this.doc.pageCount) pages.delete(page);
-    this.ink.load(pages);
+    this.ink.load(pages, false, this.identityPlan());
   }
 
   /** Speichert die Kopie. Mehrfaches Auslösen während des Speicherns wartet auf denselben Vorgang. */
@@ -189,18 +203,26 @@ export class DocumentPersistence {
 
   /** Erzeugt die Bytes der Kopie im Save-Worker. */
   private async buildCopy(): Promise<Uint8Array> {
+    const plan = this.ink.pagePlan();
     const pages: PageInk[] = [];
     for (const [pageIndex, strokes] of this.ink.allPages()) {
-      if (pageIndex >= this.doc.pageCount) continue;
-      const page = await this.doc.proxy.getPage(pageIndex + 1);
-      const viewport = page.getViewport({ scale: 1 });
-      const toPdf = invertMatrix(viewport.transform as unknown as Matrix);
+      const source = plan[pageIndex];
+      if (!source) continue;
+      let toPdf: Matrix;
+      if (source.kind === 'pdf') {
+        // Duplikate haben dieselbe Lage (Drehung, CropBox) wie ihre Vorlage
+        const page = await this.doc.proxy.getPage(source.index + 1);
+        toPdf = invertMatrix(page.getViewport({ scale: 1 }).transform as unknown as Matrix);
+      } else {
+        // Leere Seite: Ursprung unten links, keine Drehung
+        toPdf = [1, 0, 0, -1, 0, source.height];
+      }
       pages.push({ pageIndex, toPdf, strokes: strokes.map((s) => ({ ...s, points: [...s.points] })) });
     }
-    const data = serializeInk(this.doc.pageCount, this.ink.allPages());
+    const data = serializeInk(plan.length, this.ink.allPages());
     const base = await this.doc.proxy.getData();
     const { writeCopyInWorker } = await import('./save-client');
-    return writeCopyInWorker(base, pages, encodeInk(data));
+    return writeCopyInWorker(base, pages, encodeInk(data), this.ink.hasOriginalPages ? null : plan);
   }
 
   private scheduleAutosave(): void {
@@ -221,7 +243,8 @@ export class DocumentPersistence {
       key,
       name: this.doc.name,
       updated: Date.now(),
-      ink: serializeInk(this.doc.pageCount, this.ink.allPages()),
+      ink: serializeInk(this.ink.pageCount, this.ink.allPages()),
+      pages: this.ink.hasOriginalPages ? undefined : this.ink.pagePlan(),
       handle: this.doc.source.handle,
     };
     void this.enqueue(() => putRecovery(entry));
