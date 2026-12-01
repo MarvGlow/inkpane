@@ -167,8 +167,17 @@ Stand: 01.12.2026
 - **Windows „Gedrückt halten zum Rechtsklicken“ abgeschaltet:** Lücke bleibt (ca. 10–11 px)
 - **Spur:** Der einzige Strich mit kleiner Lücke (2 px) hatte `touch-action: pan-x pan-y`
   (Sperre noch nicht aktiv). Test mit 0.6.3: Stifttest und Seitenansicht mit
-  `?pendebug=1&touchaction=pan` bzw. `…=auto`. Bestätigt sich das, Handballen-Sperre ohne
-  `touch-action: none` umbauen (Finger-Scrollen bei Stiftnähe anders unterdrücken)
+  `?pendebug=1&touchaction=pan` bzw. `…=auto`
+- **Ergebnis (0.6.3):** Mit `pan`/`auto` verschiebt der Stift nach ca. 10 px die Seite statt
+  zu zeichnen (Edge behandelt den Stift dann wie einen Finger), und die Lücke am Anfang bleibt
+  gleich (9,6–13,7 px). Die Handballen-Sperre (`touch-action: none`) ist also nötig und nicht
+  die Ursache; die 2 px aus 0.6.2 waren Zufall
+- **Stand:** Edge/Windows liefern die ersten ca. 10 px eines Stiftstrichs nicht an Webseiten
+  aus (auch keine Roh-Ereignisse); Inkpane kann sie nicht zurückholen. Abhilfe vorerst:
+  hineinzoomen bzw. etwas größer schreiben (die Lücke ist in Bildschirmpixeln fest). Offen:
+  Vergleich mit einer nativen Windows-App (Whiteboard, OneNote). Sind kleine Buchstaben dort
+  sauber, liegt es an Edge/Chromium – dann Rückmeldung an Microsoft (Edge: Alt+Umschalt+I)
+  und ggf. später eine Entscheidungsnotiz zu einer nativen Hülle prüfen (Entscheidung 001)
 
 ## Nächste Schritte
 
