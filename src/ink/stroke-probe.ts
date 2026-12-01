@@ -10,11 +10,27 @@ import { h } from '../app/dom';
 export const PEN_DEBUG = flag('pendebug');
 
 /**
- * Testschalter `?touchaction=none`: Die Seitenansicht blockiert das Scrollen immer, nicht nur,
- * solange der Stift in der Nähe ist (Finger scrollen dann nicht). Zum Vergleich, ob die
- * Handballen-Sperre zu spät greift.
+ * Testschalter `?touchaction=…`: legt CSS `touch-action` der Seitenansicht und der
+ * Stifttest-Fläche fest, statt sie mit der Handballen-Sperre umzuschalten.
+ * - `none`: Scrollen immer gesperrt (Finger scrollen nicht)
+ * - `pan`: `pan-x pan-y`, Sperre nie aktiv (der Handballen kann scrollen)
+ * - `auto`: Standard des Browsers
+ * Zum Vergleich, ob Edge die ersten Stiftpunkte je nach `touch-action` zurückhält.
  */
-export const FORCE_NO_TOUCH_ACTION = param('touchaction') === 'none';
+export const FORCED_TOUCH_ACTION = forcedTouchAction(param('touchaction'));
+
+export function forcedTouchAction(value: string | null): string | null {
+  switch (value) {
+    case 'none':
+      return 'none';
+    case 'pan':
+      return 'pan-x pan-y';
+    case 'auto':
+      return 'auto';
+    default:
+      return null;
+  }
+}
 
 function param(name: string): string | null {
   try {

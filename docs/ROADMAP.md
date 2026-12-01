@@ -160,6 +160,15 @@ Stand: 01.12.2026
   2. Seitenansicht mit `?pendebug=1`: Werte und `touch-action` beim Aufsetzen vergleichen
   3. Seitenansicht mit `?pendebug=1&touchaction=none`: Verschwindet das Problem, greift die
      Handballen-Sperre zu spät
+- **Messergebnis (0.6.2, Surface):** Im Stifttest und in der Seitenansicht fehlen bei fast jedem
+  Strich die ersten ca. 10 px Bewegung (9,7–11,5 px, erste Bewegung nach 0–94 ms, auch die
+  Roh-Ereignisse enthalten nichts dazwischen). Canva zeigt dasselbe ⇒ Ursache liegt in
+  Windows/Edge, nicht in Inkpane. Fehlende Punkte lassen sich nicht rekonstruieren
+- **Windows „Gedrückt halten zum Rechtsklicken“ abgeschaltet:** Lücke bleibt (ca. 10–11 px)
+- **Spur:** Der einzige Strich mit kleiner Lücke (2 px) hatte `touch-action: pan-x pan-y`
+  (Sperre noch nicht aktiv). Test mit 0.6.3: Stifttest und Seitenansicht mit
+  `?pendebug=1&touchaction=pan` bzw. `…=auto`. Bestätigt sich das, Handballen-Sperre ohne
+  `touch-action: none` umbauen (Finger-Scrollen bei Stiftnähe anders unterdrücken)
 
 ## Nächste Schritte
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeSummary, summarize, type ProbePoint } from './stroke-probe';
+import { describeSummary, forcedTouchAction, summarize, type ProbePoint } from './stroke-probe';
 
 describe('Stift-Diagnose', () => {
   it('misst Verzögerung und Sprung bis zur ersten Bewegung', () => {
@@ -16,6 +16,14 @@ describe('Stift-Diagnose', () => {
     expect(s.count).toBe(4);
     expect(s.rate).toBe(83);
     expect(describeSummary(s)).toContain('3 Roh-Ereignisse');
+  });
+
+  it('versteht den Testschalter für touch-action', () => {
+    expect(forcedTouchAction('pan')).toBe('pan-x pan-y');
+    expect(forcedTouchAction('none')).toBe('none');
+    expect(forcedTouchAction('auto')).toBe('auto');
+    expect(forcedTouchAction('x; color: red')).toBeNull();
+    expect(forcedTouchAction(null)).toBeNull();
   });
 
   it('kommt mit einem Strich ohne Bewegung zurecht', () => {

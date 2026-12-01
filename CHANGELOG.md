@@ -3,6 +3,14 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.6.3] – 01.12.2026
+
+### Hinzugefügt
+
+- Testschalter `?touchaction=pan` bzw. `?touchaction=auto` (neben `none`): legt `touch-action`
+  der Seitenansicht und der Stifttest-Fläche fest, ohne Umschalten durch die Handballen-Sperre.
+  Zum Vergleich, ob Edge die ersten Stiftpunkte je nach `touch-action` zurückhält
+
 ## [0.6.2] – 01.12.2026
 
 ### Hinzugefügt

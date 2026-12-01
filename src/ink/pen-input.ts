@@ -4,7 +4,7 @@ import type { InkOverlay, PageHost } from './ink-overlay';
 import { appendPoint, createStroke, hitsStroke, pointCount, splitStroke, type Stroke } from './stroke';
 import type { ToolState } from './tool-state';
 import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
-import { FORCE_NO_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
+import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
 
 /**
  * Handballen-Sperre: Sie gilt, solange der Stift aktiv ist, und endet
@@ -95,7 +95,8 @@ export class PenInput {
     this.eraserCursor = h('div', { class: 'eraser-cursor', hidden: true, 'aria-hidden': 'true' });
     this.eraserCursor.style.width = this.eraserCursor.style.height = `${2 * ERASER_RADIUS_PX}px`;
     el.append(this.eraserCursor);
-    if (FORCE_NO_TOUCH_ACTION) el.style.touchAction = 'none';
+    // Testschalter (Inline-Stil schlägt die Klasse der Handballen-Sperre)
+    if (FORCED_TOUCH_ACTION) el.style.touchAction = FORCED_TOUCH_ACTION;
 
     const options = { signal: this.abort.signal };
     el.addEventListener('pointerdown', (e) => this.handleDown(e), options);

@@ -1,6 +1,6 @@
 import { h } from '../app/dom';
 import { isEraserButton } from './pen-input';
-import { describeSummary, drawProbePoints, StrokeProbe } from './stroke-probe';
+import { describeSummary, drawProbePoints, FORCED_TOUCH_ACTION, StrokeProbe } from './stroke-probe';
 
 /** Beschreibt `PointerEvent.buttons` in Worten. */
 export function describeButtons(event: Pick<PointerEvent, 'pointerType' | 'button' | 'buttons'>): string {
@@ -20,6 +20,7 @@ export function describeButtons(event: Pick<PointerEvent, 'pointerType' | 'butto
 export function createPenTest(): HTMLElement {
   const canvas = h('canvas', { class: 'pen-test-canvas' });
   const pad = h('div', { class: 'pen-test-pad' }, canvas, h('span', { class: 'pen-test-hint' }, 'Hier mit dem Stift schreiben'));
+  if (FORCED_TOUCH_ACTION) pad.style.touchAction = FORCED_TOUCH_ACTION;
   const fields = {
     device: h('dd', {}, '–'),
     pressure: h('dd', {}, '–'),
