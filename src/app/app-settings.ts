@@ -25,6 +25,14 @@ export const INKBAR_POSITIONS: readonly { value: InkbarPosition; label: string }
   { value: 'right', label: 'Rechts' },
 ];
 
+/** Was die Tasten B und „.“ tun (Presenter-Fernbedienungen senden sie für „Bild schwarz“) */
+export type BlackKeyAction = 'black' | 'freeze';
+
+export const BLACK_KEY_ACTIONS: readonly { value: BlackKeyAction; label: string }[] = [
+  { value: 'black', label: 'Schwarzbild' },
+  { value: 'freeze', label: 'Einfrieren' },
+];
+
 /** Darstellung der Seiten in der Bedienansicht: normal, dunkel (invertiert) oder wie das Design */
 export type PageTheme = 'light' | 'dark' | 'theme';
 
@@ -48,6 +56,8 @@ export interface AppSettings {
   presentPreview: boolean;
   inkbarPosition: InkbarPosition;
   pageTheme: PageTheme;
+  /** Tasten B und „.“: Schwarzbild (Standard) oder Einfrieren */
+  blackKey: BlackKeyAction;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -59,6 +69,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   presentPreview: false,
   inkbarPosition: 'top',
   pageTheme: 'light',
+  blackKey: 'black',
 };
 
 /** Liest gespeicherte Einstellungen tolerant ein; Unbekanntes fällt auf den Standard zurück. */
@@ -75,6 +86,7 @@ export function parseAppSettings(raw: unknown): AppSettings {
     presentPreview: r.presentPreview === true,
     inkbarPosition: INKBAR_POSITIONS.some((p) => p.value === r.inkbarPosition) ? (r.inkbarPosition as InkbarPosition) : d.inkbarPosition,
     pageTheme: PAGE_THEMES.some((p) => p.value === r.pageTheme) ? (r.pageTheme as PageTheme) : d.pageTheme,
+    blackKey: r.blackKey === 'freeze' ? 'freeze' : 'black',
   };
 }
 

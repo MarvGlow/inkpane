@@ -3,6 +3,24 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.9.1] – 01.12.2026
+
+### Geändert
+
+- **Werkzeugleiste aufgeräumt:** Öffnen, Speichern und Schließen nur als Symbol, das Seitenmenü
+  sitzt direkt neben der Seitenzahl. In schmalen Fenstern (Surface hochkant) wird der Zoom zu
+  einem Knopf „122 %“ mit Popover und Präsentieren/Einfrieren zeigen nur ihr Symbol – nichts
+  überdeckt sich mehr, auch nicht beim Präsentieren
+- **B und „.“ schalten das Schwarzbild** (Presenter-Fernbedienung „Bild schwarz“), W das
+  Weißbild; F friert weiter ein. In den Einstellungen lassen sich B und „.“ wieder aufs
+  Einfrieren legen
+
+### Behoben
+
+- Karierte und linierte Seiten wirkten im Präsentationsfenster unscharf: Die Linien liegen jetzt
+  auf dem Pixelraster, und im „Ausschnitt“ (sowie bei hohem Zoom in der Bedienansicht) werden
+  auch leere Seiten scharf nachgezeichnet
+
 ## [0.9.0] – 01.12.2026 – Etappe 8: Bedienkomfort
 
 ### Hinzugefügt

@@ -84,27 +84,76 @@ export async function renderPageRegion(
   return true;
 }
 
-/** Zeichnet eine leere Seite (weiß, ggf. kariert oder liniert). `scale`: Geräte-Pixel pro PDF-Punkt. */
-export function renderBlankCanvas(source: Extract<PageSource, { kind: 'blank' }>, scale: number): HTMLCanvasElement {
+type BlankSource = Extract<PageSource, { kind: 'blank' }>;
+
+/**
+ * Lage einer Musterlinie in Geräte-Pixeln, auf das Pixelraster gelegt: Eine Linie mit ungerader
+ * Breite liegt auf der Pixelmitte, sonst auf der Kante. Ohne das verteilt sich eine dünne Linie
+ * auf zwei Pixelreihen und wirkt (v. a. auf großen Bildschirmen) unscharf.
+ */
+export function snapLine(position: number, lineWidth: number): number {
+  return lineWidth % 2 === 1 ? Math.floor(position) + 0.5 : Math.round(position);
+}
+
+/** Linienbreite der Muster in ganzen Geräte-Pixeln */
+export function patternLineWidth(scale: number): number {
+  return Math.max(1, Math.round(PATTERN_WIDTH * scale));
+}
+
+/**
+ * Zeichnet eine leere Seite (weiß, ggf. kariert oder liniert) in `ctx`. `scale`: Geräte-Pixel pro
+ * PDF-Punkt; `left`/`top`: Versatz des Ausschnitts in Geräte-Pixeln (0 = ganze Seite).
+ */
+function drawBlank(ctx: CanvasRenderingContext2D, source: BlankSource, scale: number, left = 0, top = 0): void {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const lines = patternLines(source.width, source.height, source.background);
+  if (lines.length === 0) return;
+  const [r, g, b] = PATTERN_COLOR.map((c) => Math.round(c * 255));
+  const width = patternLineWidth(scale);
+  ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  for (const l of lines) {
+    let x1 = l.x1 * scale - left;
+    let x2 = l.x2 * scale - left;
+    let y1 = l.y1 * scale - top;
+    let y2 = l.y2 * scale - top;
+    if (l.x1 === l.x2) x1 = x2 = snapLine(x1, width);
+    if (l.y1 === l.y2) y1 = y2 = snapLine(y1, width);
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.stroke();
+}
+
+/** Zeichnet eine leere Seite in ein neues Canvas. `scale`: Geräte-Pixel pro PDF-Punkt. */
+export function renderBlankCanvas(source: BlankSource, scale: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.floor(source.width * scale));
   canvas.height = Math.max(1, Math.floor(source.height * scale));
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const lines = patternLines(source.width, source.height, source.background);
-  if (lines.length > 0) {
-    const [r, g, b] = PATTERN_COLOR.map((c) => Math.round(c * 255));
-    ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
-    ctx.lineWidth = Math.max(1, PATTERN_WIDTH * scale);
-    ctx.beginPath();
-    for (const l of lines) {
-      ctx.moveTo(l.x1 * scale, l.y1 * scale);
-      ctx.lineTo(l.x2 * scale, l.y2 * scale);
-    }
-    ctx.stroke();
-  }
+  drawBlank(canvas.getContext('2d')!, source, scale);
   return canvas;
+}
+
+/**
+ * Wie `renderPageRegion`, aber nach Herkunft: PDF-Seite über PDF.js, leere Seite direkt (mit
+ * scharfen Linien auch bei hohem Zoom). Gibt zurück, ob fertig gerendert wurde.
+ */
+export async function renderSourceRegion(
+  proxy: PDFDocumentProxy,
+  source: PageSource,
+  scale: number,
+  clip: { left: number; top: number; width: number; height: number },
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (source.kind === 'pdf') return renderPageRegion(proxy, source.index, scale, clip, canvas, signal);
+  if (signal.aborted) return false;
+  canvas.width = Math.max(1, Math.ceil(clip.width));
+  canvas.height = Math.max(1, Math.ceil(clip.height));
+  drawBlank(canvas.getContext('2d')!, source, scale, Math.floor(clip.left), Math.floor(clip.top));
+  return true;
 }
 
 /** Rendert eine Seite nach ihrer Herkunft (PDF-Seite oder leere Seite). */

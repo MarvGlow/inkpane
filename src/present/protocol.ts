@@ -1,5 +1,6 @@
 import type { Stroke } from '../ink/stroke';
 import type { PageSource } from '../pdf/page-source';
+import type { BlackKeyAction } from '../app/app-settings';
 
 /**
  * Nachrichten zwischen Bedienansicht und Präsentationsfenster. Beide Fenster sprechen über einen
@@ -97,13 +98,24 @@ export const FORWARDED_KEYS: readonly string[] = [
   'ArrowLeft',
   'Home',
   'End',
-  // Einfrieren/Freigeben (F; B und Punkt senden Presenter-Fernbedienungen für „Bild schwarz“)
+  // Einfrieren (F), Schwarzbild (B und Punkt senden Presenter-Fernbedienungen für „Bild
+  // schwarz“), Weißbild (W)
   'f',
   'F',
   'b',
   'B',
   '.',
+  'w',
+  'W',
 ];
+
+/** Was eine Taste mit der Präsentation macht (oder `null`). */
+export function presentKeyAction(key: string, blackKey: BlackKeyAction): 'freeze' | 'black' | 'white' | null {
+  if (key === 'f' || key === 'F') return 'freeze';
+  if (key === 'b' || key === 'B' || key === '.') return blackKey === 'black' ? 'black' : 'freeze';
+  if (key === 'w' || key === 'W') return 'white';
+  return null;
+}
 
 export function channelName(session: string): string {
   return `inkpane-present-${session}`;

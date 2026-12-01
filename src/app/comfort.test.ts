@@ -16,6 +16,8 @@ import {
   type ToolSettings,
 } from '../ink/tools';
 import { mergeRecent, type RecentEntry } from '../save/recent';
+import { FORWARDED_KEYS, presentKeyAction } from '../present/protocol';
+import { patternLineWidth, snapLine } from '../pdf/render-page';
 
 function stroke(x: number): Stroke {
   const s = createStroke('pen', '#000000', 2);
@@ -195,5 +197,29 @@ describe('Dunkle Seitendarstellung (Etappe 8)', () => {
     expect(r!).toBeGreaterThan(g! + 60);
     expect(g).toBe(b);
     expect(darkInkColor('rot')).toBe('rot');
+  });
+});
+
+describe('Rückmeldung zu 0.9.0', () => {
+  it('B und „.“ schalten standardmäßig das Schwarzbild, W das Weißbild, F friert ein', () => {
+    expect(DEFAULT_APP_SETTINGS.blackKey).toBe('black');
+    expect(presentKeyAction('b', 'black')).toBe('black');
+    expect(presentKeyAction('.', 'black')).toBe('black');
+    expect(presentKeyAction('B', 'freeze')).toBe('freeze');
+    expect(presentKeyAction('W', 'black')).toBe('white');
+    expect(presentKeyAction('f', 'black')).toBe('freeze');
+    expect(presentKeyAction('x', 'black')).toBeNull();
+    expect(parseAppSettings({ blackKey: 'freeze' }).blackKey).toBe('freeze');
+    expect(parseAppSettings({ blackKey: 'quatsch' }).blackKey).toBe('black');
+    expect(FORWARDED_KEYS).toContain('w');
+  });
+
+  it('legt Musterlinien leerer Seiten aufs Pixelraster', () => {
+    expect(patternLineWidth(1)).toBe(1); // 0,5 pt bei kleinem Maßstab: mindestens 1 Pixel
+    expect(patternLineWidth(4)).toBe(2);
+    expect(snapLine(10.3, 1)).toBe(10.5);
+    expect(snapLine(10.7, 1)).toBe(10.5);
+    expect(snapLine(10.3, 2)).toBe(10);
+    expect(snapLine(10.7, 2)).toBe(11);
   });
 });

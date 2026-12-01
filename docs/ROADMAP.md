@@ -12,7 +12,7 @@ Stand: 01.12.2026
 | 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
-| 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), Prüfung auf dem Surface steht aus |
+| 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserung 0.9.1 |
 | 9 | Formen und Objekte | ⏳ als Nächstes (Inhalt siehe SPEC 3.12) |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -296,9 +296,28 @@ Stand: 01.12.2026
   ohne Zwischenspeicher weiter. Schwarzer Speicherplatz war auf dunkler Leiste kaum zu sehen →
   Symbol in Textfarbe mit umrandetem Farbpunkt
 
+### Rückmeldung vom Surface (0.9.0, 01.12.2026) und Nachbesserung 0.9.1
+
+- Stift-Speicherplätze, Vorschau der Präsentation (in jede der vier Ecken unter den Leisten
+  verschiebbar – so gewollt) und Seiten dunkel (Stift und Textmarker gut sichtbar): in Ordnung.
+  Bilder dürfen im Dunkelmodus umgekehrt erscheinen, die Vorteile überwiegen
+- **Hochkant überdeckten sich Knöpfe in der Werkzeugleiste**, v. a. beim Präsentieren → Datei-
+  Knöpfe und Seitenmenü nur als Symbol (Seitenmenü neben der Seitenzahl); unter 1180 px Breite
+  Zoom als Popover-Knopf, Präsentieren/Einfrieren nur als Symbol, etwas kleinere Knöpfe. Im
+  Browser mit 912 px und simulierten Fensterknöpfen (146 px) geprüft: alles sichtbar, ca. 20 px
+  Luft; quer (1368 px) wie bisher mit Zoom-Knöpfen in der Leiste
+- **Karierte/linierte Seiten im Präsentationsfenster unscharf** (Text scharf) → Ursachen: Linien
+  lagen zwischen Pixeln (auf zwei Pixelreihen verschmiert), und im „Ausschnitt“ wurden leere
+  Seiten nie nachgeschärft. Jetzt Linien auf dem Pixelraster und scharfer Ausschnitt auch für
+  leere Seiten (auch in der Bedienansicht bei hohem Zoom). Geprüft: kariert bei 300 % im
+  „Ausschnitt“ mit gestochen scharfen Linien
+- **Schwarzbild über die Presenter-Fernbedienung:** B und „.“ schalten jetzt standardmäßig das
+  Schwarzbild (Einstellung „Tasten B und „.““: Schwarzbild / Einfrieren), W das Weißbild; F friert
+  weiter ein. Geprüft aus Bedienansicht und Präsentationsfenster
+
 ## Nächste Schritte
 
-1. **Prüfung von 0.9.0 auf dem Surface** (siehe „Noch zu prüfen“)
+1. **Prüfung von 0.9.1 auf dem Surface** (siehe „Noch zu prüfen“)
 2. **Live-Test im Unterricht** (Handballen, Druckstufen)
 3. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
    (Lineatur, Millimeterpapier, Koordinatensysteme), Standardobjekte (Notizzettel,
@@ -308,8 +327,7 @@ Stand: 01.12.2026
 
 - Bei sehr hohem Zoom hat das Grundbild einer Seite weniger Auflösung; scharf wird der
   sichtbare Ausschnitt erst ca. 0,15 s nach dem Scrollen (beim schnellen Scrollen kurz weicher).
-  Die Zeichenebene bleibt auf 16 MP begrenzt (Striche dann etwas weicher); leere Seiten werden
-  nicht nachgeschärft
+  Die Zeichenebene bleibt auf 16 MP begrenzt (Striche dann etwas weicher)
 - „Öffnen mit“ funktioniert nur in der installierten App, nicht im normalen Browser-Tab
 - Miniatur ziehen und gleichzeitig mit einem zweiten Finger in der Seitenleiste scrollen geht
   nicht; die Leiste scrollt nur, wenn die Miniatur an den oberen bzw. unteren Rand gezogen wird
@@ -335,11 +353,11 @@ Stand: 01.12.2026
   Zwei-Finger-Geste; das ist nur simuliert geprüft)
 - „Ausschnitt“ zeigt nur die aktuelle Seite; ragt der sichtbare Bereich in die Nachbarseite,
   erscheint dort Randfarbe. Bei sehr hohem Zoom ist die Zeichenebene auf 16 MP begrenzt
-  (Striche dann etwas weicher); leere Seiten (kariert/liniert) werden nicht nachgeschärft
+  (Striche dann etwas weicher)
 - Laserpointer: Mit „Mit Finger zeichnen“ und Werkzeug Laser zeigt auch der Finger den Laser
 - „Alle Fenster schließen“ schließt das Inkpane-Fenster nur in der installierten App bzw. in einem von
   Inkpane geöffneten Fenster; ein normaler Browser-Tab bleibt (mit Hinweis) offen
-- Dunkle Seiten: Bilder in der Seite erscheinen ebenfalls umgekehrt (Farbton bleibt); Miniaturen
+- Dunkle Seiten: Bilder in der Seite erscheinen ebenfalls umgekehrt (Farbton bleibt; so gewollt); Miniaturen
   werden als Ganzes gefiltert (Textmarker dort dunkler als in der Ansicht)
 - „Zuletzt geöffnet“ und der Hinweis auf eine Kopie gehen nur mit Datei-Handle (Dateidialog,
   Drag & Drop aus dem Explorer, „Öffnen mit“); die Liste zeigt keinen Ordner
@@ -351,19 +369,21 @@ Stand: 01.12.2026
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-**0.9.0 (Etappe 8) auf dem Surface**
+**0.9.0/0.9.1 (Etappe 8) auf dem Surface**
 
+- [ ] **0.9.1:** Werkzeugleiste hochkant (auch beim Präsentieren und im App-Fenster): nichts
+      verdeckt, Zoom-Popover gut bedienbar
+- [ ] **0.9.1:** Karierte/linierte Seiten auf dem Smartboard scharf (Ganze Seite und Ausschnitt)
+- [ ] **0.9.1:** Schwarzbild mit der Presenter-Fernbedienung (B bzw. „.“)
 - [ ] „Zuletzt geöffnet“ nach einem Neustart: einmal Berechtigung, dann direkt öffnen
 - [ ] Speichern, schließen, Original wieder öffnen → Hinweis „Kopie öffnen“
 - [ ] Seite kopieren/einfügen mit Stift im Seitenmenü (Eingabe „Seiten … bis …“ mit der
       Bildschirmtastatur)
-- [ ] Stift-Speicherplätze: langes Drücken mit dem Stift belegt, Antippen wählt
+- [x] Stift-Speicherplätze: langes Drücken mit dem Stift belegt, Antippen wählt
 - [ ] Zeichenleiste links/rechts/unten: alles erreichbar, Stärke-Popover an der richtigen Stelle
-- [ ] Seiten dunkel: Stiftgefühl unverändert (Latenz), Textmarker gut sichtbar
-- [ ] Präsentation: Schwarz-/Weißbild auf dem Smartboard, Vorschau (Aktualität, Ziehen mit
-      Finger/Stift), Seiten dunkel im Präsentationsfenster
-- [ ] Offene Frage: Sollen B und „.“ (Presenter-Fernbedienung) Schwarzbild statt Einfrieren
-      schalten? (SPEC 6)
+- [x] Seiten dunkel: Stift und Textmarker gut sichtbar
+- [x] Vorschau der Präsentation (Ecken, Aktualität)
+- [x] Offene Frage B und „.“: entschieden, Schwarzbild (0.9.1)
 
 - [x] **0.8.1:** Werkzeugleiste im installierten App-Fenster – nichts mehr verdeckt
 - [ ] Im Unterricht unter verschiedenen Bedingungen: Handballen bei längeren Schreibpausen

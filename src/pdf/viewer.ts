@@ -2,7 +2,8 @@ import { h } from '../app/dom';
 import type { PdfDocument } from './document';
 import { anchoredScroll, layoutPages, mostVisiblePage, pagesInRange, type PageLayout, type Point } from './layout';
 import { LruCache } from './lru';
-import { outputScale, releaseCanvas, renderPageRegion, renderSourceCanvas } from './render-page';
+import { outputScale, releaseCanvas, renderSourceCanvas, renderSourceRegion } from './render-page';
+import type { PageSource } from './page-source';
 import { covers, detailRegion, needsDetail, type Rect } from './detail';
 import type { PageSet } from './pages';
 import type { RenderJob, RenderScheduler } from './render-scheduler';
@@ -411,7 +412,7 @@ export class DocumentViewer implements PageHost {
         const source = this.pageSet.source(index);
         const width = this.layout.widths[index] ?? 0;
         const height = this.layout.heights[index] ?? 0;
-        if (source.kind !== 'pdf' || !needsDetail(width, height, dpr)) continue;
+        if (!needsDetail(width, height, dpr)) continue;
         const page: Rect = { left: this.layout.lefts[index] ?? 0, top: this.layout.tops[index] ?? 0, width, height };
         // Sehr große Ansicht: Pixeldichte so weit senken, dass schon der sichtbare Teil passt
         const detailDpr = outputScale(Math.min(width, view.width), Math.min(height, view.height), dpr);
@@ -423,19 +424,19 @@ export class DocumentViewer implements PageHost {
         const visible = clipTo({ left: view.left - page.left, top: view.top - page.top, width: view.width, height: view.height }, width, height);
         const existing = this.details.get(key);
         if (existing && Math.abs(existing.scale - scale) / scale < 0.01 && covers(existing.css, visible)) continue;
-        jobs.push(this.detailJob(key, source.index, scale, region.clip, region.css));
+        jobs.push(this.detailJob(key, source, scale, region.clip, region.css));
       }
     }
     for (const key of [...this.details.keys()]) if (!wantedKeys.has(key)) this.dropDetail(key);
     this.scheduler.setJobs('detail', jobs);
   }
 
-  private detailJob(key: number, pdfIndex: number, scale: number, clip: Rect, css: Rect): RenderJob {
+  private detailJob(key: number, source: PageSource, scale: number, clip: Rect, css: Rect): RenderJob {
     return {
       key: `detail ${key}@${scale.toFixed(4)} ${clip.left},${clip.top},${clip.width}x${clip.height}`,
       run: async (signal) => {
         const canvas = document.createElement('canvas');
-        const done = await renderPageRegion(this.doc.proxy, pdfIndex, scale, clip, canvas, signal);
+        const done = await renderSourceRegion(this.doc.proxy, source, scale, clip, canvas, signal);
         const slot = this.slotByKey.get(key);
         if (!done || !slot) {
           releaseCanvas(canvas);

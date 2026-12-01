@@ -122,7 +122,10 @@ jede Richtung (`detailRegion`) in voller Pixeldichte (`renderPageRegion`, Spur `
 Canvas `.page-detail` liegt über dem Grundbild und unter der Zeichenebene. Deckt ein
 vorhandener Ausschnitt den sichtbaren Bereich noch ab, wird nichts neu gerendert. Ändert sich
 die Seitengröße (Zoom), werden die Ausschnitte verworfen; während einer Zoom-Geste ruht die
-Spur. Leere Seiten (kariert/liniert) bekommen keinen Ausschnitt.
+Spur. Leere Seiten (kariert/liniert) bekommen seit 0.9.1 ebenfalls einen Ausschnitt
+(`renderSourceRegion` zeichnet das Muster direkt); ihre Linien liegen auf dem Pixelraster
+(`snapLine`, Breite in ganzen Geräte-Pixeln), sonst verteilt sich eine dünne Linie auf zwei
+Pixelreihen und wirkt unscharf. Dasselbe gilt im „Ausschnitt“ des Präsentationsfensters.
 
 ### Tabs
 
@@ -344,10 +347,12 @@ Präsentationsfenster ist immer dunkel (zeigt nur die Seite).
 
 ### Tastenkürzel (`Workspace.handleKey`)
 
-S/T/R/L/H wählen das Werkzeug, F5 präsentiert, F (sowie B und „.“ von Presenter-
-Fernbedienungen) friert ein bzw. gibt frei, A wechselt das Einpassen, F1 öffnet die Übersicht.
-Einbuchstabige Kürzel gelten nicht in Eingabefeldern und nicht, solange ein Dialog offen ist.
-F/B/./A kommen auch aus dem Präsentationsfenster (`FORWARDED_KEYS`).
+S/T/R/L/H wählen das Werkzeug, F5 präsentiert, F friert ein bzw. gibt frei, B und „.“ (von
+Presenter-Fernbedienungen für „Bild schwarz“) schalten das Schwarzbild (Einstellung
+`blackKey`: oder Einfrieren), W das Weißbild (`presentKeyAction` in `present/protocol.ts`),
+A wechselt das Einpassen, F1 öffnet die Übersicht. Einbuchstabige Kürzel gelten nicht in
+Eingabefeldern und nicht, solange ein Dialog offen ist. F/B/./W kommen auch aus dem
+Präsentationsfenster (`FORWARDED_KEYS`).
 
 ### Schließen und Beenden (`app/dialog.ts`)
 
@@ -600,6 +605,15 @@ Platz gilt als gewählt, wenn `presetActive` passt. Belegen per `onLongPress` (S
   Bedienansicht nichts, das Bild bleibt also stehen; der Rahmen wird cyan. Ziehen mit Pointer
   Events, beim Loslassen rastet es in der nächsten Ecke ein (`nearestCorner`, gemerkt).
 - `PresentSettings.pageTheme` (Normal/Dunkel) gilt nur im Präsentationsfenster.
+
+### Werkzeugleiste (0.9.1)
+
+Datei-Knöpfe (Öffnen, Speichern, Schließen) nur als Symbol in einer Gruppe; das Seitenmenü sitzt
+hinter „nächste Seite“ (`ViewControls.addToPageGroup`). Unter 1180 px Breite (Surface hochkant)
+wird der Zoom zu einem Knopf „122 %“ mit Popover (−, 100 %, +, Breite, Ganze Seite),
+Präsentieren/Einfrieren zeigen nur das Symbol, Knöpfe sind 38 px groß, Abstände enger; mit
+Fensterknöpfen (Window Controls Overlay) entfällt auch die Versionsnummer (steht im Tooltip des
+Logos). Hochkant mit Fensterknöpfen bleiben so ca. 20 px Luft.
 
 ### Lage der Zeichenleiste
 

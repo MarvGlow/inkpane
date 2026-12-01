@@ -61,6 +61,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   danach in voller Bildschirmauflösung nachgerendert. Umschalten im Popover der Präsentation
   oder mit der Taste A (Ganze Seite → Breite → Ausschnitt)
 - Präsentationsfenster zeigt **keine** Werkzeugleisten, Tabs, Miniaturen oder Mauszeiger
+- Leere Seiten (kariert, liniert) sind im Präsentationsfenster so scharf wie PDF-Seiten: Linien
+  liegen auf dem Pixelraster und werden im „Ausschnitt“ in voller Auflösung nachgezeichnet
 
 ### 3.3 Einfrieren
 
@@ -69,8 +71,9 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   auch in anderen Tabs
 - Knopf „Freigeben“: Das Präsentationsfenster springt zur aktuellen Ansicht der Bedienansicht
 - Eingefrorener Zustand ist in der Bedienansicht deutlich sichtbar (z. B. farbiger Rahmen)
-- Tastenkürzel F; die Tasten B und „.“ (senden Presenter-Fernbedienungen für „Bild schwarz“)
-  frieren ebenfalls ein bzw. geben frei – auch wenn das Präsentationsfenster den Fokus hat
+- Tastenkürzel F – auch wenn das Präsentationsfenster den Fokus hat. Die Tasten B und „.“
+  (Presenter-Fernbedienung „Bild schwarz“) schalten seit 0.9.1 das Schwarzbild (3.11); in den
+  Einstellungen lässt sich stattdessen „Einfrieren“ wählen
 
 ### 3.4 Zeichenwerkzeuge
 
@@ -188,7 +191,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   der Tastenkürzel; lokal gemerkt
 - Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, R Radierer, L Laserpointer,
   H Hand; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
-  F5 Präsentieren; F, B, „.“ Einfrieren/Freigeben; A Einpassen wechseln; F1 Übersicht.
+  F5 Präsentieren; F Einfrieren/Freigeben; B, „.“ Schwarzbild; W Weißbild; A Einpassen wechseln; F1 Übersicht.
   Einbuchstabige Kürzel wirken nicht in Eingabefeldern
 
 ### 3.11 Bedienkomfort (Etappe 8, umgesetzt in 0.9.0)
@@ -235,14 +238,15 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   etwa dreimal pro Sekunde) aktualisiert. Ziehen verschiebt sie in eine andere Ecke
 - **Schwarz- und Weißbild:** Knöpfe im Popover der Präsentation; das Präsentationsfenster zeigt
   bis zum erneuten Tippen eine schwarze bzw. weiße Fläche. Die Bedienansicht zeigt den Zustand
-  deutlich an (gestrichelter Rahmen, Hinweis oben mit Knopf „Wieder zeigen“). Die Tasten B und „.“
-  frieren weiterhin ein (siehe offene Fragen)
+  deutlich an (gestrichelter Rahmen, Hinweis oben mit Knopf „Wieder zeigen“). Tasten: B und „.“
+  schalten das Schwarzbild (Presenter-Fernbedienung, Standard; einstellbar: Einfrieren), W das
+  Weißbild – auch aus dem Präsentationsfenster
 - **Lage der Zeichenleiste:** oben (Standard), unten, links oder rechts – einstellbar
 - **Seitendarstellung Hell/Dunkel/Wie Design:** Seiten können in der Bedienansicht dunkel
   gezeigt werden (Helligkeit umgekehrt, Farbton bleibt: weißes Papier wird fast schwarz, schwarze
   Schrift und schwarze Stiftstriche hell, rote bleiben rot); „Wie Design“ folgt dem Design der
-  Oberfläche (3.10). Textmarker bleiben in ihrer Farbe sichtbar. Bilder in der Seite lassen sich
-  im gerenderten Bild nicht von Text unterscheiden und erscheinen daher ebenfalls umgekehrt.
+  Oberfläche (3.10). Textmarker bleiben in ihrer Farbe sichtbar. Bilder in der Seite erscheinen
+  ebenfalls umgekehrt – so gewollt (Rückmeldung 0.9.0: die Vorteile überwiegen).
   Das Präsentationsfenster hat eine eigene Wahl im Popover (Normal/Dunkel, Standard: Normal).
   Gespeichert wird immer das normale Erscheinungsbild
 
@@ -300,10 +304,9 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
   andere Tasten sendet, zeigt die Prüfung im Unterricht
 - ~~Hintergrundvorlagen für leere Seiten?~~ Entschieden: Lineatur, Millimeterpapier und zwei
   Koordinatensysteme kommen in Etappe 9 (siehe 3.12)
-- Schwarzbild per Taste: B und „.“ frieren derzeit ein (3.3). Sollen sie stattdessen das
-  Schwarzbild schalten (so meinen es Presenter-Fernbedienungen)? Das Schwarzbild gibt es seit 0.9.0 im Popover;
-  die Tastenbelegung bleibt vorerst beim Einfrieren, bis die Prüfung im Unterricht zeigt, ob eine
-  Fernbedienung benutzt wird
+- ~~Schwarzbild per Taste?~~ Entschieden (01.12.2026): B und „.“ schalten standardmäßig das
+  Schwarzbild (wie bei Presenter-Fernbedienungen), Einfrieren bleibt auf F; in den Einstellungen
+  umstellbar
 - ~~Seiten zwischen zwei geöffneten PDFs kopieren?~~ Entschieden (01.12.2026): nicht nötig,
   nicht geplant
 - Standardobjekte: Reicht Handschrift auf den Objekten, oder wird auch getippter Text gebraucht

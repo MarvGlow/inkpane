@@ -32,6 +32,12 @@ export class ViewControls {
   private readonly zoomLabel: HTMLButtonElement;
   private readonly fitWidthButton: HTMLButtonElement;
   private readonly fitPageButton: HTMLButtonElement;
+  private readonly pageGroup: HTMLDivElement;
+  /** Schmale Fenster (z. B. Surface hochkant): Zoom als ein Knopf „122 %“ mit Popover */
+  private readonly zoomCompact: HTMLButtonElement;
+  private readonly zoomPanelLabel: HTMLButtonElement;
+  private readonly panelFitWidth: HTMLButtonElement;
+  private readonly panelFitPage: HTMLButtonElement;
   private currentPage = 0;
 
   constructor(handlers: ViewControlHandlers) {
@@ -71,28 +77,64 @@ export class ViewControls {
     this.fitWidthButton = iconButton('fitWidth', 'Breite einpassen', handlers.fitWidth);
     this.fitPageButton = iconButton('fitPage', 'Ganze Seite', handlers.fitPage);
 
+    this.pageGroup = h(
+      'div',
+      { class: 'control-group' },
+      this.sidebarButton,
+      this.prevButton,
+      // Ganzes Feld antippbar: „12 / 320“ – die Zahl lässt sich direkt überschreiben
+      h('label', { class: 'page-field' }, this.pageInput, this.pageCount),
+      this.nextButton,
+    );
+
+    // Zoom-Popover für schmale Fenster (dieselben Befehle wie die Leiste)
+    this.zoomPanelLabel = h('button', { type: 'button', class: 'zoom-label', title: 'Auf 100 % setzen' });
+    this.zoomPanelLabel.addEventListener('click', handlers.zoomReset);
+    this.panelFitWidth = h('button', { type: 'button', class: 'segment' }, 'Breite');
+    this.panelFitWidth.addEventListener('click', handlers.fitWidth);
+    this.panelFitPage = h('button', { type: 'button', class: 'segment' }, 'Ganze Seite');
+    this.panelFitPage.addEventListener('click', handlers.fitPage);
+    const zoomPanel = h(
+      'div',
+      { class: 'popover zoom-panel', id: 'zoom-panel', popover: 'auto' },
+      h(
+        'div',
+        { class: 'control-group zoom-panel-row' },
+        iconButton('minus', 'Verkleinern', handlers.zoomOut),
+        this.zoomPanelLabel,
+        iconButton('plus', 'Vergrößern', handlers.zoomIn),
+      ),
+      h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Einpassen' }, this.panelFitWidth, this.panelFitPage),
+    );
+    this.zoomCompact = h('button', { type: 'button', class: 'zoom-label zoom-compact', title: 'Zoom', popovertarget: 'zoom-panel' });
+    zoomPanel.addEventListener('toggle', (event) => {
+      if ((event as ToggleEvent).newState !== 'open') return;
+      const rect = this.zoomCompact.getBoundingClientRect();
+      zoomPanel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - zoomPanel.offsetWidth - 8))}px`;
+      zoomPanel.style.top = `${rect.bottom + 6}px`;
+    });
+
     this.element = h(
       'div',
       { class: 'view-controls' },
-      this.sidebarButton,
+      this.pageGroup,
       h(
         'div',
-        { class: 'control-group' },
-        this.prevButton,
-        // Ganzes Feld antippbar: „12 / 320“ – die Zahl lässt sich direkt überschreiben
-        h('label', { class: 'page-field' }, this.pageInput, this.pageCount),
-        this.nextButton,
-      ),
-      h(
-        'div',
-        { class: 'control-group' },
+        { class: 'control-group zoom-inline' },
         iconButton('minus', 'Verkleinern', handlers.zoomOut),
         this.zoomLabel,
         iconButton('plus', 'Vergrößern', handlers.zoomIn),
         this.fitWidthButton,
         this.fitPageButton,
       ),
+      this.zoomCompact,
+      zoomPanel,
     );
+  }
+
+  /** Knopf hinter „nächste Seite“ einreihen (Seitenmenü). */
+  addToPageGroup(element: HTMLElement): void {
+    this.pageGroup.append(element);
   }
 
   /** Seitenfeld zum Eintippen fokussieren (Strg+G). */
@@ -111,6 +153,10 @@ export class ViewControls {
     this.prevButton.disabled = state.page <= 0;
     this.nextButton.disabled = state.page >= state.pageCount - 1;
     this.zoomLabel.textContent = formatZoom(state.zoom);
+    this.zoomPanelLabel.textContent = formatZoom(state.zoom);
+    this.zoomCompact.textContent = formatZoom(state.zoom);
+    this.panelFitWidth.setAttribute('aria-pressed', String(state.mode === 'fit-width'));
+    this.panelFitPage.setAttribute('aria-pressed', String(state.mode === 'fit-page'));
     this.fitWidthButton.setAttribute('aria-pressed', String(state.mode === 'fit-width'));
     this.fitPageButton.setAttribute('aria-pressed', String(state.mode === 'fit-page'));
     this.sidebarButton.setAttribute('aria-pressed', String(sidebarOpen));

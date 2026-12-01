@@ -29,6 +29,7 @@ import { PresentPreview } from './present-preview';
 import { rememberRecent } from '../save/recent';
 import { copyState, findCopy, forgetCopy, type CopyEntry } from '../save/copies';
 import type { InkbarPosition } from './app-settings';
+import { presentKeyAction } from '../present/protocol';
 import type { PageMenuContext } from './page-menu';
 import { SettingsDialog } from './settings-dialog';
 import { askUnsaved } from './dialog';
@@ -118,7 +119,8 @@ export class Workspace {
         return tab ? this.menuContext(tab, tab.viewer.state.page) : null;
       },
     );
-    shell.closeButton.after(this.pageMenu.button);
+    // Seitenmenü direkt neben der Seitenzahl
+    this.controls.addToPageGroup(this.pageMenu.button);
 
     this.presenter = new Presenter({
       notify: (message, kind) => showToast(message, kind, 8000),
@@ -399,9 +401,13 @@ export class Workspace {
 
   /** Tasten der Präsentation (auch aus dem Präsentationsfenster); gibt zurück, ob verwendet. */
   private presentKey(key: string): boolean {
-    if (['f', 'F', 'b', 'B', '.'].includes(key)) {
+    // F friert ein; B und „.“ (Presenter-Fernbedienung „Bild schwarz“) schalten das Schwarzbild
+    // (einstellbar: einfrieren); W schaltet das Weißbild
+    const action = presentKeyAction(key, this.app.settings.blackKey);
+    if (action) {
       if (this.presenter.state.status !== 'on') return false;
-      this.presenter.toggleFreeze();
+      if (action === 'freeze') this.presenter.toggleFreeze();
+      else this.presenter.toggleBlank(action);
       return true;
     }
     if (key === 'a' || key === 'A') {

@@ -56,18 +56,23 @@ export function createShell(root: HTMLElement): Shell {
     ),
   );
 
-  const toolbarOpen = h('button', { type: 'button', class: 'btn btn-tool', title: 'PDF öffnen (Strg+O)' }, icon('open'), h('span', {}, 'Öffnen'));
+  // Datei-Knöpfe nur als Symbol (Bedeutung bekannt, Titel als Tooltip): spart Platz, v. a. hochkant
+  const toolbarOpen = h('button', { type: 'button', class: 'icon-btn', title: 'PDF öffnen (Strg+O)', 'aria-label': 'PDF öffnen' }, icon('open'));
   const saveButton = h(
     'button',
-    { type: 'button', class: 'btn btn-tool', title: 'Kopie mit Zeichnungen speichern (Strg+S)', disabled: true },
+    { type: 'button', class: 'icon-btn', title: 'Kopie mit Zeichnungen speichern (Strg+S)', 'aria-label': 'Speichern', disabled: true },
     icon('save'),
-    h('span', {}, 'Speichern'),
   );
   const closeButton = h(
     'button',
-    { type: 'button', class: 'btn btn-tool', title: 'Dokument schließen (fragt bei ungespeicherten Änderungen)', disabled: true },
+    {
+      type: 'button',
+      class: 'icon-btn',
+      title: 'Dokument schließen (fragt bei ungespeicherten Änderungen)',
+      'aria-label': 'Dokument schließen',
+      disabled: true,
+    },
     icon('closeDoc'),
-    h('span', {}, 'Schließen'),
   );
   const settingsButton = h(
     'button',
@@ -117,12 +122,10 @@ export function createShell(root: HTMLElement): Shell {
     h(
       'header',
       { class: 'toolbar' },
-      h('img', { class: 'logo', src: './icons/icon-192.png', alt: '' }),
+      h('img', { class: 'logo', src: './icons/icon-192.png', alt: '', title: `Inkpane v${__APP_VERSION__}` }),
       h('h1', {}, 'Inkpane'),
       h('span', { class: 'app-version', title: 'Installierte Version von Inkpane' }, `v${__APP_VERSION__}`),
-      toolbarOpen,
-      saveButton,
-      closeButton,
+      h('div', { class: 'control-group file-group', role: 'group', 'aria-label': 'Datei' }, toolbarOpen, saveButton, closeButton),
       controlsHost,
       h('div', { class: 'toolbar-spacer' }),
       presentHost,

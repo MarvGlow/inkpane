@@ -4,7 +4,7 @@ import { PageInkLayer } from '../ink/ink-overlay';
 import type { Stroke } from '../ink/stroke';
 import { LruCache } from '../pdf/lru';
 import { loadPdf } from '../pdf/pdfjs';
-import { outputScale, releaseCanvas, renderPageRegion, renderSourceCanvas } from '../pdf/render-page';
+import { outputScale, releaseCanvas, renderSourceCanvas, renderSourceRegion } from '../pdf/render-page';
 import { sourceKey, type PageSource } from '../pdf/page-source';
 import { RenderScheduler, type RenderJob } from '../pdf/render-scheduler';
 import { LaserLayer } from '../ink/laser';
@@ -423,7 +423,7 @@ export class PresentationView {
     const view = this.wanted;
     const placed = this.placed;
     const base = this.shownKey ? this.cache.peek(this.shownKey) : undefined;
-    if (!view || !placed || view.source.kind !== 'pdf' || this.settings.fit !== 'view') return;
+    if (!view || !placed || this.settings.fit !== 'view') return;
     const { rect, size } = placed;
     const dpr = outputScale(this.stage.clientWidth, this.stage.clientHeight);
     const scale = (rect.width / size.width) * dpr; // Geräte-Pixel pro PDF-Punkt
@@ -440,9 +440,9 @@ export class PresentationView {
     const canvas = document.createElement('canvas');
     canvas.className = 'present-detail';
     this.detail = { canvas, abort };
-    const rendered = await renderPageRegion(
+    const rendered = await renderSourceRegion(
       proxy,
-      view.source.index,
+      view.source,
       scale,
       { left: left * dpr, top: top * dpr, width: (right - left) * dpr, height: (bottom - top) * dpr },
       canvas,

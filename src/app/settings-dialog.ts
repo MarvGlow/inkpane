@@ -1,5 +1,5 @@
 import { h } from './dom';
-import { INKBAR_POSITIONS, LASER_COLORS, PAGE_THEMES, type AppSettings, type AppSettingsStore, type BarrelAction } from './app-settings';
+import { BLACK_KEY_ACTIONS, INKBAR_POSITIONS, LASER_COLORS, PAGE_THEMES, type AppSettings, type AppSettingsStore, type BarrelAction } from './app-settings';
 import { MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT } from '../ink/history';
 import { THEMES } from './theme';
 
@@ -15,7 +15,9 @@ export const SHORTCUTS: readonly [string, string][] = [
   ['Strg + / − / 0', 'Zoom vergrößern / verkleinern / Breite'],
   ['Strg+Bild ↑/↓', 'Tab wechseln'],
   ['F5', 'Präsentieren'],
-  ['F · B · .', 'Präsentation einfrieren / freigeben'],
+  ['F', 'Präsentation einfrieren / freigeben'],
+  ['B · .', 'Schwarzbild ein/aus (Presenter-Fernbedienung; einstellbar: Einfrieren)'],
+  ['W', 'Weißbild ein/aus'],
   ['A', 'Einpassen der Präsentation wechseln (Seite, Breite, Ausschnitt)'],
   ['F1', 'Diese Übersicht'],
 ];
@@ -37,6 +39,7 @@ export class SettingsDialog {
   private readonly pageThemeButtons: HTMLButtonElement[];
   private readonly inkbarButtons: HTMLButtonElement[];
   private readonly preview: HTMLInputElement;
+  private readonly blackKeyButtons: HTMLButtonElement[];
   private readonly shortcuts: HTMLElement;
 
   constructor(store: AppSettingsStore) {
@@ -73,6 +76,7 @@ export class SettingsDialog {
       });
     this.pageThemeButtons = segments(PAGE_THEMES, (pageTheme) => store.update({ pageTheme }));
     this.inkbarButtons = segments(INKBAR_POSITIONS, (inkbarPosition) => store.update({ inkbarPosition }));
+    this.blackKeyButtons = segments(BLACK_KEY_ACTIONS, (blackKey) => store.update({ blackKey }));
     this.preview = h('input', { type: 'checkbox', id: 'setting-preview' });
     this.preview.addEventListener('change', () => store.update({ presentPreview: this.preview.checked }));
 
@@ -116,6 +120,13 @@ export class SettingsDialog {
           this.finger,
           h('span', { class: 'hint' }, 'Notfall ohne Stift: Ein Finger zeichnet, zwei Finger verschieben und zoomen.'),
         ),
+        h('span', {}, 'Tasten B und „.“'),
+        h(
+          'div',
+          { class: 'setting-stack' },
+          h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Tasten B und Punkt' }, ...this.blackKeyButtons),
+          h('span', { class: 'hint' }, 'Presenter-Fernbedienungen senden diese Tasten für „Bild schwarz“.'),
+        ),
         h('label', { for: 'setting-preview' }, 'Vorschau der Präsentation'),
         h(
           'div',
@@ -147,5 +158,6 @@ export class SettingsDialog {
     for (const b of this.pageThemeButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.pageTheme));
     for (const b of this.inkbarButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.inkbarPosition));
     this.preview.checked = settings.presentPreview;
+    for (const b of this.blackKeyButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.blackKey));
   }
 }

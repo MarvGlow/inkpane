@@ -120,9 +120,14 @@ export class PageMenu {
 
     this.button = h(
       'button',
-      { type: 'button', class: 'btn btn-tool', title: 'Seite duplizieren, kopieren, einfügen, verschieben oder löschen', disabled: true },
+      {
+        type: 'button',
+        class: 'icon-btn',
+        title: 'Seitenmenü: duplizieren, kopieren, einfügen, verschieben, löschen',
+        'aria-label': 'Seitenmenü',
+        disabled: true,
+      },
       icon('pages'),
-      h('span', {}, 'Seite'),
     );
     const openForCurrent = (): void => {
       const context = this.currentContext();
