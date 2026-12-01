@@ -81,6 +81,29 @@ body {
   position: absolute;
 }
 
+/* Dunkle Seitendarstellung (Popover der Präsentation): Seite umgekehrt, Zeichnungen in
+   umgerechneter Farbe (ink/page-theme.ts), Textmarker aufhellend statt multiplizierend */
+.present-page.pages-dark {
+  background: #1a1a1a;
+}
+
+.present-page.pages-dark .present-canvas,
+.present-page.pages-dark .present-detail {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+.present-page.pages-dark .ink-highlight {
+  mix-blend-mode: screen;
+}
+
+/* Schwarz- bzw. Weißbild: deckt alles ab, auch den Laserpointer */
+.present-blank {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #000;
+}
+
 /* Laserpointer über allem */
 .present-laser {
   position: fixed;

@@ -1,5 +1,6 @@
 import type { InkData } from './ink-data';
 import type { PageSource } from '../pdf/page-source';
+import { dbDelete, dbGet, dbGetAll, dbPut } from './app-db';
 
 /**
  * Automatisches Zwischenspeichern in IndexedDB: Ungespeicherte Zeichnungen überstehen so einen
@@ -19,56 +20,25 @@ export interface RecoveryEntry {
   handle?: FileSystemFileHandle;
 }
 
-const DB_NAME = 'inkpane';
-const STORE = 'recovery';
-
-let dbPromise: Promise<IDBDatabase> | null = null;
-
-function openDb(): Promise<IDBDatabase> {
-  dbPromise ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE, { keyPath: 'key' });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      dbPromise = null;
-      reject(request.error ?? new Error('IndexedDB nicht verfügbar'));
-    };
-  });
-  return dbPromise;
-}
-
-async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    const request = action(tx.objectStore(STORE));
-    tx.oncomplete = () => resolve(request.result);
-    tx.onerror = () => reject(tx.error ?? request.error ?? new Error('IndexedDB-Fehler'));
-    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB abgebrochen'));
-  });
-}
-
 export async function putRecovery(entry: RecoveryEntry): Promise<void> {
   try {
-    await run('readwrite', (store) => store.put(entry));
+    await dbPut('recovery', entry);
   } catch (error) {
     // Ein Handle lässt sich in seltenen Fällen nicht speichern – dann ohne Handle
-    if (entry.handle) await run('readwrite', (store) => store.put({ ...entry, handle: undefined }));
+    if (entry.handle) await dbPut('recovery', { ...entry, handle: undefined });
     else throw error;
   }
 }
 
-export async function getRecovery(key: string): Promise<RecoveryEntry | undefined> {
-  return run<RecoveryEntry | undefined>('readonly', (store) => store.get(key) as IDBRequest<RecoveryEntry | undefined>);
+export function getRecovery(key: string): Promise<RecoveryEntry | undefined> {
+  return dbGet<RecoveryEntry>('recovery', key);
 }
 
-export async function deleteRecovery(key: string): Promise<void> {
-  await run('readwrite', (store) => store.delete(key));
+export function deleteRecovery(key: string): Promise<void> {
+  return dbDelete('recovery', key);
 }
 
 export async function listRecovery(): Promise<RecoveryEntry[]> {
-  const all = await run<RecoveryEntry[]>('readonly', (store) => store.getAll() as IDBRequest<RecoveryEntry[]>);
+  const all = await dbGetAll<RecoveryEntry>('recovery');
   return all.sort((a, b) => b.updated - a.updated);
 }

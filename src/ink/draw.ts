@@ -171,14 +171,15 @@ export function renderBounds(points: readonly RenderPoint[]): { x: number; y: nu
 }
 
 /**
- * Zeichnet einen Strich. `scale` sind Geräte-Pixel pro PDF-Punkt. Gibt das Rechteck zurück,
+ * Zeichnet einen Strich. `scale` sind Geräte-Pixel pro PDF-Punkt; `color` ersetzt die Farbe des
+ * Strichs (dunkle Seitendarstellung). Gibt das Rechteck zurück,
  * das der Strich belegt (zum gezielten Löschen auf der Live-Ebene).
  */
-export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, scale: number): ReturnType<typeof renderBounds> {
+export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, scale: number, color = stroke.color): ReturnType<typeof renderBounds> {
   if (stroke.points.length === 0) return null;
   const points = renderPoints(stroke, scale);
-  ctx.fillStyle = stroke.color;
-  ctx.strokeStyle = stroke.color;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
 
   const constantWidth = stroke.tool === 'highlighter' || stroke.spread === 0;
   if (constantWidth && points.length > 1) {

@@ -4,6 +4,7 @@ import { invertMatrix, type Matrix } from './appearance';
 import { encodeInk, parseInk, serializeInk } from './ink-data';
 import type { PageInk } from './pdf-writer';
 import { deleteRecovery, getRecovery, putRecovery } from './recovery';
+import { rememberCopy, touchCopy } from './copies';
 import { parsePageSource, type PageSource } from '../pdf/page-source';
 
 /** Ergebnis eines Speicherversuchs */
@@ -156,6 +157,9 @@ export class DocumentPersistence {
         await writable.write(bytes as Uint8Array<ArrayBuffer>);
         await writable.close();
         this.target = target;
+        // Für den Hinweis „Es gibt eine Kopie mit Zeichnungen“ beim nächsten Öffnen des Originals
+        const remembered = this.doc.isInkpaneCopy ? touchCopy(target) : rememberCopy(this.doc.recoveryKey, this.doc.name, target);
+        remembered.catch((error: unknown) => console.warn('Zuordnung der Kopie nicht gespeichert', error));
       } else {
         download(bytes, fileName);
       }

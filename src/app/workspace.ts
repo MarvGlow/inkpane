@@ -10,7 +10,7 @@ import { DocumentViewer } from '../pdf/viewer';
 import { nextZoomStep } from '../pdf/zoom';
 import { TabBar } from '../tabs/tab-bar';
 import { TabList } from '../tabs/tab-list';
-import { InkDocument } from '../ink/ink-document';
+import { InkDocument, type PageClip } from '../ink/ink-document';
 import { InkOverlay } from '../ink/ink-overlay';
 import { PenInput } from '../ink/pen-input';
 import { ToolState } from '../ink/tool-state';
@@ -22,7 +22,14 @@ import { PageMenu } from './page-menu';
 import { documentPages, type PageSet } from '../pdf/pages';
 import type { BlankBackground } from '../pdf/page-source';
 import { AppSettingsStore } from './app-settings';
-import { applyTheme } from './theme';
+import { applyTheme, resolveTheme } from './theme';
+import { h } from './dom';
+import { RecentList } from './recent-list';
+import { PresentPreview } from './present-preview';
+import { rememberRecent } from '../save/recent';
+import { copyState, findCopy, forgetCopy, type CopyEntry } from '../save/copies';
+import type { InkbarPosition } from './app-settings';
+import type { PageMenuContext } from './page-menu';
 import { SettingsDialog } from './settings-dialog';
 import { askUnsaved } from './dialog';
 import { LaserLayer } from '../ink/laser';
@@ -42,6 +49,8 @@ interface OpenTab {
   overlay: InkOverlay;
   pen: PenInput;
   persistence: DocumentPersistence;
+  /** Kopierte Seiten („Seite kopieren“) – gelten nur in diesem Dokument */
+  clip: PageClip | null;
 }
 
 /** Verbindet Tabs, Seitenansichten, Miniaturen und Werkzeugleiste. */
@@ -60,6 +69,13 @@ export class Workspace {
   private readonly laser: LaserLayer;
   private laserPage = -1;
   private sidebarOpen = window.matchMedia('(min-width: 900px)').matches;
+  private readonly recentList: RecentList;
+  /** Kurz eingeblendete Seitenzahl „12 / 320“ beim Blättern und Scrollen */
+  private readonly pageFlash: HTMLDivElement;
+  private pageFlashTimer = 0;
+  /** Seiten dunkel darstellen (Einstellung „Seiten“, ggf. nach dem Design) */
+  private pagesDark = false;
+  private readonly lightScheme = window.matchMedia('(prefers-color-scheme: light)');
 
   constructor(private readonly shell: Shell) {
     this.tabBar = new TabBar({
@@ -94,10 +110,12 @@ export class Workspace {
         insertBlank: (index, background) => this.insertBlank(index, background),
         moveBy: (index, delta) => this.withTab((tab) => tab.ink.movePage(index, index + delta)),
         remove: (index) => this.removePage(index),
+        copy: (from, to) => this.copyPages(from, to),
+        paste: (index, where) => this.pastePages(index, where),
       },
       () => {
         const tab = this.tabs.active;
-        return tab ? { index: tab.viewer.state.page, count: tab.ink.pageCount } : null;
+        return tab ? this.menuContext(tab, tab.viewer.state.page) : null;
       },
     );
     shell.closeButton.after(this.pageMenu.button);
@@ -111,16 +129,24 @@ export class Workspace {
       },
     });
     shell.presentHost.append(new PresentControls(this.presenter, shell.workspace).element);
+    new PresentPreview(this.presenter, shell.workspace, this.app);
 
     this.settingsDialog = new SettingsDialog(this.app);
     this.laser = new LaserLayer((x, y) => this.laserToScreen(x, y), 'laser-canvas');
     this.laser.setColor(this.app.settings.laserColor);
     shell.viewerHost.append(this.laser.canvas);
+    this.pageFlash = h('div', { class: 'page-flash', hidden: true, 'aria-hidden': 'true' });
+    shell.viewerHost.append(this.pageFlash);
     applyTheme(this.app.settings.theme);
+    this.applyInkbarPosition(this.app.settings.inkbarPosition);
+    this.applyPageTheme();
+    this.lightScheme.addEventListener('change', () => this.applyPageTheme());
     this.app.onChange((settings) => {
       applyTheme(settings.theme);
       for (const tab of this.tabs.all) tab.ink.setHistoryLimit(settings.historyLimit);
       this.laser.setColor(settings.laserColor);
+      this.applyInkbarPosition(settings.inkbarPosition);
+      this.applyPageTheme();
     });
 
     for (const button of shell.openButtons) button.addEventListener('click', () => void this.pickAndOpen());
@@ -132,6 +158,7 @@ export class Workspace {
     shell.settingsButton.addEventListener('click', () => this.settingsDialog.open());
     shell.quitButton.addEventListener('click', () => void this.quit());
     this.recoveryList = new RecoveryList(shell.recoveryHost, (source) => void this.open(source));
+    this.recentList = new RecentList(shell.recentHost, (source) => void this.open(source));
     installFileDrop(shell.dropOverlay, (result) => void this.openResult(result));
     // „Öffnen mit → Inkpane“ im Explorer (nur in der installierten App)
     installLaunchHandler((result) => void this.openResult(result));
@@ -171,7 +198,7 @@ export class Workspace {
   }
 
   async open(source: DocumentSource): Promise<void> {
-    const existing = await this.findOpen(source);
+    const existing = await this.findOpen(source.handle);
     if (existing) {
       this.activate(existing.id);
       return;
@@ -202,7 +229,7 @@ export class Workspace {
         viewer.focus();
       },
       move: (from, to) => ink.movePage(from, to),
-      menu: (index, anchor) => this.pageMenu.open({ index, count: ink.pageCount }, anchor),
+      menu: (index, anchor) => this.pageMenu.open(this.menuContext(tab, index), anchor),
     });
     // Rechtsklick (Maus) auf eine Seite: Seitenmenü. Stift-Langdrücken zeichnet hier, die
     // Seitentaste radiert – dafür gibt es den Knopf „Seite“ und die Miniaturen.
@@ -212,9 +239,10 @@ export class Workspace {
       const index = slot ? Number(slot.dataset.page) - 1 : -1;
       if (index < 0) return;
       event.preventDefault();
-      this.pageMenu.open({ index, count: ink.pageCount }, new DOMRect(event.clientX, event.clientY, 0, 0));
+      this.pageMenu.open(this.menuContext(tab, index), new DOMRect(event.clientX, event.clientY, 0, 0));
     });
     const overlay = new InkOverlay(viewer, ink);
+    overlay.setDark(this.pagesDark);
     // Seitenfolge geändert (auch durch Rückgängig): Ebenen, Seitenansicht und Miniaturen anpassen
     ink.onStructureChanged(({ focus }) => {
       overlay.reset();
@@ -239,7 +267,7 @@ export class Workspace {
     // Laserspur wandert beim Scrollen mit
     viewer.element.addEventListener('scroll', () => this.laser.refresh(), { passive: true });
     const persistence = new DocumentPersistence(doc, ink, (message, kind, action) => showToast(message, kind, 6000, action));
-    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, pages, overlay, pen, persistence };
+    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, pages, overlay, pen, persistence, clip: null };
     let wasDirty = false;
     ink.onStateChanged((state) => {
       if (this.tabs.active === tab) this.inkControls.updateInk(state);
@@ -250,10 +278,13 @@ export class Workspace {
     });
     // Eingebettete Strichdaten (Kopie) bzw. ungespeicherte Zeichnungen laden
     await persistence.restore();
+    let lastPage = -1;
     viewer.onChange((state) => {
       if (this.tabs.active !== tab) return;
       thumbs.setCurrent(state.page);
       this.controls.update(state, this.sidebarOpen);
+      if (lastPage >= 0 && state.page !== lastPage) this.flashPage(state.page, state.pageCount);
+      lastPage = state.page;
     });
 
     viewer.element.hidden = true;
@@ -264,6 +295,10 @@ export class Workspace {
     this.deactivateCurrent();
     this.tabs.add(tab);
     this.showActive();
+
+    // „Zuletzt geöffnet“ (nur mit Datei-Handle) und Hinweis auf eine gespeicherte Kopie
+    if (source.handle) void rememberRecent(doc.name, source.handle, doc.isInkpaneCopy).catch((error: unknown) => console.warn('Zuletzt geöffnet', error));
+    void this.offerCopy(tab);
   }
 
   activate(id: string): void {
@@ -379,13 +414,120 @@ export class Workspace {
   }
 
   /** Dieselbe Datei nicht doppelt öffnen, sondern ihren Tab zeigen. */
-  private async findOpen(source: DocumentSource): Promise<OpenTab | undefined> {
-    if (!source.handle) return undefined;
+  private async findOpen(handle: FileSystemFileHandle | undefined): Promise<OpenTab | undefined> {
+    if (!handle) return undefined;
     for (const tab of this.tabs.all) {
-      const handle = tab.doc.source.handle;
-      if (handle && (await handle.isSameEntry(source.handle).catch(() => false))) return tab;
+      const own = tab.doc.source.handle;
+      if (own && (await own.isSameEntry(handle).catch(() => false))) return tab;
     }
     return undefined;
+  }
+
+  /**
+   * Wurde zu diesem Original schon einmal eine Kopie gespeichert (mit dieser Inkpane-Installation),
+   * fragt ein Hinweis, ob die Kopie geöffnet werden soll. Es wird nicht auf dem Rechner gesucht.
+   */
+  private async offerCopy(tab: OpenTab): Promise<void> {
+    if (tab.doc.isInkpaneCopy) return;
+    let entry: CopyEntry | undefined;
+    try {
+      entry = await findCopy(tab.doc.recoveryKey);
+    } catch (error) {
+      console.warn('Kopien', error);
+      return;
+    }
+    if (!entry || !this.tabs.all.includes(tab)) return;
+    const state = await copyState(entry.copy);
+    if (state === 'missing') {
+      void forgetCopy(entry.key).catch(() => undefined);
+      return;
+    }
+    if (await this.findOpen(entry.copy)) return; // Kopie ist schon offen
+    const found = entry;
+    const date = new Date(found.saved).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    showToast(`Es gibt eine Kopie mit Zeichnungen vom ${date}: „${found.copy.name}“.`, 'info', 15_000, [
+      { label: 'Kopie öffnen', run: () => void this.openCopy(found) },
+      { label: 'Original zeigen', run: () => undefined },
+    ]);
+  }
+
+  private async openCopy(entry: CopyEntry): Promise<void> {
+    const handle = entry.copy;
+    try {
+      const descriptor = { mode: 'read' } as const;
+      if (handle.queryPermission && (await handle.queryPermission(descriptor)) !== 'granted') {
+        if (!handle.requestPermission || (await handle.requestPermission(descriptor)) !== 'granted') return;
+      }
+      const file = await handle.getFile();
+      await this.open({ name: file.name, file, handle });
+    } catch (error) {
+      console.error(error);
+      if (error instanceof DOMException && error.name === 'NotFoundError') {
+        void forgetCopy(entry.key).catch(() => undefined);
+        showToast(`Die Kopie „${handle.name}“ gibt es nicht mehr (verschoben oder gelöscht).`, 'error', 8000);
+      } else {
+        showToast(`Die Kopie „${handle.name}“ konnte nicht geöffnet werden.`, 'error');
+      }
+    }
+  }
+
+  /** Was das Seitenmenü für Seite `index` braucht (inklusive Zwischenablage des Dokuments). */
+  private menuContext(tab: OpenTab, index: number): PageMenuContext {
+    return { index, count: tab.ink.pageCount, clip: tab.clip?.pages.length ?? 0 };
+  }
+
+  /** Seiten in die Zwischenablage des aktiven Dokuments kopieren. */
+  private copyPages(from: number, to: number): void {
+    this.withTab((tab) => {
+      const clip = tab.ink.copyPages(from, to);
+      if (!clip) return;
+      tab.clip = clip;
+      const what = from === to ? `Seite ${from + 1} kopiert` : `Seiten ${from + 1}–${to + 1} kopiert`;
+      showToast(`${what}. Zum Einfügen das Seitenmenü einer anderen Seite öffnen („Davor“ bzw. „Dahinter“).`, 'info', 6000);
+    });
+  }
+
+  /** Kopierte Seiten vor bzw. hinter Seite `index` einfügen (ein Schritt für Rückgängig). */
+  private pastePages(index: number, where: 'before' | 'after'): void {
+    this.withTab((tab) => {
+      if (!tab.clip) return;
+      const at = where === 'before' ? index : index + 1;
+      if (!tab.ink.insertPages(at, tab.clip)) return;
+      const n = tab.clip.pages.length;
+      showToast(n === 1 ? `Seite als Seite ${at + 1} eingefügt.` : `${n} Seiten ab Seite ${at + 1} eingefügt.`, 'info', 3000);
+    });
+  }
+
+  /** Seitenzahl kurz über der Seitenansicht einblenden (beim Blättern und Scrollen). */
+  private flashPage(page: number, count: number): void {
+    const el = this.pageFlash;
+    el.textContent = `${page + 1} / ${count}`;
+    el.hidden = false;
+    el.classList.add('visible');
+    clearTimeout(this.pageFlashTimer);
+    this.pageFlashTimer = window.setTimeout(() => el.classList.remove('visible'), 1100);
+  }
+
+  /** Zeichenleiste oben, unten, links oder rechts. */
+  private applyInkbarPosition(position: InkbarPosition): void {
+    const { inkbarHost, tabbarHost, workspace } = this.shell;
+    const root = workspace.parentElement;
+    if (root) root.dataset.inkbar = position;
+    if (position === 'top') tabbarHost.before(inkbarHost);
+    else if (position === 'bottom') workspace.after(inkbarHost);
+    else if (position === 'left') workspace.prepend(inkbarHost);
+    else workspace.append(inkbarHost);
+    this.inkControls.setPosition(position);
+  }
+
+  /** Seitendarstellung: Hell, Dunkel oder wie das Design der Oberfläche. Gespeichert wird immer normal. */
+  private applyPageTheme(): void {
+    const { pageTheme, theme } = this.app.settings;
+    const dark = pageTheme === 'dark' || (pageTheme === 'theme' && resolveTheme(theme, this.lightScheme.matches) === 'dark');
+    if (dark === this.pagesDark) return;
+    this.pagesDark = dark;
+    this.shell.workspace.classList.toggle('pages-dark', dark);
+    for (const tab of this.tabs.all) tab.overlay.setDark(dark);
   }
 
   private deactivateCurrent(): void {
@@ -465,7 +607,10 @@ export class Workspace {
     this.shell.saveButton.disabled = tab === null;
     this.shell.closeButton.disabled = tab === null;
     this.pageMenu.setEnabled(tab !== null);
-    if (tab === null) void this.recoveryList.refresh();
+    if (tab === null) {
+      void this.recentList.refresh();
+      void this.recoveryList.refresh();
+    }
     this.shell.emptyState.hidden = tab !== null;
     this.shell.viewerHost.hidden = tab === null;
     this.shell.sidebar.hidden = tab === null || !this.sidebarOpen;
@@ -498,6 +643,11 @@ export class Workspace {
     if (event.key === 'F5' && !ctrl) {
       event.preventDefault(); // nicht neu laden
       if (this.presenter.state.status === 'off') void this.presenter.start();
+      return;
+    }
+    if (ctrl && event.key.toLowerCase() === 'g') {
+      event.preventDefault(); // nicht „Weitersuchen“ des Browsers
+      this.controls.focusPageInput();
       return;
     }
     if (ctrl && event.key.toLowerCase() === 'o') {

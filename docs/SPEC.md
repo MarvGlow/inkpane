@@ -183,50 +183,67 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 ### 3.10 Einstellungen und Tastenkürzel
 
 - Dialog „Einstellungen“ (Zahnrad rechts oben, F1): Design (Wie Windows / Hell / Dunkel),
-  Rückgängig-Schritte (10–50), Seitentaste, Laserfarbe, „Mit Finger zeichnen“ und eine Übersicht der Tastenkürzel; lokal gemerkt
+  Seiten (Hell / Dunkel / Wie Design), Lage der Zeichenleiste, Rückgängig-Schritte (10–50),
+  Seitentaste, Laserfarbe, „Mit Finger zeichnen“, Vorschau der Präsentation und eine Übersicht
+  der Tastenkürzel; lokal gemerkt
 - Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, R Radierer, L Laserpointer,
-  H Hand; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
+  H Hand; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
   F5 Präsentieren; F, B, „.“ Einfrieren/Freigeben; A Einpassen wechseln; F1 Übersicht.
   Einbuchstabige Kürzel wirken nicht in Eingabefeldern
 
-### 3.11 Bedienkomfort (Etappe 8)
+### 3.11 Bedienkomfort (Etappe 8, umgesetzt in 0.9.0)
 
 - **Zuletzt geöffnet:** Die leere Ansicht listet die zuletzt geöffneten PDFs (bis zu 10, neueste
-  oben) mit Name, Ordnerhinweis und Datum; ein Tipp öffnet die Datei wieder (Edge fragt beim
-  ersten Öffnen nach einem Neustart einmal nach der Berechtigung). Einträge lassen sich einzeln
-  entfernen. Gemerkt werden nur Datei-Handles in der lokalen App-Datenbank, keine Inhalte
+  oben) mit Name und Datum, Inkpane-Kopien sind als „Kopie“ markiert; ein Tipp öffnet die Datei
+  wieder (Edge fragt beim ersten Öffnen nach einem Neustart einmal nach der Berechtigung).
+  Einträge lassen sich einzeln entfernen. Gemerkt werden nur Datei-Handles in der lokalen
+  App-Datenbank, keine Inhalte. Einen Ordnerhinweis gibt es nicht: Edge verrät Web-Apps den
+  Speicherort einer Datei nicht. Dateien ohne Handle (z. B. aus der Download-Liste gezogen)
+  erscheinen nicht in der Liste
 - **Hinweis auf vorhandene Kopie:** Inkpane merkt sich beim Speichern, welche Kopie zu welchem
   Original gehört. Wird später das Original geöffnet, fragt ein Hinweis „Es gibt eine Kopie mit
   Zeichnungen vom … – Kopie öffnen?“ (Kopie öffnen / Original zeigen). Es wird **nicht** auf dem
   Rechner gesucht; erkannt werden nur Kopien, die mit dieser Inkpane-Installation gespeichert
-  wurden. Ist die Kopie inzwischen verschoben oder gelöscht, entfällt der Hinweis
+  wurden. Ist die Kopie inzwischen verschoben oder gelöscht, entfällt der Hinweis (nach einem
+  Neustart von Edge lässt sich das ohne Rückfrage nicht prüfen – dann meldet erst „Kopie öffnen“,
+  dass sie fehlt, und vergisst sie). Erkannt wird das Original an Inhalt, Name und Größe; wurde es
+  anderswo verändert, gibt es keinen Hinweis
 - **Seite kopieren und einfügen:** Im Seitenmenü „Seite kopieren“ (auch mehrere Seiten
-  „von … bis …“); danach bietet das Seitenmenü jeder anderen Seite „Kopierte Seite(n) dahinter
-  einfügen“ bzw. „davor einfügen“ an – mit Zeichnungen, als ein Schritt für Rückgängig. So
+  „Seiten … bis … kopieren“); danach bietet das Seitenmenü jeder Seite „Kopierte Seite(n)
+  einfügen: Davor / Dahinter“ an – mit Zeichnungen, als ein Schritt für Rückgängig. Die Kopie ist
+  ein fester Stand (spätere Änderungen an der Vorlage ändern sie nicht) und lässt sich mehrfach
+  einfügen. So
   wandert z. B. Seite 3 ohne langes Ziehen hinter Seite 100 („Ausschneiden“ = kopieren, einfügen,
   Original löschen). Die Zwischenablage gilt nur innerhalb eines Dokuments (zwischen Tabs ist
   nicht geplant)
 - **Springen und Seitenzahlen:** Gewünscht ist: aktuelle und letzte Seite oben in der Leiste
   sehen, die aktuelle Zahl antippen und überschreiben, um dorthin zu springen. Das Seitenfeld
   („12 / 320“, Zahl eintippen + Eingabe) gibt es schon; in Etappe 8 wird es auffälliger
-  gestaltet (größer, deutlicher als antippbar erkennbar). Ergänzt werden Strg+G (Seitenfeld fokussieren), eine
+  gestaltet (größer, farbig umrandet, ganzes Feld antippbar). Ergänzt werden Strg+G (Seitenfeld fokussieren), eine
   kurz eingeblendete Seitenzahl „12 / 320“ beim Scrollen und Blättern sowie Bild ↑/↓ bzw.
   Pfeiltasten wie gehabt
 - **Stift-Speicherplätze:** drei Speicherplätze in der Zeichenleiste, je mit Werkzeug (Stift
   oder Textmarker), Farbe, Stärke und Druckstufe. Antippen wählt den Stift, langes Drücken
-  belegt den Platz mit der aktuellen Einstellung. Gemerkt lokal in Inkpane für alle Dokumente
-  und über Neustarts hinweg (nicht mit anderen Programmen oder Geräten geteilt)
+  belegt den Platz mit der aktuellen Einstellung (Maus: Rechtsklick). Vorbelegt: Stift Schwarz
+  1 pt, Stift Rot 2 pt, Textmarker Gelb 14 pt. Liegt die Stärke eines Platzes nicht unter den drei
+  Schnellwahl-Stärken, ersetzt sie die gerade gewählte. Gemerkt lokal in Inkpane für alle
+  Dokumente und über Neustarts hinweg (nicht mit anderen Programmen oder Geräten geteilt)
 - **Vorschau der Präsentation:** kleines, verschiebbares Bild in einer Ecke der Bedienansicht,
   das zeigt, was gerade auf dem externen Bildschirm zu sehen ist (besonders nützlich beim
-  Einfrieren). Ein- und ausschaltbar in den Einstellungen, **Standard: aus**. Wird nur bei
-  Änderungen und in geringer Auflösung aktualisiert
+  Einfrieren; Rahmen in Cyan, solange eingefroren). Ein- und ausschaltbar in den Einstellungen,
+  **Standard: aus**. Wird nur bei Änderungen und in geringer Auflösung (320 px breit, höchstens
+  etwa dreimal pro Sekunde) aktualisiert. Ziehen verschiebt sie in eine andere Ecke
 - **Schwarz- und Weißbild:** Knöpfe im Popover der Präsentation; das Präsentationsfenster zeigt
   bis zum erneuten Tippen eine schwarze bzw. weiße Fläche. Die Bedienansicht zeigt den Zustand
-  deutlich an (wie beim Einfrieren)
+  deutlich an (gestrichelter Rahmen, Hinweis oben mit Knopf „Wieder zeigen“). Die Tasten B und „.“
+  frieren weiterhin ein (siehe offene Fragen)
 - **Lage der Zeichenleiste:** oben (Standard), unten, links oder rechts – einstellbar
 - **Seitendarstellung Hell/Dunkel/Wie Design:** Seiten können in der Bedienansicht dunkel
-  (Farben invertiert, Bilder abgeschwächt) gezeigt werden; „Wie Design“ folgt dem Design der
-  Oberfläche (3.10). Das Präsentationsfenster hat eine eigene Wahl im Popover (Standard: normal).
+  gezeigt werden (Helligkeit umgekehrt, Farbton bleibt: weißes Papier wird fast schwarz, schwarze
+  Schrift und schwarze Stiftstriche hell, rote bleiben rot); „Wie Design“ folgt dem Design der
+  Oberfläche (3.10). Textmarker bleiben in ihrer Farbe sichtbar. Bilder in der Seite lassen sich
+  im gerenderten Bild nicht von Text unterscheiden und erscheinen daher ebenfalls umgekehrt.
+  Das Präsentationsfenster hat eine eigene Wahl im Popover (Normal/Dunkel, Standard: Normal).
   Gespeichert wird immer das normale Erscheinungsbild
 
 ### 3.12 Formen, Auswahl, Vorlagen und Objekte (Etappe 9)
@@ -284,7 +301,9 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
 - ~~Hintergrundvorlagen für leere Seiten?~~ Entschieden: Lineatur, Millimeterpapier und zwei
   Koordinatensysteme kommen in Etappe 9 (siehe 3.12)
 - Schwarzbild per Taste: B und „.“ frieren derzeit ein (3.3). Sollen sie stattdessen das
-  Schwarzbild schalten (so meinen es Presenter-Fernbedienungen)? Klären in Etappe 8
+  Schwarzbild schalten (so meinen es Presenter-Fernbedienungen)? Das Schwarzbild gibt es seit 0.9.0 im Popover;
+  die Tastenbelegung bleibt vorerst beim Einfrieren, bis die Prüfung im Unterricht zeigt, ob eine
+  Fernbedienung benutzt wird
 - ~~Seiten zwischen zwei geöffneten PDFs kopieren?~~ Entschieden (01.12.2026): nicht nötig,
   nicht geplant
 - Standardobjekte: Reicht Handschrift auf den Objekten, oder wird auch getippter Text gebraucht

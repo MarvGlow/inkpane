@@ -68,7 +68,25 @@ export interface ToolSettings {
   pressure: PressureLevel;
   /** frei gewählte Stiftfarbe (fünfter Farbknopf) */
   customColor: string;
+  /** Stift-Speicherplätze in der Zeichenleiste (immer `PRESET_COUNT` Stück) */
+  presets: PenPreset[];
 }
+
+/** Ein Stift-Speicherplatz: Werkzeug, Farbe, Stärke (PDF-Punkte) und Druckstufe */
+export interface PenPreset {
+  tool: StrokeTool;
+  color: string;
+  size: number;
+  pressure: PressureLevel;
+}
+
+export const PRESET_COUNT = 3;
+
+export const DEFAULT_PRESETS: readonly PenPreset[] = [
+  { tool: 'pen', color: '#1a1a1a', size: 1, pressure: 'medium' },
+  { tool: 'pen', color: '#dc2626', size: 2, pressure: 'medium' },
+  { tool: 'highlighter', color: '#ffd400', size: 14, pressure: 'medium' },
+];
 
 export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   tool: 'pen',
@@ -81,6 +99,7 @@ export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   eraserMode: 'stroke',
   pressure: 'medium',
   customColor: '#7c3aed',
+  presets: DEFAULT_PRESETS.map((p) => ({ ...p })),
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -109,7 +128,56 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     eraserMode: r.eraserMode === 'partial' ? 'partial' : 'stroke',
     pressure: PRESSURE_LEVELS.some((l) => l.level === r.pressure) ? (r.pressure as PressureLevel) : d.pressure,
     customColor: color(r.customColor, d.customColor),
+    presets: Array.from({ length: PRESET_COUNT }, (_, i) => parsePreset(Array.isArray(r.presets) ? r.presets[i] : undefined) ?? { ...DEFAULT_PRESETS[i]! }),
   };
+}
+
+function parsePreset(raw: unknown): PenPreset | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (r.tool !== 'pen' && r.tool !== 'highlighter') return null;
+  const choices: readonly number[] = r.tool === 'pen' ? PEN_SIZE_CHOICES : HIGHLIGHTER_SIZE_CHOICES;
+  if (typeof r.color !== 'string' || !HEX.test(r.color) || !choices.includes(r.size as number)) return null;
+  const pressure = PRESSURE_LEVELS.some((l) => l.level === r.pressure) ? (r.pressure as PressureLevel) : 'medium';
+  return { tool: r.tool, color: r.color.toLowerCase(), size: r.size as number, pressure };
+}
+
+/** Aktuelle Einstellung als Speicherplatz; `null`, wenn weder Stift noch Textmarker gewählt ist. */
+export function presetFromSettings(settings: ToolSettings): PenPreset | null {
+  if (settings.tool !== 'pen' && settings.tool !== 'highlighter') return null;
+  const { color, width } = strokeStyle(settings, settings.tool);
+  return { tool: settings.tool, color: color.toLowerCase(), size: width, pressure: settings.pressure };
+}
+
+/**
+ * Änderung, die einen Speicherplatz wählt. Liegt seine Stärke nicht unter den drei
+ * Schnellwahl-Stärken, ersetzt sie die gerade gewählte Schnellwahl-Stärke.
+ */
+export function applyPreset(settings: ToolSettings, preset: PenPreset): Partial<ToolSettings> {
+  if (preset.tool === 'pen') {
+    const sizes = [...settings.penSizes];
+    let index = sizes.indexOf(preset.size);
+    if (index < 0) {
+      index = settings.penSize;
+      sizes[index] = preset.size;
+    }
+    const custom = PEN_COLORS.some((c) => c.value === preset.color) ? {} : { customColor: preset.color };
+    return { tool: 'pen', penColor: preset.color, penSizes: sizes, penSize: index, pressure: preset.pressure, ...custom };
+  }
+  const sizes = [...settings.highlighterSizes];
+  let index = sizes.indexOf(preset.size);
+  if (index < 0) {
+    index = settings.highlighterSize;
+    sizes[index] = preset.size;
+  }
+  return { tool: 'highlighter', highlighterColor: preset.color, highlighterSizes: sizes, highlighterSize: index };
+}
+
+/** Entspricht die aktuelle Einstellung dem Speicherplatz? (für die Anzeige „gewählt“) */
+export function presetActive(settings: ToolSettings, preset: PenPreset): boolean {
+  const current = presetFromSettings(settings);
+  if (!current || current.tool !== preset.tool || current.color !== preset.color.toLowerCase() || current.size !== preset.size) return false;
+  return preset.tool === 'highlighter' || current.pressure === preset.pressure;
 }
 
 /** Farbe und Grundbreite (PDF-Punkte) für ein Strichwerkzeug. */

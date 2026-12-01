@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 7 (Feinschliff) · 01.12.2026
+Stand: Etappe 8 (Bedienkomfort) · 01.12.2026
 
 ## Überblick
 
@@ -18,7 +18,9 @@ index.html ──► src/main.ts
                  │    ├─ app/ink-controls.ts   Zeichenleiste (Werkzeuge, Farben, Stärken, Rückgängig)
                  │    ├─ app/present-controls.ts  Präsentieren, Einfrieren, Einstellungen, Anzeige „eingefroren“
                  │    ├─ app/recovery-list.ts  leere Ansicht: nicht gespeicherte Änderungen
-                 │    ├─ app/page-menu.ts   Seitenmenü (duplizieren, leere Seite, verschieben, löschen)
+                 │    ├─ app/recent-list.ts    leere Ansicht: zuletzt geöffnet (save/recent.ts)
+                 │    ├─ app/present-preview.ts  Vorschaubild der Präsentation (ziehbar, Ecke)
+                 │    ├─ app/page-menu.ts   Seitenmenü (duplizieren, kopieren/einfügen, leere Seite, verschieben, löschen)
                  │    ├─ app/long-press.ts  langes Drücken mit Stift/Finger erkennen
                  │    ├─ app/browser-check.ts Hinweis, wenn nicht in Edge/Chromium (z. B. Firefox)
                  │    ├─ app/theme.ts       Design (Wie Windows / Hell / Dunkel), Farbe der Titelleiste
@@ -53,7 +55,7 @@ present.html ──► src/present/present-main.ts   Präsentationsfenster (eige
 | `src/ink/` | Strichmodell, Zeichenebenen, Stifteingabe, Werkzeuge, Verlauf, Stifttest |
 | `src/tabs/` | Geöffnete Dokumente als Tabs |
 | `src/present/` | Präsentationsfenster, Fensterkommunikation, Bildschirmwahl, Einfrieren |
-| `src/save/` | Speichern: Strichdaten-Format, PDF-Anmerkungen, Save-Worker (pdf-lib), Zwischenspeicher (IndexedDB) |
+| `src/save/` | Speichern: Strichdaten-Format, PDF-Anmerkungen, Save-Worker (pdf-lib), App-Datenbank (IndexedDB: Zwischenspeicher, zuletzt geöffnet, Kopien) |
 | `src/pwa/` | Offline-Cache, Updates |
 | `src/types/` | Typen für Browser-APIs, die in `lib.dom.d.ts` fehlen (File System Access) |
 | `src/styles/` | CSS (Systemschrift, helles und dunkles Design über `prefers-color-scheme`) |
@@ -412,9 +414,12 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 | → Präsentation | `ink` | alle Striche der gezeigten Seite |
 | → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
 | → Präsentation | `laser` | Laserpointer: neue Punkte in PDF-Punkten der Seite oder `null`, Farbe |
-| → Präsentation | `settings`, `forget`, `close` | Einpassen/Randfarbe, Tab geschlossen, Präsentation beenden |
+| → Präsentation | `settings`, `forget`, `close` | Einpassen/Randfarbe/Seitendarstellung, Tab geschlossen, Präsentation beenden |
+| → Präsentation | `blank` | Schwarz-/Weißbild (`none` \| `black` \| `white`) |
+| → Präsentation | `preview` | Vorschaubild ein/aus |
 | ← Präsentation | `hello`, `ping`, `bye` | bereit (Bedienansicht schickt dann den vollen Stand), alle 2 s, geschlossen |
 | ← Präsentation | `fullscreen`, `key` | Vollbild an/aus, weitergereichte Blättertaste |
+| ← Präsentation | `preview` | Vorschaubild (WebP-`Blob`, 320 px breit) und Bildschirmgröße |
 
 - `Presenter` hört auf den aktiven Tab: Seitenwechsel (`viewer.onChange`), Scrollen,
   `InkDocument.onContentChanged` (meldet auch stille Änderungen, z. B. den fertigen Strich) und
@@ -515,7 +520,7 @@ Verlauf, nicht „ungespeichert“).
 
 ### Zwischenspeichern (`recovery.ts`)
 
-- IndexedDB `inkpane`, Speicher `recovery`, Schlüssel `recoveryKey` (PDF.js-Fingerabdruck,
+- IndexedDB `inkpane` (`app-db.ts`, seit 0.9.0 Version 2), Speicher `recovery`, Schlüssel `recoveryKey` (PDF.js-Fingerabdruck,
   Name, Größe). Wert: Name, Zeit, Strichdaten, ggf. Seitenfolge (`pages`, nur wenn geändert;
   beim Laden geprüft), ggf. Datei-Handle.
 - Geschrieben 1,5 s nach der letzten Änderung, sofort bei `visibilitychange` (verdeckt) und
@@ -528,6 +533,93 @@ Verlauf, nicht „ungespeichert“).
   Mail-Anhang) heißt der Knopf „Datei suchen …“ und öffnet den Dateidialog; passt die gewählte
   Datei (gleicher Schlüssel), wird wiederhergestellt. Dasselbe, wenn der Handle nicht mehr
   gültig ist.
+
+## Bedienkomfort (Etappe 8)
+
+### App-Datenbank (`save/app-db.ts`)
+
+IndexedDB `inkpane`, Version 2, drei Speicher mit Schlüssel `key`: `recovery`
+(Zwischenspeicher), `recent` (zuletzt geöffnet) und `copies` (Original → Kopie). Inhalte von PDFs
+liegen nie darin, nur Verwaltungsdaten und Datei-Handles. Beim Erweitern von Version 1 auf 2
+muss jede andere offene Verbindung geschlossen werden; ein Fenster mit 0.8.x tut das nicht von
+selbst. Deshalb wartet `openDb` höchstens 2,5 s und gibt dann auf (Zwischenspeicher und Listen
+fehlen bis zum nächsten Versuch, Öffnen und Speichern von PDFs laufen weiter). Neue Verbindungen
+schließen sich bei `versionchange` selbst.
+
+### Zuletzt geöffnet (`save/recent.ts`, `app/recent-list.ts`)
+
+Nach jedem erfolgreichen Öffnen mit Datei-Handle merkt sich `rememberRecent` Name, Zeit,
+„Kopie?“ und Handle. `mergeRecent` (getestet) sortiert, entfernt dieselbe Datei
+(`isSameEntry`) und kürzt auf 10. Die leere Ansicht zeigt die Liste über der Liste „Nicht
+gespeicherte Änderungen“; Öffnen fragt bei Bedarf die Leseberechtigung nach
+(`requestPermission`, braucht den Klick als Nutzeraktion). `NotFoundError` ⇒ Eintrag weg.
+
+### Hinweis auf vorhandene Kopie (`save/copies.ts`)
+
+`DocumentPersistence.runSave` schreibt nach dem Speichern in eine Datei `{ key: recoveryKey des
+Originals, name, copy: Handle, saved }`; speichert man eine geöffnete Kopie, aktualisiert
+`touchCopy` nur das Datum. `Workspace.offerCopy` sucht beim Öffnen eines Originals den Eintrag.
+`copyState` prüft ohne Rückfrage, ob die Kopie noch da ist (nur mit vorhandener Berechtigung,
+sonst `unknown` ⇒ Hinweis trotzdem). Ist die Kopie schon in einem Tab offen, gibt es keinen
+Hinweis.
+
+### Seiten kopieren und einfügen
+
+`InkDocument.copyPages(from, to)` liefert einen `PageClip` (Herkunft und geklonte Striche, fester
+Stand). Der Workspace hält ihn je Tab (`OpenTab.clip`), das Seitenmenü bekommt die Anzahl im
+Kontext. `insertPages(index, clip)` legt neue Einträge mit neuen IDs an (auch die Striche) und
+fügt sie in einem `splice` ein: eine Strukturmeldung, ein Verlaufsschritt (Rückgängig entfernt
+genau diese IDs). Speichern und Zwischenspeicher sehen eingefügte PDF-Seiten wie Duplikate.
+
+### Springen
+
+`ViewControls`: Seitenfeld als `label.page-field` (Eingabe plus „/ 320“, ganzes Feld antippbar),
+`focusPageInput` für Strg+G. `Workspace.flashPage` blendet bei jedem Seitenwechsel des aktiven
+Tabs `.page-flash` für 1,1 s ein (nicht beim ersten Anzeigen).
+
+### Stift-Speicherplätze
+
+`ToolSettings.presets` (drei `PenPreset`: Werkzeug, Farbe, Stärke in pt, Druckstufe), mit den
+übrigen Werkzeugeinstellungen in `localStorage`. `applyPreset` setzt Werkzeug, Farbe, Druck und
+wählt die Stärke unter den Schnellwahl-Stärken; fehlt sie dort, ersetzt sie die gewählte. Ein
+Platz gilt als gewählt, wenn `presetActive` passt. Belegen per `onLongPress` (Stift/Finger
+450 ms, Maus Rechtsklick).
+
+### Präsentation: Schwarz-/Weißbild, Vorschau, dunkle Seiten
+
+- `Presenter.toggleBlank` schickt `blank`; das Präsentationsfenster legt `.present-blank` über
+  alles (auch den Laser), Seite und Striche bleiben dahinter aktuell. Bei `hello` wird der
+  Zustand erneut geschickt, beim Beenden zurückgesetzt. Die Bedienansicht zeigt einen
+  gestrichelten Rahmen (`--blank`) und einen Hinweis mit „Wieder zeigen“.
+- Vorschau: `Presenter.setPreview` (Einstellung) schickt `preview`. Das Präsentationsfenster
+  setzt nach jeder sichtbaren Änderung (Seite, Ausschnitt, Striche, entstehender Strich,
+  Einstellungen, Schwarzbild) gebündelt – höchstens alle 300 ms – ein kleines Bild zusammen:
+  Randfarbe, Seitenbild (ggf. mit Filter), scharfer Ausschnitt, Zeichenebenen (Textmarker
+  multiplizierend bzw. aufhellend) – und schickt es als WebP-`Blob`. Die Bedienansicht zeigt es
+  per Objekt-URL in `.present-preview` (alte URL wird freigegeben). Eingefroren schickt die
+  Bedienansicht nichts, das Bild bleibt also stehen; der Rahmen wird cyan. Ziehen mit Pointer
+  Events, beim Loslassen rastet es in der nächsten Ecke ein (`nearestCorner`, gemerkt).
+- `PresentSettings.pageTheme` (Normal/Dunkel) gilt nur im Präsentationsfenster.
+
+### Lage der Zeichenleiste
+
+`#app` ist eine Flex-Spalte (vorher Grid mit fester Zeilenzahl). `Workspace.applyInkbarPosition`
+hängt `.inkbar-host` um: vor die Tab-Leiste (oben), hinter die Arbeitsfläche (unten) oder als
+erstes bzw. letztes Kind in die Arbeitsfläche (links/rechts) und setzt `#app[data-inkbar]`. Senkrecht
+brechen die Gruppen zweispaltig um. `placeBesideAnchor` legt das Stärke-Popover unter, über,
+rechts oder links neben den Knopf.
+
+### Seiten dunkel (`ink/page-theme.ts`)
+
+`Workspace.applyPageTheme` setzt `.pages-dark` an der Arbeitsfläche (bei „Wie Design“ nach
+`resolveTheme`, auch bei Änderung der Windows-Einstellung). Gefiltert
+(`invert(0.9) hue-rotate(180deg)`) werden nur `.page-canvas`, `.page-detail` und die Miniaturen.
+Die Zeichenebenen bekommen **keinen** Filter: Ein Filter auf dem Live-Canvas
+(`desynchronized`) könnte dessen Low-Latency-Weg abschalten. Stattdessen zeichnet
+`PageInkLayer` Stiftstriche in `darkInkColor` (dieselbe Rechnung wie der Filter) und wird bei
+Umschalten neu gezeichnet (`InkOverlay.setDark`). Textmarker behalten die Farbe und mischen mit
+`screen` statt `multiply` (auf dunklem Grund wäre Multiplizieren unsichtbar). Gespeichert wird
+nie etwas davon.
 
 ## Auslieferung
 
@@ -544,7 +636,8 @@ jedem Push auf `main`), siehe `decisions/002-github-pages.md`. Vite baut zwei Se
   Erscheinungsbild, Schreiben/Entfernen der Anmerkungen und des Anhangs mit pdf-lib,
   „ungespeichert“-Zustand, Seitenoperationen mit Rückgängig, Muster leerer Seiten, Ziel beim
   Ziehen, Speichern mit neuer Seitenfolge inklusive geerbter Drehung und Entfernen gelöschter
-  Seiten).
+  Seiten; seit Etappe 8 Kopieren/Einfügen von Seiten, Stift-Speicherplätze, „Zuletzt geöffnet“,
+  Lage der Popover, Ecke der Vorschau, Farben für dunkle Seiten).
 - Speichern im Claude-Browser: `showSaveFilePicker` wird durch eine Datei im Origin Private
   File System ersetzt; die Kopie lässt sich im PDF-Viewer von Chromium (wie Edge) ansehen.
 - Präsentieren im Claude-Browser: Der Browser-Bereich kann keine Popups öffnen. Geprüft wird mit

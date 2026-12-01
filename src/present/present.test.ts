@@ -62,8 +62,11 @@ describe('Einstellungen', () => {
     const store = new Map<string, string>();
     const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
     expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);
-    saveSettings({ fit: 'width', border: '#ffffff' }, storage);
-    expect(loadSettings(storage)).toEqual({ fit: 'width', border: '#ffffff' });
+    saveSettings({ fit: 'width', border: '#ffffff', pageTheme: 'dark' }, storage);
+    expect(loadSettings(storage)).toEqual({ fit: 'width', border: '#ffffff', pageTheme: 'dark' });
+    // Ältere gespeicherte Einstellungen (vor Etappe 8) ohne Seitendarstellung: normal
+    store.set('inkpane.present', JSON.stringify({ fit: 'view', border: '#000000' }));
+    expect(loadSettings(storage)).toEqual({ fit: 'view', border: '#000000', pageTheme: 'normal' });
     store.set('inkpane.present', JSON.stringify({ fit: 'quer', border: 'red' }));
     expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);
     store.set('inkpane.present', '{kaputt');

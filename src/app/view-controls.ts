@@ -42,9 +42,11 @@ export class ViewControls {
     this.pageInput = h('input', {
       type: 'text',
       inputmode: 'numeric',
-      class: 'page-input',
-      'aria-label': 'Seitenzahl',
+      class: 'page-input page-jump',
+      'aria-label': 'Seitenzahl – antippen, Zahl eintippen und Eingabe drücken (Strg+G)',
+      title: 'Zu Seite springen: antippen, Zahl eintippen, Eingabe (Strg+G)',
       autocomplete: 'off',
+      enterkeyhint: 'go',
     });
     const commit = (): void => {
       const value = Number.parseInt(this.pageInput.value, 10);
@@ -73,7 +75,14 @@ export class ViewControls {
       'div',
       { class: 'view-controls' },
       this.sidebarButton,
-      h('div', { class: 'control-group' }, this.prevButton, this.pageInput, this.pageCount, this.nextButton),
+      h(
+        'div',
+        { class: 'control-group' },
+        this.prevButton,
+        // Ganzes Feld antippbar: „12 / 320“ – die Zahl lässt sich direkt überschreiben
+        h('label', { class: 'page-field' }, this.pageInput, this.pageCount),
+        this.nextButton,
+      ),
       h(
         'div',
         { class: 'control-group' },
@@ -84,6 +93,13 @@ export class ViewControls {
         this.fitPageButton,
       ),
     );
+  }
+
+  /** Seitenfeld zum Eintippen fokussieren (Strg+G). */
+  focusPageInput(): void {
+    if (this.element.hidden) return;
+    this.pageInput.focus();
+    this.pageInput.select();
   }
 
   update(state: ViewState | null, sidebarOpen: boolean): void {

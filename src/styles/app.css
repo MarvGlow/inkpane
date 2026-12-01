@@ -13,6 +13,7 @@
   --warn: #f59e0b;
   --error: #ef4444;
   --freeze: #22d3ee; /* eingefrorene Präsentation */
+  --blank: #c4b5fd; /* Schwarz-/Weißbild der Präsentation */
   --radius: 10px;
   --touch: 48px; /* Mindestgröße für Stift- und Fingerziele */
   --btn: 40px; /* Knöpfe in Werkzeug- und Tab-Leiste */
@@ -73,14 +74,20 @@ body {
   touch-action: pan-x pan-y;
 }
 
+/* Spalte: Werkzeugleiste, (Hinweis), Zeichenleiste, Tabs, Arbeitsfläche, Statusleiste. Die
+   Zeichenleiste kann auch unter der Arbeitsfläche oder links/rechts in ihr liegen (Einstellungen). */
 #app {
-  display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
-#app.has-browser-notice {
-  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+#app > * {
+  flex: none;
+}
+
+#app > .workspace {
+  flex: 1 1 0;
 }
 
 /* Hinweis, wenn Inkpane nicht in Edge läuft (app/browser-check.ts) */
@@ -382,11 +389,64 @@ body {
   user-select: text;
 }
 
-.page-count {
-  min-width: 3.5em;
-  padding: 0 6px 0 4px;
-  color: var(--text-muted);
+/* Seitenfeld „12 / 320“: groß und deutlich als antippbar erkennbar (Etappe 8) */
+.page-field {
+  display: inline-flex;
+  align-items: center;
+  height: var(--btn);
+  padding: 0 10px 0 3px;
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: text;
+}
+
+.page-field .page-jump {
+  width: 3.2em;
+  height: calc(var(--btn) - 8px);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 1.1rem;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+
+.page-field .page-jump:focus {
+  outline: 2px solid var(--accent);
+  background: var(--surface-2);
+}
+
+.page-count {
+  min-width: 3.2em;
+  padding: 0 0 0 2px;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kurz eingeblendete Seitenzahl beim Blättern und Scrollen */
+.page-flash {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 6;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.82);
+  color: #f1f5f9;
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.page-flash.visible {
+  opacity: 1;
+  transition-duration: 0.08s;
 }
 
 .zoom-label {
@@ -420,6 +480,109 @@ body {
   width: 1px;
   height: 28px;
   background: var(--border);
+}
+
+/* Stift-Speicherplätze: Werkzeug-Symbol, Farbpunkt (Größe nach Stärke) mit Ring, damit auch
+   Schwarz auf dunklem Design sichtbar ist */
+.preset-btn {
+  position: relative;
+}
+
+.preset-icon {
+  display: grid;
+  place-items: center;
+  translate: -4px -3px;
+}
+
+.preset-icon .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.preset-dot {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  border-radius: 50%;
+  background: var(--preset-color);
+  box-shadow:
+    0 0 0 1.5px var(--surface),
+    0 0 0 2.5px var(--text-muted);
+}
+
+.preset-btn[data-tool='highlighter'] .preset-dot {
+  border-radius: 2px;
+}
+
+.preset-btn.held {
+  outline: 2px solid var(--accent);
+}
+
+/* Zeichenleiste unten */
+#app[data-inkbar='bottom'] .inkbar {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+
+/* Zeichenleiste links bzw. rechts: senkrecht in der Arbeitsfläche, Gruppen umbrechen */
+#app[data-inkbar='left'] .inkbar-host,
+#app[data-inkbar='right'] .inkbar-host {
+  display: flex;
+  flex: none;
+  min-height: 0;
+}
+
+#app[data-inkbar='left'] .inkbar,
+#app[data-inkbar='right'] .inkbar {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: calc(2 * var(--btn) + 22px);
+  min-height: 0;
+  padding: 8px 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-bottom: 0;
+}
+
+#app[data-inkbar='left'] .inkbar {
+  border-right: 1px solid var(--border);
+}
+
+#app[data-inkbar='right'] .inkbar {
+  border-left: 1px solid var(--border);
+}
+
+#app[data-inkbar='left'] .inkbar .control-group,
+#app[data-inkbar='right'] .inkbar .control-group {
+  flex-wrap: wrap;
+  justify-content: center;
+  width: calc(2 * var(--btn) + 4px);
+}
+
+#app[data-inkbar='left'] .inkbar .separator,
+#app[data-inkbar='right'] .inkbar .separator {
+  width: 28px;
+  height: 1px;
+}
+
+#app[data-inkbar='left'] .inkbar .segmented,
+#app[data-inkbar='right'] .inkbar .segmented {
+  flex-direction: column;
+}
+
+#app[data-inkbar='left'] .inkbar .segmented .segment,
+#app[data-inkbar='right'] .inkbar .segmented .segment {
+  width: 100%;
+  min-height: var(--btn);
+  padding: 4px;
+  font-size: 0.8rem;
+  border-left: 0;
+}
+
+#app[data-inkbar='left'] .inkbar .segment + .segment,
+#app[data-inkbar='right'] .inkbar .segment + .segment {
+  border-top: 1px solid var(--border);
 }
 
 .swatches {
@@ -827,6 +990,23 @@ body {
   mix-blend-mode: multiply;
 }
 
+/* Seiten dunkel (Einstellungen → Seiten): nur die gerenderten Seiten werden gefiltert, die
+   Zeichenebenen zeichnen selbst in umgerechneter Farbe (ink/page-theme.ts) – ein Filter auf dem
+   Low-Latency-Canvas könnte die Stiftlatenz verschlechtern */
+.pages-dark .page {
+  background: #1a1a1a;
+}
+
+.pages-dark .page-canvas,
+.pages-dark .page-detail,
+.pages-dark .thumb-canvas {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+.pages-dark .ink-highlight {
+  mix-blend-mode: screen;
+}
+
 /* ── Stifttest (Systemprüfung) ─────────────────────────────────────────── */
 
 .pen-test {
@@ -998,6 +1178,86 @@ body {
   pointer-events: none;
 }
 
+/* Zuletzt geöffnet (leere Ansicht) */
+.recent {
+  margin: 0 0 24px;
+  padding: 0 8px 6px 16px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.recent h3 {
+  margin: 12px 0 4px;
+  font-size: 1rem;
+}
+
+.recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recent li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.recent-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-open .icon {
+  color: var(--accent);
+}
+
+.recent-open:hover .recent-name {
+  text-decoration: underline;
+}
+
+.recent-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.recent-time {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.recent-remove .icon {
+  width: 18px;
+  height: 18px;
+}
+
 .recovery {
   margin: 0 0 24px;
   padding: 0 16px 8px;
@@ -1102,14 +1362,108 @@ body {
   pointer-events: none;
 }
 
-.freeze-badge {
+/* Hinweise „eingefroren“ und „Schwarz-/Weißbild“ oben mittig */
+.present-badges {
   position: absolute;
   top: 10px;
   left: 50%;
   z-index: 21;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   max-width: calc(100% - 32px);
-  overflow: hidden;
   transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Schwarz- bzw. Weißbild: gestrichelter Rahmen in eigener Farbe */
+.workspace.blanked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border: 4px dashed var(--blank);
+  pointer-events: none;
+}
+
+.freeze-badge.blank-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 6px;
+  background: var(--blank);
+  color: #1e1033;
+  pointer-events: auto;
+}
+
+.badge-action {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+  color: #1e1033;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Vorschau der Präsentation: kleines Bild in einer Ecke, ziehbar */
+.present-preview {
+  position: absolute;
+  z-index: 15;
+  width: 240px;
+  max-width: 40%;
+  overflow: hidden;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: #000;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  touch-action: none;
+  cursor: grab;
+}
+
+.present-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.present-preview.frozen {
+  border-color: var(--freeze);
+}
+
+.present-preview.dragging {
+  opacity: 0.85;
+  cursor: grabbing;
+}
+
+.present-preview[data-corner='top-left'] {
+  top: 16px;
+  left: 16px;
+}
+
+.present-preview[data-corner='top-right'] {
+  top: 16px;
+  right: 16px;
+}
+
+.present-preview[data-corner='bottom-left'] {
+  bottom: 16px;
+  left: 16px;
+}
+
+.present-preview[data-corner='bottom-right'] {
+  right: 16px;
+  bottom: 16px;
+}
+
+.freeze-badge {
+  max-width: 100%;
+  overflow: hidden;
   padding: 6px 14px;
   border-radius: 999px;
   background: var(--freeze);
@@ -1166,6 +1520,31 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   margin-top: 10px;
+}
+
+/* Mehrere Seiten kopieren: „Seiten [3] bis [7] Kopieren“ */
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 6px 10px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.range-row .range-input {
+  flex: none;
+  width: 3em;
+  height: var(--btn);
+}
+
+.range-row .btn {
+  min-height: var(--btn);
+  margin-left: auto;
+}
+
+.paste-section .menu-row {
+  margin-top: 0;
 }
 
 .blank-options {
@@ -1342,6 +1721,18 @@ body {
 }
 
 .setting-check .hint {
+  font-size: 0.85rem;
+}
+
+.setting-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.setting-stack .hint {
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 

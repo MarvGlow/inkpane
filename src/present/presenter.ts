@@ -12,6 +12,7 @@ import {
   scrollFocus,
   visibleRegion,
   FIT_MODES,
+  type BlankMode,
   type FromPresentation,
   type PresentSettings,
   type Region,
@@ -38,7 +39,12 @@ export interface PresenterState {
   frozenLabel: string | null;
   fullscreen: boolean;
   settings: PresentSettings;
+  /** Schwarz- bzw. Weißbild aktiv? */
+  blank: BlankMode;
 }
+
+/** Vorschaubild der Präsentation (`null`: keins, z. B. Präsentation beendet) */
+export type PreviewListener = (preview: { url: string; width: number; height: number } | null) => void;
 
 export interface PresenterEvents {
   /** Hinweis für die Bedienansicht */
@@ -87,6 +93,10 @@ export class Presenter {
   private laserFrame = 0;
   private laserTimer = 0;
   private readonly listeners = new Set<(state: PresenterState) => void>();
+  private blank: BlankMode = 'none';
+  private previewOn = false;
+  private previewUrl: string | null = null;
+  private readonly previewListeners = new Set<PreviewListener>();
 
   constructor(private readonly events: PresenterEvents) {
     // Schließt die Bedienansicht, schließt sich auch das Präsentationsfenster
@@ -105,6 +115,7 @@ export class Presenter {
       frozenLabel,
       fullscreen: this.fullscreen,
       settings: { ...this.settings },
+      blank: this.blank,
     };
   }
 
@@ -166,6 +177,30 @@ export class Presenter {
       if (view) this.post({ type: 'live', docId: view.docId, pageId: view.pageId, stroke: null });
     }
     this.emit();
+  }
+
+  /**
+   * Schwarz- bzw. Weißbild ein; erneutes Tippen (gleicher Modus) schaltet es wieder aus. Das
+   * Präsentationsfenster behält dahinter seinen Stand und zeigt ihn danach sofort wieder.
+   */
+  toggleBlank(mode: Exclude<BlankMode, 'none'>): void {
+    if (this.status !== 'on') return;
+    this.blank = this.blank === mode ? 'none' : mode;
+    this.post({ type: 'blank', mode: this.blank });
+    this.emit();
+  }
+
+  /** Vorschaubild ein/aus (Einstellung „Vorschau der Präsentation“). */
+  setPreview(on: boolean): void {
+    if (on === this.previewOn) return;
+    this.previewOn = on;
+    this.post({ type: 'preview', on });
+    if (!on) this.dropPreview();
+  }
+
+  onPreview(listener: PreviewListener): () => void {
+    this.previewListeners.add(listener);
+    return () => this.previewListeners.delete(listener);
   }
 
   /** Nächster Einpassmodus (Ganze Seite → Breite → Ausschnitt → …), für das Tastenkürzel. */
@@ -272,6 +307,8 @@ export class Presenter {
         this.sentDocs.clear();
         this.setStatus('on');
         this.post({ type: 'settings', settings: this.settings });
+        this.post({ type: 'blank', mode: this.blank });
+        this.post({ type: 'preview', on: this.previewOn });
         if (this.frozen) {
           this.sendSnapshot();
         } else {
@@ -294,6 +331,12 @@ export class Presenter {
       case 'key':
         this.events.key(message.key);
         break;
+      case 'preview':
+        if (!this.previewOn) break;
+        this.dropPreview(false);
+        this.previewUrl = URL.createObjectURL(message.image);
+        for (const listener of this.previewListeners) listener({ url: this.previewUrl, width: message.width, height: message.height });
+        break;
       case 'ping':
         break;
     }
@@ -315,9 +358,18 @@ export class Presenter {
     this.frozen = false;
     this.snapshot = null;
     this.fullscreen = false;
+    this.blank = 'none';
+    this.dropPreview();
     this.sentDocs.clear();
     this.lastView = undefined;
     this.setStatus('off');
+  }
+
+  /** Altes Vorschaubild freigeben; `notify`: auch melden, dass keins mehr da ist. */
+  private dropPreview(notify = true): void {
+    if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
+    this.previewUrl = null;
+    if (notify) for (const listener of this.previewListeners) listener(null);
   }
 
   private setStatus(status: PresentStatus): void {

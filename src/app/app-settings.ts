@@ -15,6 +15,25 @@ export const LASER_COLORS: readonly LaserColor[] = [
   { value: '#ff2bd6', label: 'Magenta' },
 ];
 
+/** Lage der Zeichenleiste */
+export type InkbarPosition = 'top' | 'bottom' | 'left' | 'right';
+
+export const INKBAR_POSITIONS: readonly { value: InkbarPosition; label: string }[] = [
+  { value: 'top', label: 'Oben' },
+  { value: 'bottom', label: 'Unten' },
+  { value: 'left', label: 'Links' },
+  { value: 'right', label: 'Rechts' },
+];
+
+/** Darstellung der Seiten in der Bedienansicht: normal, dunkel (invertiert) oder wie das Design */
+export type PageTheme = 'light' | 'dark' | 'theme';
+
+export const PAGE_THEMES: readonly { value: PageTheme; label: string }[] = [
+  { value: 'light', label: 'Hell' },
+  { value: 'dark', label: 'Dunkel' },
+  { value: 'theme', label: 'Wie Design' },
+];
+
 /** Allgemeine Einstellungen (Dialog „Einstellungen“), lokal gemerkt. */
 export interface AppSettings {
   /** Schritte für Rückgängig je Dokument (10–50) */
@@ -25,6 +44,10 @@ export interface AppSettings {
   laserColor: string;
   /** Design der Bedienansicht */
   theme: Theme;
+  /** Kleines Vorschaubild der Präsentation in der Bedienansicht */
+  presentPreview: boolean;
+  inkbarPosition: InkbarPosition;
+  pageTheme: PageTheme;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -33,6 +56,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   barrel: 'eraser',
   laserColor: LASER_COLORS[0]!.value,
   theme: 'system',
+  presentPreview: false,
+  inkbarPosition: 'top',
+  pageTheme: 'light',
 };
 
 /** Liest gespeicherte Einstellungen tolerant ein; Unbekanntes fällt auf den Standard zurück. */
@@ -46,6 +72,9 @@ export function parseAppSettings(raw: unknown): AppSettings {
     barrel: r.barrel === 'laser' || r.barrel === 'none' ? r.barrel : 'eraser',
     laserColor: LASER_COLORS.some((c) => c.value === r.laserColor) ? (r.laserColor as string) : d.laserColor,
     theme: parseTheme(r.theme),
+    presentPreview: r.presentPreview === true,
+    inkbarPosition: INKBAR_POSITIONS.some((p) => p.value === r.inkbarPosition) ? (r.inkbarPosition as InkbarPosition) : d.inkbarPosition,
+    pageTheme: PAGE_THEMES.some((p) => p.value === r.pageTheme) ? (r.pageTheme as PageTheme) : d.pageTheme,
   };
 }
 

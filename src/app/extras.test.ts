@@ -14,6 +14,7 @@ describe('Einstellungen (Etappe 6)', () => {
       historyLimit: 50,
     });
     expect(parseAppSettings({ historyLimit: 30, fingerDraw: true, barrel: 'laser', laserColor: '#22e05a' })).toEqual({
+      ...DEFAULT_APP_SETTINGS,
       historyLimit: 30,
       fingerDraw: true,
       barrel: 'laser',

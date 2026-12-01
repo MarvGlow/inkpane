@@ -18,6 +18,11 @@ interface PageEntry {
   strokes: Stroke[];
 }
 
+/** Kopierte Seiten („Seite kopieren“): Herkunft und Striche, unabhängig von der Seitenfolge. */
+export interface PageClip {
+  readonly pages: readonly { readonly source: PageSource; readonly strokes: readonly Stroke[] }[];
+}
+
 /** Meldung nach einer Änderung der Seitenfolge: `focus` ist die Seite, die gezeigt werden soll. */
 export interface StructureChange {
   focus: number;
@@ -138,6 +143,47 @@ export class InkDocument {
   insertPage(index: number, source: PageSource): boolean {
     if (index < 0 || index > this.entries.length) return false;
     this.insertEntryStep(index, { id: nextPageId++, source, strokes: [] });
+    return true;
+  }
+
+  /**
+   * Kopiert die Seiten `from`…`to` (Positionen, beide eingeschlossen) samt Zeichnungen. Die Kopie
+   * ist ein fester Stand: Spätere Änderungen an den Seiten ändern sie nicht.
+   */
+  copyPages(from: number, to: number): PageClip | null {
+    const first = Math.max(0, Math.min(from, to));
+    const last = Math.min(this.entries.length - 1, Math.max(from, to));
+    if (first > last) return null;
+    return {
+      pages: this.entries.slice(first, last + 1).map((e) => ({ source: e.source, strokes: e.strokes.map(cloneStroke) })),
+    };
+  }
+
+  /**
+   * Fügt kopierte Seiten an Position `index` ein (ein Schritt für Rückgängig, auch bei mehreren
+   * Seiten). Jedes Einfügen erzeugt neue Seiten und Striche; dieselbe Kopie lässt sich mehrfach
+   * einfügen.
+   */
+  insertPages(index: number, clip: PageClip): boolean {
+    if (index < 0 || index > this.entries.length || clip.pages.length === 0) return false;
+    const added: PageEntry[] = clip.pages.map((p) => ({ id: nextPageId++, source: p.source, strokes: p.strokes.map(cloneStroke) }));
+    const ids = new Set(added.map((e) => e.id));
+    const insert = (): void => {
+      const at = Math.max(0, Math.min(this.entries.length, index));
+      this.entries.splice(at, 0, ...added);
+      for (const entry of added) this.count += entry.strokes.length;
+      this.structureChanged(at);
+    };
+    const remove = (): void => {
+      const before = this.entries.length;
+      this.entries = this.entries.filter((e) => !ids.has(e.id));
+      if (this.entries.length === before) return;
+      for (const entry of added) this.count -= entry.strokes.length;
+      this.structureChanged(Math.max(0, Math.min(index, this.entries.length - 1)));
+    };
+    insert();
+    this.history.push({ undo: remove, redo: insert });
+    this.emitState();
     return true;
   }
 

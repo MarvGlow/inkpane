@@ -17,7 +17,7 @@ if (!session) {
 } else {
   const channel = new BroadcastChannel(channelName(session));
   const post = (message: FromPresentation): void => channel.postMessage(message);
-  const view = new PresentationView(stage);
+  const view = new PresentationView(stage, (image, width, height) => post({ type: 'preview', image, width, height }));
 
   channel.onmessage = (event: MessageEvent<ToPresentation>) => {
     if (event.data.type === 'close') {

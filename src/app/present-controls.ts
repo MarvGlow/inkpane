@@ -19,6 +19,10 @@ export class PresentControls {
   private readonly fullscreenNote: HTMLParagraphElement;
   private readonly fitHint: HTMLParagraphElement;
   private readonly badge: HTMLDivElement;
+  private readonly blankButtons: Map<'black' | 'white', HTMLButtonElement>;
+  private readonly pageThemeButtons: Map<'normal' | 'dark', HTMLButtonElement>;
+  private readonly blankBadge: HTMLDivElement;
+  private readonly blankBadgeText: HTMLSpanElement;
 
   constructor(
     presenter: Presenter,
@@ -70,6 +74,31 @@ export class PresentControls {
       button.addEventListener('click', () => presenter.setSettings({ border: value }));
       return button;
     });
+    // Schwarz- und Weißbild: bis zum erneuten Tippen nur eine schwarze bzw. weiße Fläche
+    this.blankButtons = new Map(
+      (
+        [
+          ['black', 'Schwarzbild'],
+          ['white', 'Weißbild'],
+        ] as const
+      ).map(([mode, label]) => {
+        const button = h('button', { type: 'button', class: 'segment' }, label);
+        button.addEventListener('click', () => presenter.toggleBlank(mode));
+        return [mode, button];
+      }),
+    );
+    this.pageThemeButtons = new Map(
+      (
+        [
+          ['normal', 'Normal'],
+          ['dark', 'Dunkel'],
+        ] as const
+      ).map(([pageTheme, label]) => {
+        const button = h('button', { type: 'button', class: 'segment' }, label);
+        button.addEventListener('click', () => presenter.setSettings({ pageTheme }));
+        return [pageTheme, button];
+      }),
+    );
     this.fullscreenNote = h('p', { class: 'popover-hint' });
     this.fitHint = h('p', { class: 'popover-hint' });
     const panel = h(
@@ -80,6 +109,11 @@ export class PresentControls {
       this.fitHint,
       h('div', { class: 'popover-title popover-section' }, 'Freie Ränder'),
       h('div', { class: 'control-group swatches border-swatches', role: 'group', 'aria-label': 'Randfarbe' }, ...this.borderButtons),
+      h('div', { class: 'popover-title popover-section' }, 'Seiten im Präsentationsfenster'),
+      h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Seitendarstellung der Präsentation' }, ...this.pageThemeButtons.values()),
+      h('div', { class: 'popover-title popover-section' }, 'Bild ausblenden'),
+      h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Schwarz- oder Weißbild' }, ...this.blankButtons.values()),
+      h('p', { class: 'popover-hint' }, 'Zeigt bis zum erneuten Tippen nur eine schwarze bzw. weiße Fläche.'),
       this.fullscreenNote,
     );
     const settingsButton = h(
@@ -104,7 +138,14 @@ export class PresentControls {
     });
 
     this.badge = h('div', { class: 'freeze-badge', hidden: true, role: 'status' });
-    workspace.append(this.badge);
+    this.blankBadgeText = h('span', {});
+    const unblank = h('button', { type: 'button', class: 'badge-action' }, 'Wieder zeigen');
+    unblank.addEventListener('click', () => {
+      const mode = presenter.state.blank;
+      if (mode !== 'none') presenter.toggleBlank(mode);
+    });
+    this.blankBadge = h('div', { class: 'freeze-badge blank-badge', hidden: true, role: 'status' }, this.blankBadgeText, unblank);
+    workspace.append(h('div', { class: 'present-badges' }, this.blankBadge, this.badge));
 
     presenter.onChange((state) => this.update(state));
     this.update(presenter.state);
@@ -141,6 +182,16 @@ export class PresentControls {
       : state.fullscreen
         ? 'Präsentationsfenster im Vollbild.'
         : 'Noch kein Vollbild: im Präsentationsfenster einmal tippen oder klicken (oder F11).';
+
+    for (const [mode, button] of this.blankButtons) {
+      button.setAttribute('aria-pressed', String(state.blank === mode));
+      button.disabled = !presenting;
+    }
+    for (const [pageTheme, button] of this.pageThemeButtons) button.setAttribute('aria-pressed', String(state.settings.pageTheme === pageTheme));
+    const blank = presenting && state.blank !== 'none';
+    this.workspace.classList.toggle('blanked', blank);
+    this.blankBadge.hidden = !blank;
+    this.blankBadgeText.textContent = state.blank === 'white' ? 'Weißbild – Präsentation zeigt eine weiße Fläche' : 'Schwarzbild – Präsentation zeigt eine schwarze Fläche';
 
     this.workspace.classList.toggle('frozen', state.frozen);
     this.badge.hidden = !state.frozen;

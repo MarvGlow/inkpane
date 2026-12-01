@@ -3,6 +3,36 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.9.0] – 01.12.2026 – Etappe 8: Bedienkomfort
+
+### Hinzugefügt
+
+- **Zuletzt geöffnet** in der leeren Ansicht: bis zu 10 PDFs mit Name und Datum, Kopien markiert,
+  ein Tipp öffnet sie wieder, × entfernt einen Eintrag (die Datei bleibt)
+- **Hinweis auf vorhandene Kopie:** Öffnet man ein Original, zu dem Inkpane schon eine Kopie mit
+  Zeichnungen gespeichert hat, fragt ein Hinweis „Kopie öffnen / Original zeigen“
+- **Seite kopieren und einfügen** im Seitenmenü: eine Seite oder „Seiten … bis …“, eingefügt
+  davor oder dahinter, mit Zeichnungen und als ein Schritt für Rückgängig – z. B. Seite 3 hinter
+  Seite 100, ohne lange zu ziehen. Gilt innerhalb eines Dokuments
+- **Springen zu Seiten:** größeres, umrandetes Seitenfeld „12 / 320“ (ganzes Feld antippbar),
+  Strg+G, kurz eingeblendete Seitenzahl beim Blättern und Scrollen
+- **Drei Stift-Speicherplätze** in der Zeichenleiste: Antippen wählt Werkzeug, Farbe, Stärke und
+  Druckstufe; langes Drücken (bzw. Rechtsklick) belegt den Platz mit der aktuellen Einstellung
+- **Vorschau der Präsentation:** kleines, verschiebbares Bild in einer Ecke, das zeigt, was der
+  externe Bildschirm zeigt (Einstellungen, Standard aus)
+- **Schwarz- und Weißbild** im Popover der Präsentation, mit gestricheltem Rahmen und Knopf
+  „Wieder zeigen“ in der Bedienansicht
+- **Lage der Zeichenleiste:** oben, unten, links oder rechts (Einstellungen)
+- **Seiten dunkel darstellen:** Hell / Dunkel / Wie Design für die Bedienansicht, Normal /
+  Dunkel getrennt für das Präsentationsfenster; gespeichert wird immer das normale Aussehen
+
+### Geändert
+
+- Lokale App-Datenbank auf Version 2 (neue Bereiche für „Zuletzt geöffnet“ und Kopien). Antwortet
+  sie nicht (z. B. noch ein Fenster mit älterer Version offen), öffnen PDFs trotzdem nach
+  höchstens 2,5 s – nur Zwischenspeicher und Listen fehlen dann bis zum nächsten Start
+- Hinweise können mehrere Knöpfe haben
+
 ## [0.8.1] – 01.12.2026
 
 ### Behoben

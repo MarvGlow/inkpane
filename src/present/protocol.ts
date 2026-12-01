@@ -16,13 +16,23 @@ export type FitMode = 'page' | 'width' | 'view';
 
 export const FIT_MODES: readonly FitMode[] = ['page', 'width', 'view'];
 
+/** Seitendarstellung im Präsentationsfenster: normal oder dunkel (Farben umgekehrt) */
+export type PresentPageTheme = 'normal' | 'dark';
+
 export interface PresentSettings {
   fit: FitMode;
   /** Farbe der freien Ränder (CSS-Farbe) */
   border: string;
+  pageTheme: PresentPageTheme;
 }
 
-export const DEFAULT_SETTINGS: PresentSettings = { fit: 'page', border: '#000000' };
+export const DEFAULT_SETTINGS: PresentSettings = { fit: 'page', border: '#000000', pageTheme: 'normal' };
+
+/** Schwarz- bzw. Weißbild: Das Präsentationsfenster zeigt nur eine schwarze bzw. weiße Fläche */
+export type BlankMode = 'none' | 'black' | 'white';
+
+/** Breite des Vorschaubilds der Präsentation (Bildpunkte) */
+export const PREVIEW_WIDTH = 320;
 
 export const BORDER_COLORS: readonly { value: string; label: string }[] = [
   { value: '#000000', label: 'Schwarz' },
@@ -64,6 +74,9 @@ export type ToPresentation =
   /** Laserpointer: neue Punkte in PDF-Punkten der Seite (ältester zuerst) oder `null` (ausblenden) */
   | { type: 'laser'; docId: string; pageId: number; points: { x: number; y: number }[] | null; color: string }
   | { type: 'settings'; settings: PresentSettings }
+  | { type: 'blank'; mode: BlankMode }
+  /** Vorschaubild für die Bedienansicht ein/aus */
+  | { type: 'preview'; on: boolean }
   | { type: 'close' };
 
 export type FromPresentation =
@@ -72,7 +85,9 @@ export type FromPresentation =
   | { type: 'bye' }
   | { type: 'fullscreen'; on: boolean }
   /** Blättertaste im Präsentationsfenster (z. B. Presenter-Fernbedienung, wenn es den Fokus hat) */
-  | { type: 'key'; key: string };
+  | { type: 'key'; key: string }
+  /** Vorschaubild dessen, was gerade zu sehen ist (klein, nur nach Änderungen) */
+  | { type: 'preview'; image: Blob; width: number; height: number };
 
 /** Tasten, die das Präsentationsfenster an die Bedienansicht weiterreicht */
 export const FORWARDED_KEYS: readonly string[] = [
@@ -187,6 +202,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> | undefined = glo
     return {
       fit: FIT_MODES.includes(parsed.fit as FitMode) ? parsed.fit! : 'page',
       border: BORDER_COLORS.some((c) => c.value === parsed.border) ? parsed.border! : DEFAULT_SETTINGS.border,
+      pageTheme: parsed.pageTheme === 'dark' ? 'dark' : 'normal',
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

@@ -9,11 +9,17 @@ export interface PageActions {
   insertBlank(index: number, background: BlankBackground): void;
   moveBy(index: number, delta: -1 | 1): void;
   remove(index: number): void;
+  /** Seiten `from`…`to` (0-basiert, eingeschlossen) in die Zwischenablage des Dokuments */
+  copy(from: number, to: number): void;
+  /** Kopierte Seiten vor bzw. hinter Seite `index` einfügen */
+  paste(index: number, where: 'before' | 'after'): void;
 }
 
 export interface PageMenuContext {
   index: number;
   count: number;
+  /** Anzahl kopierter Seiten in der Zwischenablage dieses Dokuments (0 = keine) */
+  clip: number;
 }
 
 /**
@@ -27,7 +33,11 @@ export class PageMenu {
   private readonly upButton: HTMLButtonElement;
   private readonly downButton: HTMLButtonElement;
   private readonly deleteButton: HTMLButtonElement;
-  private context: PageMenuContext = { index: 0, count: 0 };
+  private readonly rangeFrom: HTMLInputElement;
+  private readonly rangeTo: HTMLInputElement;
+  private readonly pasteSection: HTMLDivElement;
+  private readonly pasteTitle: HTMLDivElement;
+  private context: PageMenuContext = { index: 0, count: 0, clip: 0 };
 
   constructor(
     actions: PageActions,
@@ -56,21 +66,61 @@ export class PageMenu {
     this.downButton = item('Nach hinten', 'pageDown', run((i) => actions.moveBy(i, 1)));
     this.deleteButton = item('Seite löschen', 'trash', run((i) => actions.remove(i)), 'danger');
 
+    // Kopieren und Einfügen (nur innerhalb dieses Dokuments): z. B. Seite 3 hinter Seite 100
+    const copyOne = item('Seite kopieren', 'copy', run((i) => actions.copy(i, i)));
+    const pageField = (label: string): HTMLInputElement =>
+      h('input', { type: 'text', inputmode: 'numeric', class: 'page-input range-input', 'aria-label': label, autocomplete: 'off' });
+    this.rangeFrom = pageField('Erste Seite');
+    this.rangeTo = pageField('Letzte Seite');
+    for (const field of [this.rangeFrom, this.rangeTo]) field.addEventListener('focus', () => field.select());
+    const copyRange = h('button', { type: 'button', class: 'btn' }, 'Kopieren');
+    const doCopyRange = (): void => {
+      const from = Number.parseInt(this.rangeFrom.value, 10);
+      const to = Number.parseInt(this.rangeTo.value, 10);
+      if (!Number.isFinite(from) || !Number.isFinite(to)) return;
+      const clamp = (n: number): number => Math.max(0, Math.min(this.context.count - 1, n - 1));
+      this.panel.hidePopover();
+      actions.copy(clamp(Math.min(from, to)), clamp(Math.max(from, to)));
+    };
+    copyRange.addEventListener('click', doCopyRange);
+    for (const field of [this.rangeFrom, this.rangeTo]) {
+      field.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') doCopyRange();
+      });
+    }
+    this.pasteTitle = h('div', { class: 'popover-title popover-section' });
+    const pasteBefore = item('Davor', 'paste', run((i) => actions.paste(i, 'before')));
+    const pasteAfter = item('Dahinter', 'paste', run((i) => actions.paste(i, 'after')));
+    pasteBefore.title = 'Kopierte Seite(n) vor dieser Seite einfügen';
+    pasteAfter.title = 'Kopierte Seite(n) hinter dieser Seite einfügen';
+    this.pasteSection = h('div', { class: 'paste-section' }, this.pasteTitle, h('div', { class: 'menu-row' }, pasteBefore, pasteAfter));
+
     this.panel = h(
       'div',
       { class: 'popover page-menu', id: 'page-menu', popover: 'auto' },
       this.title,
       duplicate,
+      copyOne,
+      h(
+        'div',
+        { class: 'range-row', role: 'group', 'aria-label': 'Mehrere Seiten kopieren' },
+        h('span', {}, 'Seiten'),
+        this.rangeFrom,
+        h('span', {}, 'bis'),
+        this.rangeTo,
+        copyRange,
+      ),
+      this.pasteSection,
       h('div', { class: 'popover-title popover-section' }, 'Leere Seite dahinter einfügen'),
       h('div', { class: 'control-group segmented blank-options', role: 'group', 'aria-label': 'Leere Seite einfügen' }, ...blanks),
       h('div', { class: 'menu-row' }, this.upButton, this.downButton),
       this.deleteButton,
-      h('p', { class: 'popover-hint' }, 'Miniaturen lassen sich auch ziehen. Jeder Schritt lässt sich rückgängig machen.'),
+      h('p', { class: 'popover-hint' }, 'Miniaturen lassen sich auch ziehen. Kopierte Seiten gelten nur in diesem Dokument. Jeder Schritt lässt sich rückgängig machen.'),
     );
 
     this.button = h(
       'button',
-      { type: 'button', class: 'btn btn-tool', title: 'Seite duplizieren, einfügen, verschieben oder löschen', disabled: true },
+      { type: 'button', class: 'btn btn-tool', title: 'Seite duplizieren, kopieren, einfügen, verschieben oder löschen', disabled: true },
       icon('pages'),
       h('span', {}, 'Seite'),
     );
@@ -101,6 +151,10 @@ export class PageMenu {
     this.downButton.disabled = context.index >= context.count - 1;
     this.deleteButton.disabled = context.count <= 1;
     this.deleteButton.title = context.count <= 1 ? 'Die letzte Seite kann nicht gelöscht werden' : '';
+    this.rangeFrom.value = String(context.index + 1);
+    this.rangeTo.value = String(context.index + 1);
+    this.pasteSection.hidden = context.clip === 0;
+    this.pasteTitle.textContent = context.clip === 1 ? 'Kopierte Seite einfügen' : `${context.clip} kopierte Seiten einfügen`;
     if (!this.panel.matches(':popover-open')) this.panel.showPopover();
     const width = this.panel.offsetWidth;
     const height = this.panel.offsetHeight;

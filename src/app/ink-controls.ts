@@ -1,5 +1,8 @@
 import { h } from './dom';
 import { icon, type IconName } from './icons';
+import { onLongPress } from './long-press';
+import { showToast } from './toast';
+import type { InkbarPosition } from './app-settings';
 import type { InkState } from '../ink/ink-document';
 import type { ToolState } from '../ink/tool-state';
 import {
@@ -9,7 +12,11 @@ import {
   PEN_SIZE_CHOICES,
   PRESSURE_LEVELS,
   QUICK_SIZE_COUNT,
+  applyPreset,
   formatSize,
+  presetActive,
+  presetFromSettings,
+  type PenPreset,
   type ColorChoice,
   type EraserMode,
   type Tool,
@@ -39,7 +46,34 @@ function dotSize(tool: 'pen' | 'highlighter', size: number): number {
   return tool === 'pen' ? Math.min(24, 1.5 + size * 2.4) : Math.min(26, 2 + size * 0.8);
 }
 
-/** Zeichenleiste: Werkzeuge, Farben, Stärken, Radiermodus, Rückgängig/Wiederholen. */
+
+/**
+ * Lage eines Popovers an einem Knopf der Zeichenleiste: unter dem Knopf (Leiste oben), darüber
+ * (unten), rechts daneben (links) bzw. links daneben (rechts); immer ganz im Fenster.
+ */
+export function placeBesideAnchor(
+  anchor: { left: number; top: number; right: number; bottom: number },
+  size: { width: number; height: number },
+  position: InkbarPosition,
+  viewport: { width: number; height: number },
+): { left: number; top: number } {
+  let left = anchor.left;
+  let top = anchor.bottom + 6;
+  if (position === 'bottom') top = anchor.top - size.height - 6;
+  else if (position === 'left') {
+    left = anchor.right + 6;
+    top = anchor.top;
+  } else if (position === 'right') {
+    left = anchor.left - size.width - 6;
+    top = anchor.top;
+  }
+  return {
+    left: Math.max(8, Math.min(left, viewport.width - size.width - 8)),
+    top: Math.max(8, Math.min(top, viewport.height - size.height - 8)),
+  };
+}
+
+/** Zeichenleiste: Werkzeuge, Stift-Speicherplätze, Farben, Stärken, Radiermodus, Rückgängig/Wiederholen. */
 export class InkControls {
   readonly element: HTMLDivElement;
   private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
@@ -51,6 +85,8 @@ export class InkControls {
   private readonly sizeButtons: HTMLButtonElement[];
   private readonly eraserGroup: HTMLDivElement;
   private readonly eraserButtons = new Map<EraserMode, HTMLButtonElement>();
+  private readonly presetButtons: HTMLButtonElement[];
+  private position: InkbarPosition = 'top';
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
   private popover: HTMLDivElement | null = null;
@@ -67,6 +103,18 @@ export class InkControls {
       this.toolButtons.set(t.tool, button);
       toolGroup.append(button);
     }
+
+    // Stift-Speicherplätze: Antippen wählt, langes Drücken (bzw. Rechtsklick) belegt
+    this.presetButtons = tools.settings.presets.map((_, index) => {
+      const button = h('button', { type: 'button', class: 'icon-btn preset-btn' }, h('span', { class: 'preset-icon' }), h('span', { class: 'preset-dot' }));
+      button.addEventListener('click', () => {
+        const preset = this.tools.settings.presets[index];
+        if (preset) this.tools.update(applyPreset(this.tools.settings, preset));
+      });
+      onLongPress(button, () => this.assignPreset(index));
+      return button;
+    });
+    const presetGroup = h('div', { class: 'control-group presets', role: 'group', 'aria-label': 'Stift-Speicherplätze' }, ...this.presetButtons);
 
     this.penSwatches = this.swatchGroup(PEN_COLORS, 'penColor');
     this.customInput = h('input', { type: 'color', class: 'swatch-input', 'aria-label': 'Eigene Farbe wählen' });
@@ -107,6 +155,8 @@ export class InkControls {
       { class: 'inkbar', role: 'toolbar', 'aria-label': 'Zeichnen' },
       toolGroup,
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
+      presetGroup,
+      h('span', { class: 'separator', 'aria-hidden': 'true' }),
       this.penSwatches,
       this.highlighterSwatches,
       this.sizeGroup,
@@ -128,7 +178,49 @@ export class InkControls {
     if (state === null) this.closePopover();
   }
 
+  /** Lage der Leiste: senkrecht links/rechts, waagrecht oben/unten (Popover öffnen passend daneben). */
+  setPosition(position: InkbarPosition): void {
+    this.position = position;
+    this.element.dataset.position = position;
+    this.element.setAttribute('aria-orientation', position === 'left' || position === 'right' ? 'vertical' : 'horizontal');
+    this.closePopover();
+  }
+
+  /** Belegt einen Speicherplatz mit der aktuellen Einstellung von Stift bzw. Textmarker. */
+  private assignPreset(index: number): void {
+    const preset = presetFromSettings(this.tools.settings);
+    if (!preset) {
+      showToast('Zum Belegen zuerst Stift oder Textmarker wählen und einstellen.', 'info', 4000);
+      return;
+    }
+    const presets = [...this.tools.settings.presets];
+    presets[index] = preset;
+    this.tools.update({ presets });
+    showToast(`Speicherplatz ${index + 1} belegt: ${describePreset(preset)}.`, 'info', 3000);
+  }
+
+  private renderPresets(settings: ToolSettings): void {
+    this.presetButtons.forEach((button, index) => {
+      const preset = settings.presets[index];
+      if (!preset) return;
+      const label = `Speicherplatz ${index + 1}: ${describePreset(preset)} – lange drücken: mit aktueller Einstellung belegen`;
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-pressed', String(presetActive(settings, preset)));
+      button.dataset.tool = preset.tool;
+      button.style.setProperty('--preset-color', preset.color);
+      const [iconHost, dot] = button.children as unknown as [HTMLElement, HTMLElement];
+      if (iconHost.dataset.tool !== preset.tool) {
+        iconHost.dataset.tool = preset.tool;
+        iconHost.replaceChildren(icon(preset.tool === 'pen' ? 'pen' : 'highlighter'));
+      }
+      const d = Math.min(13, Math.max(8, dotSize(preset.tool, preset.size) / 1.6));
+      dot.style.width = dot.style.height = `${d}px`;
+    });
+  }
+
   private render(settings: ToolSettings): void {
+    this.renderPresets(settings);
     for (const [tool, button] of this.toolButtons) button.setAttribute('aria-pressed', String(tool === settings.tool));
     const drawTool = settings.tool === 'pen' || settings.tool === 'highlighter' ? settings.tool : null;
     this.penSwatches.hidden = settings.tool !== 'pen';
@@ -218,10 +310,14 @@ export class InkControls {
     );
     if (!highlighter) popover.append(...this.pressureSection());
     document.body.append(popover);
-    const rect = anchor.getBoundingClientRect();
-    const left = Math.max(8, Math.min(rect.left, window.innerWidth - popover.offsetWidth - 8));
-    popover.style.left = `${left}px`;
-    popover.style.top = `${rect.bottom + 6}px`;
+    const place = placeBesideAnchor(
+      anchor.getBoundingClientRect(),
+      { width: popover.offsetWidth, height: popover.offsetHeight },
+      this.position,
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+    popover.style.left = `${place.left}px`;
+    popover.style.top = `${place.top}px`;
     this.popover = popover;
 
     // Schließen bei Tippen außerhalb oder Escape
@@ -304,4 +400,12 @@ export class InkControls {
     button.addEventListener('click', onClick);
     return button;
   }
+}
+
+/** Kurzbeschreibung eines Speicherplatzes, z. B. „Stift Rot 2 pt“ */
+function describePreset(preset: PenPreset): string {
+  const colors = preset.tool === 'pen' ? PEN_COLORS : HIGHLIGHTER_COLORS;
+  const name = colors.find((c) => c.value === preset.color)?.label ?? 'eigene Farbe';
+  const pressure = preset.tool === 'pen' ? `, Druck ${PRESSURE_LEVELS.find((l) => l.level === preset.pressure)?.label ?? ''}` : '';
+  return `${preset.tool === 'pen' ? 'Stift' : 'Textmarker'} ${name} ${formatSize(preset.size)}${pressure}`;
 }

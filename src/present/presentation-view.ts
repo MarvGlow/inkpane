@@ -8,7 +8,24 @@ import { outputScale, releaseCanvas, renderPageRegion, renderSourceCanvas } from
 import { sourceKey, type PageSource } from '../pdf/page-source';
 import { RenderScheduler, type RenderJob } from '../pdf/render-scheduler';
 import { LaserLayer } from '../ink/laser';
-import { DEFAULT_SETTINGS, fitPage, fitRegion, type PresentSettings, type Rect, type ShownView, type ToPresentation } from './protocol';
+import { DARK_PAGE_FILTER } from '../ink/page-theme';
+import {
+  DEFAULT_SETTINGS,
+  PREVIEW_WIDTH,
+  fitPage,
+  fitRegion,
+  type BlankMode,
+  type PresentSettings,
+  type Rect,
+  type ShownView,
+  type ToPresentation,
+} from './protocol';
+
+/** Vorschaubild: höchstens so oft (ms), auch wenn sich laufend etwas ändert (z. B. beim Schreiben) */
+const PREVIEW_INTERVAL_MS = 300;
+
+/** Empfänger des Vorschaubilds (Bedienansicht) */
+export type PreviewSink = (image: Blob, width: number, height: number) => void;
 
 /** Ausschnitt: so lange nach der letzten Änderung warten, bevor scharf nachgerendert wird (ms) */
 const DETAIL_DELAY_MS = 140;
@@ -71,9 +88,19 @@ export class PresentationView {
   private readonly laser: LaserLayer;
   /** Seite (Striche-Schlüssel), auf der der Laserpointer gerade ist */
   private laserKey: string | null = null;
+  /** Schwarz- bzw. Weißbild über allem */
+  private readonly blankCover: HTMLDivElement;
+  private blank: BlankMode = 'none';
+  private previewOn = false;
+  private previewTimer = 0;
+  private lastPreview = 0;
 
-  constructor(private readonly stage: HTMLElement) {
+  constructor(
+    private readonly stage: HTMLElement,
+    private readonly previewSink?: PreviewSink,
+  ) {
     this.box = h('div', { class: 'present-page', hidden: true }, this.ink.element);
+    this.blankCover = h('div', { class: 'present-blank', hidden: true });
     this.laser = new LaserLayer(
       (x, y) => {
         const p = this.placed;
@@ -84,7 +111,7 @@ export class PresentationView {
       // Punktgröße passend zum Bildschirm (auf Full HD ca. 9 px)
       () => Math.max(6, Math.min(stage.clientWidth, stage.clientHeight) / 120),
     );
-    stage.append(this.box, this.laser.canvas);
+    stage.append(this.box, this.laser.canvas, this.blankCover);
     new ResizeObserver(() => void this.update()).observe(stage);
     this.applySettings();
   }
@@ -110,6 +137,7 @@ export class PresentationView {
         this.strokes.clear(); // nur die zuletzt gemeldete Seite ist von Belang
         this.strokes.set(key, message.strokes);
         if (key === this.shownInk) this.ink.redraw(message.strokes, this.liveFor(key));
+        this.schedulePreview();
         break;
       }
       case 'live': {
@@ -118,6 +146,7 @@ export class PresentationView {
         if (key !== this.shownInk) break;
         if (message.stroke) this.ink.drawLive(message.stroke);
         else this.ink.clearLiveLayer();
+        this.schedulePreview();
         break;
       }
       case 'laser': {
@@ -137,6 +166,17 @@ export class PresentationView {
         this.applySettings();
         void this.update();
         break;
+      case 'blank':
+        this.blank = message.mode;
+        this.blankCover.hidden = message.mode === 'none';
+        this.blankCover.style.background = message.mode === 'white' ? '#ffffff' : '#000000';
+        this.schedulePreview();
+        break;
+      case 'preview':
+        this.previewOn = message.on;
+        if (message.on) this.schedulePreview(true);
+        else clearTimeout(this.previewTimer);
+        break;
       case 'close':
         break; // erledigt present-main.ts
     }
@@ -144,6 +184,74 @@ export class PresentationView {
 
   private applySettings(): void {
     document.documentElement.style.setProperty('--present-border', this.settings.border);
+    const dark = this.settings.pageTheme === 'dark';
+    this.box.classList.toggle('pages-dark', dark);
+    if (this.ink.setDark(dark) && this.shownInk) this.ink.redraw(this.strokes.get(this.shownInk) ?? [], this.liveFor(this.shownInk));
+    this.schedulePreview();
+  }
+
+  // ── Vorschaubild für die Bedienansicht ───────────────────────────────────
+
+  /** Nach einer Änderung ein neues Vorschaubild schicken (gebündelt, höchstens alle 300 ms). */
+  private schedulePreview(now = false): void {
+    if (!this.previewOn || !this.previewSink) return;
+    clearTimeout(this.previewTimer);
+    const wait = now ? 0 : Math.max(60, PREVIEW_INTERVAL_MS - (performance.now() - this.lastPreview));
+    this.previewTimer = window.setTimeout(() => this.sendPreview(), wait);
+  }
+
+  /** Setzt das Bild wie auf dem Bildschirm zusammen: Rand, Seite, Ausschnitt, Zeichnungen. */
+  private sendPreview(): void {
+    const sink = this.previewSink;
+    const w = this.stage.clientWidth;
+    const h = this.stage.clientHeight;
+    if (!sink || !this.previewOn || w <= 0 || h <= 0) return;
+    this.lastPreview = performance.now();
+    const k = Math.min(1, PREVIEW_WIDTH / w);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * k);
+    canvas.height = Math.round(h * k);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = this.blank === 'white' ? '#ffffff' : this.blank === 'black' ? '#000000' : this.settings.border;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const placed = this.placed;
+    if (this.blank === 'none' && placed && !this.box.hidden && this.shownCanvas) {
+      const r = placed.rect;
+      const x = r.left * k;
+      const y = r.top * k;
+      const pw = r.width * k;
+      const ph = r.height * k;
+      const dark = this.settings.pageTheme === 'dark';
+      ctx.save();
+      if (dark) ctx.filter = DARK_PAGE_FILTER;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y, pw, ph);
+      ctx.drawImage(this.shownCanvas, x, y, pw, ph);
+      const detail = this.detail?.canvas;
+      if (detail?.isConnected && detail.width > 0) {
+        const px = (v: string): number => Number.parseFloat(v) || 0;
+        ctx.drawImage(detail, x + px(detail.style.left) * k, y + px(detail.style.top) * k, px(detail.style.width) * k, px(detail.style.height) * k);
+      }
+      ctx.restore();
+      for (const layer of this.ink.element.querySelectorAll('canvas')) {
+        if (layer.width === 0) continue;
+        ctx.save();
+        if (layer.classList.contains('ink-highlight')) {
+          ctx.globalAlpha = Number.parseFloat(layer.style.opacity || '1');
+          ctx.globalCompositeOperation = dark ? 'screen' : 'multiply';
+        }
+        ctx.drawImage(layer, x, y, pw, ph);
+        ctx.restore();
+      }
+    }
+    canvas.toBlob(
+      (blob) => {
+        releaseCanvas(canvas);
+        if (blob && this.previewOn) sink(blob, w, h);
+      },
+      'image/webp',
+      0.8,
+    );
   }
 
   private liveFor(key: string): Stroke | undefined {
@@ -157,6 +265,7 @@ export class PresentationView {
     if (!view) {
       this.scheduler.setJobs('main', []);
       this.box.hidden = true;
+      this.schedulePreview();
       this.shownKey = null;
       this.shownInk = null;
       this.dropDetail();
@@ -247,6 +356,7 @@ export class PresentationView {
     this.box.hidden = false;
     this.place(rect, size, keyChanged);
     this.releaseForgotten();
+    this.schedulePreview();
   }
 
   private *cachedCanvases(): Iterable<HTMLCanvasElement> {
@@ -349,6 +459,7 @@ export class PresentationView {
     // Über dem Grundbild, unter den Zeichnungen
     if (this.shownCanvas) this.shownCanvas.after(canvas);
     else this.box.prepend(canvas);
+    this.schedulePreview();
   }
 
   /** Lage in ganzen CSS-Pixeln, damit das Bild scharf bleibt. `view === null`: ohne Scrollstand und Ausschnitt. */

@@ -1,6 +1,7 @@
 import { h } from '../app/dom';
 import { outputScale, releaseCanvas } from '../pdf/render-page';
 import { drawStroke } from './draw';
+import { darkInkColor } from './page-theme';
 import type { InkDocument } from './ink-document';
 import { strokeBounds, type Bounds as StrokeBounds, type Stroke, type StrokeTool } from './stroke';
 
@@ -71,9 +72,22 @@ export class PageInkLayer {
   private liveTimer = 0;
   /** Geräte-Pixel pro PDF-Punkt */
   scale = 1;
+  /** Dunkle Seitendarstellung: Stiftstriche in umgerechneter Farbe */
+  private dark = false;
 
   constructor() {
     this.element = h('div', { class: 'ink-layer' });
+  }
+
+  /** Dunkle Seitendarstellung ein/aus; gibt zurück, ob neu gezeichnet werden muss. */
+  setDark(dark: boolean): boolean {
+    if (dark === this.dark) return false;
+    this.dark = dark;
+    return true;
+  }
+
+  private draw(ctx: CanvasRenderingContext2D, stroke: Stroke): ReturnType<typeof drawStroke> {
+    return drawStroke(ctx, stroke, this.scale, this.dark && stroke.tool === 'pen' ? darkInkColor(stroke.color) : stroke.color);
   }
 
   /** Merkt sich die neue Größe; gibt zurück, ob neu gezeichnet werden muss. */
@@ -116,7 +130,7 @@ export class PageInkLayer {
     }
     for (const stroke of strokes) {
       if (region && !overlaps(strokeBounds(stroke), region)) continue;
-      drawStroke(this.ensure(stroke.tool).ctx, stroke, this.scale);
+      this.draw(this.ensure(stroke.tool).ctx, stroke);
     }
     if (clip) for (const tool of ['highlighter', 'pen'] as const) this.canvases.get(tool)?.ctx.restore();
     if (live) this.drawLive(live);
@@ -136,7 +150,7 @@ export class PageInkLayer {
     clearTimeout(this.liveTimer);
     const { ctx } = this.ensureLive(stroke.tool);
     this.clearLive(ctx);
-    this.liveBounds = drawStroke(ctx, stroke, this.scale);
+    this.liveBounds = this.draw(ctx, stroke);
   }
 
   /** Leert die Live-Ebene (ohne den Strich zu übernehmen). */
@@ -147,7 +161,7 @@ export class PageInkLayer {
 
   /** Übernimmt den fertigen Strich auf die Ebene seines Werkzeugs und leert die Live-Ebene. */
   commitLive(stroke: Stroke): void {
-    drawStroke(this.ensure(stroke.tool).ctx, stroke, this.scale);
+    this.draw(this.ensure(stroke.tool).ctx, stroke);
     const live = this.canvases.get('live');
     if (live) this.clearLive(live.ctx);
     clearTimeout(this.liveTimer);
@@ -229,6 +243,7 @@ export class InkOverlay {
   /** Seiten, die im nächsten Frame neu gezeichnet werden, mit Bereich (`null` = ganze Seite) */
   private readonly pendingRedraw = new Map<number, StrokeBounds | null>();
   private redrawFrame = 0;
+  private dark = false;
 
   constructor(
     private readonly host: PageHost,
@@ -268,6 +283,7 @@ export class InkOverlay {
     let layer = this.layers.get(page);
     if (!layer) {
       layer = new PageInkLayer();
+      layer.setDark(this.dark);
       this.layers.set(page, layer);
     }
     // Kein z-index (sonst eigener Stapelkontext und der Textmarker könnte nicht mit der Seite
@@ -322,6 +338,12 @@ export class InkOverlay {
   reset(): void {
     for (const layer of this.layers.values()) layer.destroy();
     this.layers.clear();
+  }
+
+  /** Dunkle Seitendarstellung ein/aus: Stiftstriche in umgerechneter Farbe neu zeichnen. */
+  setDark(dark: boolean): void {
+    this.dark = dark;
+    for (const [page, layer] of this.layers) if (layer.setDark(dark)) this.redrawPage(page);
   }
 
   redrawPage(page: number, region?: StrokeBounds): void {

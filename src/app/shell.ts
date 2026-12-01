@@ -18,6 +18,8 @@ export interface Shell {
   /** Knöpfe „Einstellungen“ und „Alle Fenster schließen“ ganz rechts */
   readonly settingsButton: HTMLButtonElement;
   readonly quitButton: HTMLButtonElement;
+  /** In der leeren Ansicht: zuletzt geöffnete PDFs */
+  readonly recentHost: HTMLElement;
   /** In der leeren Ansicht: Liste nicht gespeicherter Zeichnungen */
   readonly recoveryHost: HTMLElement;
   readonly controlsHost: HTMLElement;
@@ -77,6 +79,7 @@ export function createShell(root: HTMLElement): Shell {
     { type: 'button', class: 'icon-btn', title: 'Alle Fenster schließen: Dokumente, Präsentation und Inkpane (fragt bei ungespeicherten Änderungen)', 'aria-label': 'Alle Fenster schließen' },
     icon('power'),
   );
+  const recentHost = h('div', { class: 'recent-host' });
   const recoveryHost = h('div', { class: 'recovery-host' });
   const emptyOpen = h('button', { type: 'button', class: 'btn btn-accent btn-large' }, icon('open'), h('span', {}, 'PDF öffnen'));
   const controlsHost = h('div', { class: 'toolbar-controls' });
@@ -93,6 +96,7 @@ export function createShell(root: HTMLElement): Shell {
     h('h2', {}, 'Noch kein Dokument geöffnet'),
     h('p', {}, 'PDF über den Knopf öffnen oder einfach in dieses Fenster ziehen.'),
     emptyOpen,
+    recentHost,
     recoveryHost,
     h(
       'details',
@@ -148,6 +152,7 @@ export function createShell(root: HTMLElement): Shell {
     closeButton,
     settingsButton,
     quitButton,
+    recentHost,
     recoveryHost,
     controlsHost,
     presentHost,

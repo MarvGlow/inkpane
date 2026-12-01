@@ -1,5 +1,5 @@
 import { h } from './dom';
-import { LASER_COLORS, type AppSettings, type AppSettingsStore, type BarrelAction } from './app-settings';
+import { INKBAR_POSITIONS, LASER_COLORS, PAGE_THEMES, type AppSettings, type AppSettingsStore, type BarrelAction } from './app-settings';
 import { MAX_HISTORY_LIMIT, MIN_HISTORY_LIMIT } from '../ink/history';
 import { THEMES } from './theme';
 
@@ -10,6 +10,7 @@ export const SHORTCUTS: readonly [string, string][] = [
   ['Strg+Z / Strg+Y', 'Rückgängig / Wiederholen'],
   ['S · T · R · L · H', 'Stift · Textmarker · Radierer · Laserpointer · Hand'],
   ['Bild ↑/↓, ← →', 'Blättern (auch Presenter-Fernbedienung)'],
+  ['Strg+G', 'Zu Seite springen (Seitenzahl eintippen, Eingabe)'],
   ['Pos1 / Ende', 'Erste / letzte Seite'],
   ['Strg + / − / 0', 'Zoom vergrößern / verkleinern / Breite'],
   ['Strg+Bild ↑/↓', 'Tab wechseln'],
@@ -33,6 +34,9 @@ export class SettingsDialog {
   private readonly barrelButtons: HTMLButtonElement[];
   private readonly laserButtons: HTMLButtonElement[];
   private readonly themeButtons: HTMLButtonElement[];
+  private readonly pageThemeButtons: HTMLButtonElement[];
+  private readonly inkbarButtons: HTMLButtonElement[];
+  private readonly preview: HTMLInputElement;
   private readonly shortcuts: HTMLElement;
 
   constructor(store: AppSettingsStore) {
@@ -61,6 +65,17 @@ export class SettingsDialog {
       return button;
     });
 
+    const segments = <T extends string>(options: readonly { value: T; label: string }[], apply: (value: T) => void): HTMLButtonElement[] =>
+      options.map(({ value, label }) => {
+        const button = h('button', { type: 'button', class: 'segment', 'data-value': value }, label);
+        button.addEventListener('click', () => apply(value));
+        return button;
+      });
+    this.pageThemeButtons = segments(PAGE_THEMES, (pageTheme) => store.update({ pageTheme }));
+    this.inkbarButtons = segments(INKBAR_POSITIONS, (inkbarPosition) => store.update({ inkbarPosition }));
+    this.preview = h('input', { type: 'checkbox', id: 'setting-preview' });
+    this.preview.addEventListener('change', () => store.update({ presentPreview: this.preview.checked }));
+
     this.shortcuts = h(
       'table',
       { class: 'shortcut-table' },
@@ -79,6 +94,15 @@ export class SettingsDialog {
         { class: 'settings-grid' },
         h('span', {}, 'Design'),
         h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Design' }, ...this.themeButtons),
+        h('span', {}, 'Seiten'),
+        h(
+          'div',
+          { class: 'setting-stack' },
+          h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Seitendarstellung' }, ...this.pageThemeButtons),
+          h('span', { class: 'hint' }, 'Dunkel: Farben der Seiten umgekehrt (nur hier; gespeichert wird immer das normale Aussehen).'),
+        ),
+        h('span', {}, 'Zeichenleiste'),
+        h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Lage der Zeichenleiste' }, ...this.inkbarButtons),
         h('label', { for: 'setting-history' }, 'Rückgängig je Dokument'),
         this.history,
         h('span', {}, 'Seitentaste des Stifts'),
@@ -91,6 +115,13 @@ export class SettingsDialog {
           { class: 'setting-check' },
           this.finger,
           h('span', { class: 'hint' }, 'Notfall ohne Stift: Ein Finger zeichnet, zwei Finger verschieben und zoomen.'),
+        ),
+        h('label', { for: 'setting-preview' }, 'Vorschau der Präsentation'),
+        h(
+          'div',
+          { class: 'setting-check' },
+          this.preview,
+          h('span', { class: 'hint' }, 'Kleines Bild in einer Ecke zeigt, was der externe Bildschirm gerade zeigt (verschiebbar).'),
         ),
       ),
       h('h3', {}, 'Tastenkürzel'),
@@ -113,5 +144,8 @@ export class SettingsDialog {
     for (const b of this.barrelButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.barrel));
     for (const b of this.laserButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.laserColor));
     for (const b of this.themeButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));
+    for (const b of this.pageThemeButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.pageTheme));
+    for (const b of this.inkbarButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.inkbarPosition));
+    this.preview.checked = settings.presentPreview;
   }
 }

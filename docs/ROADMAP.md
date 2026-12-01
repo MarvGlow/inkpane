@@ -12,8 +12,8 @@ Stand: 01.12.2026
 | 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
-| 8 | Bedienkomfort | ⏳ als Nächstes (Inhalt siehe SPEC 3.11) |
-| 9 | Formen und Objekte | geplant (Inhalt siehe SPEC 3.12) |
+| 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), Prüfung auf dem Surface steht aus |
+| 9 | Formen und Objekte | ⏳ als Nächstes (Inhalt siehe SPEC 3.12) |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
 
@@ -259,12 +259,47 @@ Stand: 01.12.2026
   trotzdem den Bildschirm, echtes Vollbild per Klick ins Fenster – in Ordnung
 - Zwei-Finger-Scrollen beim Ziehen einer Miniatur: bleibt so, sobald Kopieren/Einfügen da ist
 
+## Etappe 8 – Bedienkomfort (abgeschlossen, 0.9.0)
+
+- **Zuletzt geöffnet** (`save/recent.ts`, `app/recent-list.ts`): bis zu 10 Datei-Handles in der
+  App-Datenbank, dieselbe Datei nur einmal (`isSameEntry`), Kopien markiert, einzeln entfernbar;
+  verschwundene Dateien werden beim Öffnen gemeldet und entfernt. Kein Ordnerhinweis: Edge gibt
+  Web-Apps keinen Pfad (SPEC angepasst)
+- **Hinweis auf vorhandene Kopie** (`save/copies.ts`): Beim Speichern wird Original
+  (`recoveryKey`) → Kopie (Handle, Datum) gemerkt; beim Öffnen des Originals Hinweis mit
+  „Kopie öffnen“ / „Original zeigen“. Ist die Kopie schon offen, entfällt er
+- **Seite kopieren/einfügen** (`InkDocument.copyPages`/`insertPages`): Kopie als fester Stand
+  je Tab, Einfügen davor/dahinter als ein Schritt, mehrfach möglich
+- **Springen:** Seitenfeld größer und umrandet, Strg+G, eingeblendete Seitenzahl (1,1 s)
+- **Stift-Speicherplätze:** drei Plätze in `ToolSettings.presets` (lokal gemerkt), Antippen
+  wählt, langes Drücken/Rechtsklick belegt
+- **Präsentation:** Schwarz-/Weißbild (`blank`-Nachricht, Fläche über allem), Vorschaubild
+  (`preview`: das Präsentationsfenster setzt nach Änderungen ein 320-px-WebP zusammen, höchstens
+  alle 300 ms), eigene Seitendarstellung Normal/Dunkel
+- **Lage der Zeichenleiste** oben/unten/links/rechts (`#app` jetzt Flex-Spalte; links/rechts
+  liegt die Leiste in der Arbeitsfläche, Gruppen brechen zweispaltig um, Popover öffnen daneben)
+- **Seiten dunkel:** CSS-Filter `invert(0.9) hue-rotate(180deg)` nur auf den Seitenbildern;
+  Stiftstriche werden in umgerechneter Farbe gezeichnet (`ink/page-theme.ts`), damit der
+  Low-Latency-Canvas keinen Filter bekommt; Textmarker hellen auf (`screen`)
+- Tests: Kopieren/Einfügen mit Rückgängig, Speicherplätze, „Zuletzt geöffnet“ zusammenführen,
+  Datum, neue Einstellungen, Popover-Lage, Ecke der Vorschau, dunkle Strichfarbe – insgesamt
+  136 Tests
+- Im Browser geprüft (1368 × 912): Öffnen über „Zuletzt geöffnet“ (auch nach Neuladen),
+  Speicherplatz wählen und zeichnen, Seite 2 kopieren und hinter Seite 12 einfügen (Strich
+  wandert mit, Seitenzahl 13 / 13), Seiten dunkel mit Leiste links (schwarzer Stift hell,
+  Textmarker sichtbar), Speichern → Schließen → Original öffnen → Hinweis → „Kopie öffnen“,
+  Präsentation in zweitem Tab: Vorschau (auch Dunkel und eingefroren mit Rahmen), Schwarz- und
+  Weißbild mit „Wieder zeigen“, Leiste unten, Strg+G. Ziehen der Vorschau nur mit simulierten
+  Ereignissen geprüft
+- **Gefunden und behoben:** Hält ein anderes Fenster die alte Datenbank (Version 1) offen,
+  wartete das Öffnen eines PDFs endlos auf die neue Version → Wartezeit höchstens 2,5 s, danach
+  ohne Zwischenspeicher weiter. Schwarzer Speicherplatz war auf dunkler Leiste kaum zu sehen →
+  Symbol in Textfarbe mit umrandetem Farbpunkt
+
 ## Nächste Schritte
 
-1. **Live-Test im Unterricht** (Handballen, Druckstufen)
-2. **Etappe 8 – Bedienkomfort** (SPEC 3.11): zuletzt geöffnet, Hinweis auf vorhandene Kopie,
-   Seite kopieren/einfügen, Springen zu Seiten, drei Stift-Speicherplätze,
-   Präsentationsvorschau (Standard aus), Schwarz-/Weißbild, Lage der Zeichenleiste, Seitendarstellung Hell/Dunkel/Wie Design
+1. **Prüfung von 0.9.0 auf dem Surface** (siehe „Noch zu prüfen“)
+2. **Live-Test im Unterricht** (Handballen, Druckstufen)
 3. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
    (Lineatur, Millimeterpapier, Koordinatensysteme), Standardobjekte (Notizzettel,
    Aufgabe-Zettel, Schreibfeld, Gedanken- und Sprechblase); vorher Entscheidungsnotiz 004
@@ -304,10 +339,31 @@ Stand: 01.12.2026
 - Laserpointer: Mit „Mit Finger zeichnen“ und Werkzeug Laser zeigt auch der Finger den Laser
 - „Alle Fenster schließen“ schließt das Inkpane-Fenster nur in der installierten App bzw. in einem von
   Inkpane geöffneten Fenster; ein normaler Browser-Tab bleibt (mit Hinweis) offen
+- Dunkle Seiten: Bilder in der Seite erscheinen ebenfalls umgekehrt (Farbton bleibt); Miniaturen
+  werden als Ganzes gefiltert (Textmarker dort dunkler als in der Ansicht)
+- „Zuletzt geöffnet“ und der Hinweis auf eine Kopie gehen nur mit Datei-Handle (Dateidialog,
+  Drag & Drop aus dem Explorer, „Öffnen mit“); die Liste zeigt keinen Ordner
+- Kopierte Seiten gelten nur im selben Dokument und nur bis zum Schließen des Tabs
+- Die Vorschau der Präsentation deckt die Ecke der Seitenansicht ab (dort lässt sich nicht
+  zeichnen) – in eine andere Ecke ziehen oder in den Einstellungen ausschalten
 
 ## Noch zu prüfen
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+
+**0.9.0 (Etappe 8) auf dem Surface**
+
+- [ ] „Zuletzt geöffnet“ nach einem Neustart: einmal Berechtigung, dann direkt öffnen
+- [ ] Speichern, schließen, Original wieder öffnen → Hinweis „Kopie öffnen“
+- [ ] Seite kopieren/einfügen mit Stift im Seitenmenü (Eingabe „Seiten … bis …“ mit der
+      Bildschirmtastatur)
+- [ ] Stift-Speicherplätze: langes Drücken mit dem Stift belegt, Antippen wählt
+- [ ] Zeichenleiste links/rechts/unten: alles erreichbar, Stärke-Popover an der richtigen Stelle
+- [ ] Seiten dunkel: Stiftgefühl unverändert (Latenz), Textmarker gut sichtbar
+- [ ] Präsentation: Schwarz-/Weißbild auf dem Smartboard, Vorschau (Aktualität, Ziehen mit
+      Finger/Stift), Seiten dunkel im Präsentationsfenster
+- [ ] Offene Frage: Sollen B und „.“ (Presenter-Fernbedienung) Schwarzbild statt Einfrieren
+      schalten? (SPEC 6)
 
 - [x] **0.8.1:** Werkzeugleiste im installierten App-Fenster – nichts mehr verdeckt
 - [ ] Im Unterricht unter verschiedenen Bedingungen: Handballen bei längeren Schreibpausen
