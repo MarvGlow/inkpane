@@ -4,6 +4,7 @@ import type { InkOverlay, PageHost } from './ink-overlay';
 import { appendPoint, createStroke, hitsStroke, pointCount, splitStroke, type Stroke } from './stroke';
 import type { ToolState } from './tool-state';
 import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
+import { FORCE_NO_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
 
 /**
  * Handballen-Sperre: Sie gilt, solange der Stift aktiv ist, und endet
@@ -81,6 +82,8 @@ export class PenInput {
   private readonly abort = new AbortController();
   /** Kreis, der Lage und Wirkradius des Radierers zeigt */
   private readonly eraserCursor: HTMLDivElement;
+  /** Stift-Diagnose (nur mit `?pendebug=1`) */
+  private readonly probe = PEN_DEBUG ? { probe: new StrokeProbe(), view: new PenDebugView() } : null;
 
   constructor(
     private readonly surface: DrawingSurface,
@@ -92,6 +95,7 @@ export class PenInput {
     this.eraserCursor = h('div', { class: 'eraser-cursor', hidden: true, 'aria-hidden': 'true' });
     this.eraserCursor.style.width = this.eraserCursor.style.height = `${2 * ERASER_RADIUS_PX}px`;
     el.append(this.eraserCursor);
+    if (FORCE_NO_TOUCH_ACTION) el.style.touchAction = 'none';
 
     const options = { signal: this.abort.signal };
     el.addEventListener('pointerdown', (e) => this.handleDown(e), options);
@@ -100,6 +104,7 @@ export class PenInput {
     el.addEventListener('pointercancel', (e) => this.handleUp(e), options);
     el.addEventListener('lostpointercapture', (e) => this.handleUp(e), options);
     el.addEventListener('pointerleave', (e) => this.handleLeave(e), options);
+    if (this.probe) el.addEventListener('pointerrawupdate', () => this.probe?.probe.rawUpdate(), options);
     // Seitentaste löst unter Windows einen Rechtsklick aus – kein Kontextmenü auf der Seite
     el.addEventListener('contextmenu', (e) => e.preventDefault(), options);
     this.applyTool();
@@ -153,6 +158,8 @@ export class PenInput {
 
   private handleDown(event: PointerEvent): void {
     if (event.pointerType === 'touch') return;
+    // Diagnose: Zustand der Scroll-Sperre, bevor dieses Aufsetzen sie setzt
+    const touchActionBefore = this.probe ? getComputedStyle(this.surface.element).touchAction : '';
     if (event.pointerType === 'pen') this.markPenNear();
     if (this.gesture) {
       // Ein zweiter Zeiger stört den laufenden Strich nicht. Ist der alte Zeiger aber verloren
@@ -187,6 +194,7 @@ export class PenInput {
       const strokeTool = settings.tool === 'highlighter' ? 'highlighter' : 'pen';
       const style = strokeStyle(settings, strokeTool);
       this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0 };
+      this.probe?.probe.down(event, touchActionBefore);
     }
     this.updateEraserCursor(event);
     this.addPoints([event]);
@@ -210,7 +218,9 @@ export class PenInput {
     this.updateEraserCursor(event);
     this.locate(gesture);
     const coalesced = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
-    this.addPoints(coalesced.length > 0 ? coalesced : [event]);
+    const events = coalesced.length > 0 ? coalesced : [event];
+    if (gesture.kind === 'draw') this.probe?.probe.move(events);
+    this.addPoints(events);
   }
 
   private handleUp(event: PointerEvent): void {
@@ -271,6 +281,10 @@ export class PenInput {
         // Der Strich ist schon gezeichnet; nur noch ins Dokument übernehmen
         this.overlay.endLive(gesture.page);
         if (gesture.stroke.points.length > 0) this.ink.addStroke(gesture.page, gesture.stroke, true);
+        if (this.probe) {
+          const summary = this.probe.probe.up();
+          if (summary) this.probe.view.show(summary);
+        }
         break;
       case 'erase':
         this.ink.commitChange(gesture.page, [...gesture.removed.values()], [...gesture.added.values()]);

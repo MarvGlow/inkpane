@@ -1,5 +1,6 @@
 import { h } from '../app/dom';
 import { isEraserButton } from './pen-input';
+import { describeSummary, drawProbePoints, StrokeProbe } from './stroke-probe';
 
 /** Beschreibt `PointerEvent.buttons` in Worten. */
 export function describeButtons(event: Pick<PointerEvent, 'pointerType' | 'button' | 'buttons'>): string {
@@ -26,6 +27,7 @@ export function createPenTest(): HTMLElement {
     twist: h('dd', {}, '–'),
     buttons: h('dd', {}, '–'),
     rate: h('dd', {}, '–'),
+    start: h('dd', {}, '–'),
   };
   const log = h('ol', { class: 'pen-test-log' });
   const list = h(
@@ -43,6 +45,8 @@ export function createPenTest(): HTMLElement {
     fields.buttons,
     h('dt', {}, 'Abtastrate'),
     fields.rate,
+    h('dt', {}, 'Letzter Strich'),
+    fields.start,
   );
   const details = h(
     'details',
@@ -52,7 +56,8 @@ export function createPenTest(): HTMLElement {
       'p',
       { class: 'hint' },
       'Mit Spitze, Seitentaste und Radierer-Ende in die Fläche schreiben. Die obere Taste drücken: ' +
-        'Kommt sie bei Inkpane an, erscheint unten ein Eintrag.',
+        'Kommt sie bei Inkpane an, erscheint unten ein Eintrag. Die Fläche zeigt die rohen Messpunkte ' +
+        '(grün = Aufsetzen, rot = erste Bewegung). Doppeltippen leert sie.',
     ),
     pad,
     list,
@@ -69,6 +74,7 @@ export function createPenTest(): HTMLElement {
   const ctx = canvas.getContext('2d')!;
   let last: { x: number; y: number } | null = null;
   let samples: number[] = [];
+  const probe = new StrokeProbe();
 
   const show = (e: PointerEvent): void => {
     fields.device.textContent = { pen: 'Stift', mouse: 'Maus', touch: 'Finger' }[e.pointerType] ?? e.pointerType;
@@ -88,6 +94,7 @@ export function createPenTest(): HTMLElement {
       canvas.height = Math.round(rect.height * dpr);
     }
     last = { x: e.clientX, y: e.clientY };
+    probe.down(e, getComputedStyle(pad).touchAction);
     show(e);
     addLog(`${fields.device.textContent}: ${describeButtons(e)} (button ${e.button}, buttons ${e.buttons})`);
   });
@@ -96,6 +103,7 @@ export function createPenTest(): HTMLElement {
     if (!last) return;
     const events = e.getCoalescedEvents?.() ?? [];
     const points = events.length > 0 ? events : [e];
+    probe.move(points);
     const now = performance.now();
     samples.push(...points.map(() => now));
     samples = samples.filter((t) => now - t < 1000);
@@ -116,7 +124,13 @@ export function createPenTest(): HTMLElement {
   });
   const end = (): void => {
     last = null;
+    const summary = probe.up();
+    if (!summary) return;
+    fields.start.textContent = describeSummary(summary);
+    const rect = canvas.getBoundingClientRect();
+    drawProbePoints(ctx, summary.points, canvas.width / rect.width || 1, rect.left, rect.top);
   };
+  pad.addEventListener('pointerrawupdate', () => probe.rawUpdate());
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
   pad.addEventListener('contextmenu', (e) => e.preventDefault());

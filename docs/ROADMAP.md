@@ -146,12 +146,20 @@ Stand: 01.12.2026
 ### Rückmeldung vom Surface (0.6.1, 01.12.2026)
 
 - Karierte und linierte Seiten: gut erkennbar, nicht zu dunkel, einfach einzufügen
-- Kleine Schleifen (o, a, e) und Seitenmenü per Stift-Langdruck: funktionieren ausreichend gut
-- Schriftbild kleiner Buchstaben und allgemeine Schreibleistung werden im Alltag weiter
-  beobachtet. Falls Schleifen nur beim allerersten Aufsetzen nach dem Heranführen des Stifts
-  verzerren: vermutlich greift die Handballen-Sperre (`touch-action: none`) einen Frame zu spät
-- Versionsanzeige in der Kopfzeile: Die ausgelieferte Seite enthält v0.6.1; auf dem Surface
-  schien noch v0.6.0 zu stehen – nach vollständigem Neustart der App erneut ansehen
+- Seitenmenü per Stift- und Finger-Langdruck an den Miniaturen, Verschieben und Menü auch auf
+  eingefügten/bearbeiteten Seiten: funktioniert einwandfrei
+- Versionsanzeige funktioniert (GitHub Pages braucht nach dem Push einige Minuten)
+- **Offen: kleine Formen direkt nach dem Aufsetzen** (o, a, e, 2, z) werden auch in 0.6.1 zu
+  einem krummen Strich reduziert. Die Begrenzung der Glättung (0.6.1) hat das nicht behoben ⇒
+  vermutlich fehlen nach dem Aufsetzen Messpunkte (Windows/Edge liefern Bewegungen erst nach
+  einer Mindeststrecke oder -zeit). Eingrenzen mit der Stift-Diagnose (0.6.2):
+  1. Stifttest (dort keine Glättung, Scrollen immer gesperrt): kleines o schreiben. Ist es dort
+     auch verzerrt und „erste Bewegung“ zeigt einen Sprung von mehreren Pixeln ⇒ Ursache liegt
+     vor Inkpane (Windows-Einstellungen „Stift & Windows Ink“ prüfen, z. B. Gedrückthalten für
+     Rechtsklick)
+  2. Seitenansicht mit `?pendebug=1`: Werte und `touch-action` beim Aufsetzen vergleichen
+  3. Seitenansicht mit `?pendebug=1&touchaction=none`: Verschwindet das Problem, greift die
+     Handballen-Sperre zu spät
 
 ## Nächste Schritte
 

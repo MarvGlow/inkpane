@@ -3,6 +3,18 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.6.2] – 01.12.2026
+
+### Hinzugefügt
+
+- Stift-Diagnose, um verzerrte kleine Buchstaben (o, a, e, 2, z) einzugrenzen:
+  - Stifttest (Systemprüfung) zeigt die rohen Messpunkte (grün = Aufsetzen, rot = erste
+    Bewegung) und misst je Strich: Verzögerung und Abstand bis zur ersten Bewegung, größte Lücke
+    am Anfang, Abtastrate, `touch-action` beim Aufsetzen
+  - Dieselbe Messung in der Seitenansicht mit `?pendebug=1` in der Adresse
+  - Testschalter `?touchaction=none`: Seitenansicht blockiert das Scrollen immer (Vergleich,
+    ob die Handballen-Sperre zu spät greift)
+
 ## [0.6.1] – 01.12.2026
 
 ### Behoben
