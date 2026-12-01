@@ -143,6 +143,16 @@ Stand: 01.12.2026
   Kopie in PDF.js mit Anmerkungen gerendert, Wiederherstellen nach Neuladen samt Seitenfolge
   und „Verwerfen“, Präsentationsfenster mit linierter Seite und Rückgängig
 
+### Rückmeldung vom Surface (0.6.1, 01.12.2026)
+
+- Karierte und linierte Seiten: gut erkennbar, nicht zu dunkel, einfach einzufügen
+- Kleine Schleifen (o, a, e) und Seitenmenü per Stift-Langdruck: funktionieren ausreichend gut
+- Schriftbild kleiner Buchstaben und allgemeine Schreibleistung werden im Alltag weiter
+  beobachtet. Falls Schleifen nur beim allerersten Aufsetzen nach dem Heranführen des Stifts
+  verzerren: vermutlich greift die Handballen-Sperre (`touch-action: none`) einen Frame zu spät
+- Versionsanzeige in der Kopfzeile: Die ausgelieferte Seite enthält v0.6.1; auf dem Surface
+  schien noch v0.6.0 zu stehen – nach vollständigem Neustart der App erneut ansehen
+
 ## Nächste Schritte
 
 1. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
@@ -150,14 +160,10 @@ Stand: 01.12.2026
    (siehe „Noch zu prüfen“); Speichern: Dialog startet im Ordner des Originals, Strg+S danach
    ohne Dialog, Kopie in Edge und ggf. Acrobat ansehen, Kopie wieder in Inkpane öffnen und
    weiterzeichnen, Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
-2. **Seiten auf dem Surface prüfen:** Miniaturen mit Stift und Finger ziehen (langes Drücken,
-   Mitscrollen), Seitenmenü per Stift-Langdruck an Miniatur und Knopf „Seite“ (seit 0.6.1),
-   gespeicherte Kopie in Edge/Acrobat. Karierte/linierte Seiten auf dem Smartboard: geprüft,
-   gut erkennbar
-3. **Kleine Buchstaben prüfen (0.6.1):** o, a, e klein schreiben – bleiben die Schleifen
-   offen? Falls es nur beim allerersten Aufsetzen nach dem Heranführen des Stifts passiert,
-   liegt es eher an der Handballen-Sperre (`touch-action` greift erst einen Frame später)
-4. Etappe 6 – Extras: Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel
+2. **Seiten auf dem Surface noch prüfen:** Miniaturen mit Finger ziehen (langes Drücken,
+   Mitscrollen), gespeicherte Kopie mit geänderter Seitenfolge in Edge/Acrobat
+3. **Etappe 6 – Extras:** Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel
+   (siehe SPEC)
 
 ## Bekannte Grenzen / später
 
