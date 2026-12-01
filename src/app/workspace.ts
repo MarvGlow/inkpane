@@ -170,6 +170,16 @@ export class Workspace {
       move: (from, to) => ink.movePage(from, to),
       menu: (index, anchor) => this.pageMenu.open({ index, count: ink.pageCount }, anchor),
     });
+    // Rechtsklick (Maus) auf eine Seite: Seitenmenü. Stift-Langdrücken zeichnet hier, die
+    // Seitentaste radiert – dafür gibt es den Knopf „Seite“ und die Miniaturen.
+    viewer.element.addEventListener('contextmenu', (event) => {
+      if ((event as PointerEvent).pointerType !== 'mouse') return;
+      const slot = (event.target as Element | null)?.closest<HTMLElement>('.page');
+      const index = slot ? Number(slot.dataset.page) - 1 : -1;
+      if (index < 0) return;
+      event.preventDefault();
+      this.pageMenu.open({ index, count: ink.pageCount }, new DOMRect(event.clientX, event.clientY, 0, 0));
+    });
     const overlay = new InkOverlay(viewer, ink);
     // Seitenfolge geändert (auch durch Rückgängig): Ebenen, Seitenansicht und Miniaturen anpassen
     ink.onStructureChanged(({ focus }) => {

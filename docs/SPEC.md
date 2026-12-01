@@ -117,9 +117,10 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   (z. B. A4 hochkant, 16:9-Folie), direkt dahinter; Hintergrund weiß, kariert (5 mm) oder
   liniert (8 mm), Muster in hellem Blaugrau
 - Seiten löschen und verschieben über die Miniaturen: **Ziehen** verschiebt (Stift und Maus
-  sofort, Finger nach langem Drücken), **Rechtsklick bzw. langes Drücken** öffnet das
-  Seitenmenü (Duplizieren, leere Seite, nach vorne/hinten, löschen). Dasselbe Menü öffnet der
-  Knopf „Seite“ in der Werkzeugleiste für die aktuelle Seite
+  sofort, Finger nach langem Drücken), **Rechtsklick bzw. langes Drücken** (Stift oder Finger)
+  öffnet das Seitenmenü (Duplizieren, leere Seite, nach vorne/hinten, löschen). Dasselbe Menü
+  öffnet der Knopf „Seite“ in der Werkzeugleiste für die aktuelle Seite (Antippen oder lange
+  drücken) sowie ein Rechtsklick der Maus auf die Seite
 - Die letzte verbleibende Seite lässt sich nicht löschen; nach dem Löschen bietet ein Hinweis
   „Rückgängig“ an
 - Jede Seitenoperation ist ein Schritt für Rückgängig/Wiederholen; Seitenänderungen gelten wie

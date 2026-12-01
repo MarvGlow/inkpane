@@ -151,9 +151,13 @@ Stand: 01.12.2026
    ohne Dialog, Kopie in Edge und ggf. Acrobat ansehen, Kopie wieder in Inkpane öffnen und
    weiterzeichnen, Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
 2. **Seiten auf dem Surface prüfen:** Miniaturen mit Stift und Finger ziehen (langes Drücken,
-   Mitscrollen), Seitenmenü per Stift-Langdruck/Seitentaste, karierte/linierte Seiten auf dem
-   Smartboard (Linien hell genug?), gespeicherte Kopie in Edge/Acrobat
-3. Etappe 6 – Extras: Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel
+   Mitscrollen), Seitenmenü per Stift-Langdruck an Miniatur und Knopf „Seite“ (seit 0.6.1),
+   gespeicherte Kopie in Edge/Acrobat. Karierte/linierte Seiten auf dem Smartboard: geprüft,
+   gut erkennbar
+3. **Kleine Buchstaben prüfen (0.6.1):** o, a, e klein schreiben – bleiben die Schleifen
+   offen? Falls es nur beim allerersten Aufsetzen nach dem Heranführen des Stifts passiert,
+   liegt es eher an der Handballen-Sperre (`touch-action` greift erst einen Frame später)
+4. Etappe 6 – Extras: Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel
 
 ## Bekannte Grenzen / später
 

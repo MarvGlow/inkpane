@@ -19,6 +19,7 @@ index.html ──► src/main.ts
                  │    ├─ app/present-controls.ts  Präsentieren, Einfrieren, Einstellungen, Anzeige „eingefroren“
                  │    ├─ app/recovery-list.ts  leere Ansicht: nicht gespeicherte Änderungen
                  │    ├─ app/page-menu.ts   Seitenmenü (duplizieren, leere Seite, verschieben, löschen)
+                 │    ├─ app/long-press.ts  langes Drücken mit Stift/Finger erkennen
                  │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
@@ -147,8 +148,11 @@ PDF.js-Dokument freigegeben.
 ### Bedienung
 
 - Seitenmenü (`app/page-menu.ts`, natives Popover): über den Knopf „Seite“ (aktuelle Seite) oder
-  eine Miniatur (Rechtsklick, Stift lange drücken = Rechtsklick in Windows, Finger lange
-  drücken). Löschen zeigt einen Hinweis mit „Rückgängig“ (nur, solange seitdem nichts anderes
+  eine Miniatur – jeweils per Antippen bzw. Rechtsklick und **langem Drücken** mit Stift oder
+  Finger (eigene Erkennung, `app/long-press.ts` bzw. in `thumbnails.ts`: 450 ms ruhig halten,
+  geöffnet wird beim Loslassen; Windows meldet ein Stift-Langdrücken nicht zuverlässig als
+  Rechtsklick). Auf der Seite selbst öffnet nur der Rechtsklick der Maus das Menü – dort
+  zeichnet der Stift, und die Seitentaste radiert. Löschen zeigt einen Hinweis mit „Rückgängig“ (nur, solange seitdem nichts anderes
   geändert wurde).
 - Verschieben durch Ziehen einer Miniatur: Stift und Maus ab 8 px Bewegung; Finger erst nach
   450 ms Halten (sonst scrollt der Finger die Leiste). Während des Ziehens verhindert ein
@@ -212,6 +216,10 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
 - Die gespeicherten Punkte bleiben roh. Erst beim Zeichnen werden Position (2×) und Breite
   (4×) mit einem 1-2-1-Filter geglättet (Endpunkte fest) und Lücken über 2 Geräte-Pixel mit
   Catmull-Rom-Punkten aufgefüllt (`renderPoints`).
+- Die Glättung verschiebt einen Punkt höchstens um `MAX_SMOOTH_SHIFT_PT` (0,4 pt ≈ 0,15 mm).
+  Das genügt gegen das Zittern des Digitizers; kleine Schleifen (o, a, e) mit wenigen
+  Messpunkten schrumpfen so nicht zu einem Bogen zusammen (ohne Grenze: 6 Punkte je Umlauf ⇒
+  nur noch knapp 60 % des Radius).
 - Ein Strich mit wechselnder Breite ist **eine** gefüllte Fläche (`outlinePath`): Kreise an allen
   Punkten plus Trapeze entlang der äußeren Tangenten benachbarter Kreise, alle im selben
   Umlaufsinn, einmal mit `nonzero` gefüllt. Früher wurde jede Teilstrecke als eigener Strich

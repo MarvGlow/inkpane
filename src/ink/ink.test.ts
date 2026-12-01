@@ -298,6 +298,29 @@ describe('Glatte Darstellung', () => {
     expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(raw / 3);
   });
 
+  it('lässt kleine Schleifen mit wenigen Messpunkten nicht zusammenschrumpfen', () => {
+    // „o“ mit 2 pt Radius, nur 6 Punkte pro Umlauf, dann ein kurzer Abstrich
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 6; i++) {
+      const a = Math.PI / 4 + (2 * Math.PI * i) / 6;
+      pts.push([10 + 2 * Math.cos(a), 10 + 2 * Math.sin(a)]);
+    }
+    for (let i = 1; i <= 3; i++) pts.push([10 + 2 * Math.cos(Math.PI / 4), 10 + 2 * Math.sin(Math.PI / 4) + i]);
+    const scale = 3;
+    const points = renderPoints(line(pts), scale);
+    const loop = points.slice(2, Math.round(points.length * 0.6));
+    const radius = loop.reduce((sum, p) => sum + Math.hypot(p.x - 30, p.y - 30), 0) / loop.length / scale;
+    expect(radius).toBeGreaterThan(1.5); // ohne Begrenzung ≈ 1,2
+  });
+
+  it('glättet weiterhin das Zittern einer geraden Linie', () => {
+    const stroke = line(Array.from({ length: 20 }, (_, i): [number, number] => [i, i % 2 === 0 ? 0.3 : -0.3]));
+    const ys = renderPoints(stroke, 1)
+      .slice(8, -8)
+      .map((p) => p.y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.6);
+  });
+
   it('legt die Tangenten-Vierecke außen an beide Kreise, im Umlaufsinn der Kreise', () => {
     const a = { x: 0, y: 0, r: 2 };
     const b = { x: 10, y: 0, r: 1 };

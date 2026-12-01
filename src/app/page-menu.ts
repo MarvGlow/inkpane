@@ -1,5 +1,6 @@
 import { h } from './dom';
 import { icon } from './icons';
+import { onLongPress } from './long-press';
 import { BLANK_BACKGROUNDS, type BlankBackground } from '../pdf/page-source';
 
 /** Seitenoperationen, die das Menü auslöst (jeweils für die Seite, für die es geöffnet wurde). */
@@ -73,10 +74,13 @@ export class PageMenu {
       icon('pages'),
       h('span', {}, 'Seite'),
     );
-    this.button.addEventListener('click', () => {
+    const openForCurrent = (): void => {
       const context = this.currentContext();
-      if (context) this.open(context, this.button.getBoundingClientRect(), 'below');
-    });
+      if (context && !this.button.disabled) this.open(context, this.button.getBoundingClientRect(), 'below');
+    };
+    this.button.addEventListener('click', openForCurrent);
+    // Auch langes Drücken (Stift, Finger) und Rechtsklick öffnen das Menü
+    onLongPress(this.button, openForCurrent);
     document.body.append(this.panel);
   }
 

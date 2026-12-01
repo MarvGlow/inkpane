@@ -13,6 +13,12 @@ const RADIUS_PASSES = 4;
 /** Größter Abstand (Geräte-Pixel) zwischen zwei gezeichneten Punkten; größere Lücken werden auf einer Kurve aufgefüllt */
 const MAX_GAP_PX = 2;
 const MIN_RADIUS_PX = 0.35;
+/**
+ * Höchstens so weit (PDF-Punkte, ca. 0,15 mm) darf die Glättung einen Punkt verschieben. Das
+ * reicht für das Zittern des Digitizers, lässt aber kleine Schleifen (o, a, e) bei wenigen
+ * Messpunkten nicht zu einem Bogen zusammenschrumpfen.
+ */
+export const MAX_SMOOTH_SHIFT_PT = 0.4;
 
 /**
  * Bereitet einen Strich zum Zeichnen vor: in Geräte-Pixel umrechnen, Position und Breite
@@ -30,8 +36,11 @@ export function renderPoints(stroke: Stroke, scale: number): RenderPoint[] {
     ys[i] = pts[i * POINT_STRIDE + 1]! * scale;
     rs[i] = (widthAt(stroke, pts[i * POINT_STRIDE + 2]!) * scale) / 2;
   }
+  const rawX = xs.slice();
+  const rawY = ys.slice();
   smooth(xs, POSITION_PASSES);
   smooth(ys, POSITION_PASSES);
+  limitShift(xs, ys, rawX, rawY, MAX_SMOOTH_SHIFT_PT * scale);
   smooth(rs, RADIUS_PASSES);
 
   const out: RenderPoint[] = [];
@@ -50,6 +59,19 @@ export function renderPoints(stroke: Stroke, scale: number): RenderPoint[] {
     out.push(p2);
   }
   return out;
+}
+
+/** Begrenzt die Verschiebung jedes geglätteten Punkts gegenüber dem gemessenen auf `max`. */
+export function limitShift(xs: Float64Array, ys: Float64Array, rawX: Float64Array, rawY: Float64Array, max: number): void {
+  for (let i = 0; i < xs.length; i++) {
+    const dx = xs[i]! - rawX[i]!;
+    const dy = ys[i]! - rawY[i]!;
+    const d = Math.hypot(dx, dy);
+    if (d <= max) continue;
+    const k = max / d;
+    xs[i] = rawX[i]! + dx * k;
+    ys[i] = rawY[i]! + dy * k;
+  }
 }
 
 /** Filter 1-2-1, mehrfach; erster und letzter Wert bleiben fest. */

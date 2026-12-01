@@ -3,6 +3,21 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.6.1] – 01.12.2026
+
+### Behoben
+
+- Kleine Schleifen (o, a, e) wurden beim Schreiben zu einem gebogenen Strich verzerrt, wenn
+  der Stift nur wenige Messpunkte lieferte: Die Glättung verschiebt Punkte jetzt höchstens
+  um 0,15 mm – genug gegen Zittern, ohne kleine Buchstaben zu verformen. Kein zusätzlicher
+  Rechenaufwand beim Zeichnen
+- Langes Drücken mit dem Stift öffnete das Seitenmenü nicht (Windows meldet es nicht
+  zuverlässig als Rechtsklick): eigene Erkennung für Miniaturen und den Knopf „Seite“
+
+### Hinzugefügt
+
+- Rechtsklick mit der Maus auf eine Seite öffnet das Seitenmenü
+
 ## [0.6.0] – 01.12.2026 – Etappe 5: Seiten
 
 ### Hinzugefügt

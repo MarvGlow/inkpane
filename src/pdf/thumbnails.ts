@@ -1,4 +1,5 @@
 import { h } from '../app/dom';
+import { LONG_PRESS_MS } from '../app/long-press';
 import type { PdfDocument } from './document';
 import { layoutPages, pagesInRange, type PageLayout, type Size } from './layout';
 import { LruCache } from './lru';
@@ -17,8 +18,6 @@ const GAP = 10;
 const PADDING = 12;
 /** Bewegung (CSS-Pixel), ab der Stift oder Maus eine Miniatur ziehen */
 const DRAG_THRESHOLD = 8;
-/** Finger: so lange halten, dann lässt sich die Miniatur ziehen (sonst scrollt der Finger) */
-const LONG_PRESS_MS = 450;
 /** Zeichnungen auf den Miniaturen werden nach dieser Ruhezeit aktualisiert */
 const INK_REFRESH_MS = 300;
 
@@ -70,6 +69,8 @@ interface Drag {
   active: boolean;
   /** Finger lange genug gehalten (Ziehen erlaubt) */
   armed: boolean;
+  /** Lange ruhig gedrückt: Beim Loslassen ohne Ziehen öffnet sich das Seitenmenü */
+  held: boolean;
   timer: number;
   /** Lücke, in die die Seite fallen würde */
   slot: number;
@@ -97,6 +98,8 @@ export class ThumbnailStrip {
   private drag: Drag | null = null;
   private suppressClick = false;
   private dragEndedAt = 0;
+  /** Zeitpunkt, zu dem langes Drücken das Seitenmenü geöffnet hat (Windows schickt evtl. noch einen Rechtsklick) */
+  private heldMenuAt = 0;
   private autoScroll = 0;
   private inkTimer = 0;
   private readonly inkDirty = new Set<number>();
@@ -348,7 +351,9 @@ export class ThumbnailStrip {
       event.preventDefault();
       // Finger: eigenes langes Drücken (siehe pointerdown); direkt nach dem Ziehen nichts öffnen
       const touch = 'pointerType' in event && (event as PointerEvent).pointerType === 'touch';
-      if (touch || index < 0 || this.drag?.active || performance.now() - this.dragEndedAt < 500) return;
+      const now = performance.now();
+      if (touch || index < 0 || this.drag?.active || this.drag?.held) return;
+      if (now - this.dragEndedAt < 500 || now - this.heldMenuAt < 800) return;
       this.endDrag(false);
       this.events.menu(index, this.thumbs[index]!.box.getBoundingClientRect());
     });
@@ -368,14 +373,19 @@ export class ThumbnailStrip {
         pointerType: event.pointerType,
         active: false,
         armed: event.pointerType !== 'touch',
+        held: false,
         timer: 0,
         slot: index,
         lastY: event.clientY,
         ghost: null,
       };
-      if (event.pointerType === 'touch') {
+      // Langes ruhiges Drücken (Finger und Stift): Seitenmenü beim Loslassen; der Finger darf
+      // danach auch ziehen. Windows meldet ein Stift-Langdrücken nicht zuverlässig als Rechtsklick.
+      if (event.pointerType !== 'mouse') {
         drag.timer = window.setTimeout(() => {
+          if (drag.active) return;
           drag.armed = true;
+          drag.held = true;
           this.thumbs[index]?.item.classList.add('lifted');
           navigator.vibrate?.(10);
         }, LONG_PRESS_MS);
@@ -403,10 +413,11 @@ export class ThumbnailStrip {
     const finish = (event: PointerEvent, commit: boolean): void => {
       const drag = this.drag;
       if (!drag || event.pointerId !== drag.pointerId) return;
-      if (!drag.active && drag.armed && drag.pointerType === 'touch' && commit) {
+      if (!drag.active && drag.held && commit) {
         // Lange gedrückt, nicht gezogen: Seitenmenü
         this.suppressNextClick();
         this.endDrag(false);
+        this.heldMenuAt = performance.now();
         this.events.menu(drag.index, this.thumbs[drag.index]!.box.getBoundingClientRect());
         return;
       }

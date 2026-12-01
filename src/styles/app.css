@@ -1104,6 +1104,10 @@ body {
   opacity: 0.35;
 }
 
+.btn.held {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
 .thumb.lifted .thumb-page {
   outline-color: var(--accent);
   transform: scale(1.04);
