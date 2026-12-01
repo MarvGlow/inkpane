@@ -12,7 +12,8 @@ Stand: 01.12.2026
 | 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
-| 8 | Bedienkomfort | ⏳ als Nächstes (Inhalt wird noch festgelegt) |
+| 8 | Bedienkomfort | ⏳ als Nächstes (Inhalt siehe SPEC 3.11) |
+| 9 | Formen und Objekte | geplant (Inhalt siehe SPEC 3.12) |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
 
@@ -233,22 +234,13 @@ Stand: 01.12.2026
 
 ## Nächste Schritte
 
-1. **Restpunkte Etappe 6 (bei Gelegenheit):** Seitentaste als Laser, „Alle Fenster
-   schließen“ im installierten App-Fenster, „Mit Finger zeichnen“; Presenter-Fernbedienung
-   nur, falls eine benutzt wird
-2. **Auf dem Surface prüfen:** GitHub Pages einschalten, App von
-   `https://marvglow.github.io/inkpane/` installieren, mit Smartboard/Beamer präsentieren
-   (siehe „Noch zu prüfen“); Speichern: Dialog startet im Ordner des Originals, Strg+S danach
-   ohne Dialog, Kopie in Edge und ggf. Acrobat ansehen, Kopie wieder in Inkpane öffnen und
-   weiterzeichnen, Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
-2. **Seiten auf dem Surface noch prüfen:** Miniaturen mit Finger ziehen (langes Drücken,
-   Mitscrollen), gespeicherte Kopie mit geänderter Seitenfolge in Edge/Acrobat
-4. **Etappe 7 auf dem Surface prüfen:** App neu installieren (bzw. Update annehmen; die
-   Dateizuordnung kommt erst mit einer Neuinstallation sicher an), im Explorer Rechtsklick auf
-   eine PDF → „Öffnen mit“ → Inkpane (Edge fragt einmal nach), zweite PDF bei laufendem Inkpane
-   öffnen (soll als Tab erscheinen), danach Strg+S (Kopie neben dem Original); Zoom 300–500 %
-   auf einer Textseite (wird nach kurzer Pause scharf?); Design Hell/Dunkel im App-Fenster
-5. **Etappe 8 – Bedienkomfort:** Inhalt festlegen
+1. **Offene Prüfungen auf dem Surface** abarbeiten (Liste unter „Noch zu prüfen“)
+2. **Etappe 8 – Bedienkomfort** (SPEC 3.11): zuletzt geöffnet, Hinweis auf vorhandene Kopie,
+   drei Stift-Speicherplätze, Präsentationsvorschau (Standard aus), Schwarz-/Weißbild, Lage der
+   Zeichenleiste, Seitendarstellung Hell/Dunkel/Wie Design
+3. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
+   (Lineatur, Millimeterpapier, Koordinatensysteme), Standardobjekte (Notizzettel,
+   Aufgabe-Zettel, Schreibfeld, Gedanken- und Sprechblase); vorher Entscheidungsnotiz 004
 
 ## Bekannte Grenzen / später
 
@@ -286,16 +278,45 @@ Stand: 01.12.2026
 
 ## Noch zu prüfen
 
-- Installation auf dem Surface von GitHub Pages
-- Präsentieren mit echtem zweiten Bildschirm: Berechtigungsabfrage, Lage des Fensters,
-  Vollbild (gibt es in Edge „Automatischer Vollbildmodus“ als Websiteberechtigung?), Schärfe
-  auf dem Smartboard, Presenter-Fernbedienung
-- Ob `noopener` in Edge wirklich einen eigenen Prozess ergibt (Task-Manager von Edge,
-  Umschalt+Esc): Stift darf beim Blättern der Präsentation nicht stocken
-- Pipette auf dem Surface: Knopf in der Zeichenleiste und Pipette im Farbdialog
-  (Korrektur nur simuliert geprüft)
-- Handballen beim Schreiben mit längeren Pausen (reichen 0,5 s?)
-- Druckstufen und Stärken im Unterricht beurteilen
+Gesammelt am 01.12.2026, nach Wichtigkeit. Erledigtes bitte abhaken bzw. hier löschen.
+
+**Installation und Etappe 7 (0.8.0)**
+
+- [ ] App von `https://marvglow.github.io/inkpane/` neu installieren (Dateizuordnung kommt
+      nur mit Neuinstallation sicher an)
+- [ ] Explorer: Rechtsklick auf PDF → „Öffnen mit“ → Inkpane (Edge fragt einmal nach)
+- [ ] Zweite PDF bei laufendem Inkpane öffnen → erscheint als Tab, kein zweites Fenster
+- [ ] Danach Strg+S → Kopie liegt neben dem Original
+- [ ] Zoom 300–500 % auf einer Textseite → nach kurzer Pause scharf
+- [ ] Design Hell/Dunkel/Wie Windows im App-Fenster, Titelleiste passt sich an
+
+**Präsentieren mit Smartboard bzw. Beamer**
+
+- [ ] Vollbild: Gibt es in Edge „Automatischer Vollbildmodus“ als Websiteberechtigung?
+      Sonst genügt ein Tippen im Präsentationsfenster
+- [ ] Schärfe auf dem Smartboard (Text, dünne Striche)
+- [ ] Stift stockt nicht beim Blättern der Präsentation (`noopener` = eigener Prozess?
+      Edge-Task-Manager mit Umschalt+Esc)
+- [ ] Presenter-Fernbedienung – nur falls eine benutzt wird
+
+**Speichern**
+
+- [ ] Speichern-Dialog startet im Ordner des Originals, danach Strg+S ohne Dialog
+- [ ] Kopie in Edge und ggf. Acrobat ansehen (Striche, Textmarker, Seitenfolge)
+- [ ] Kopie wieder in Inkpane öffnen und weiterzeichnen (nichts doppelt)
+- [ ] Berechtigungsabfrage beim Speichern in eine geöffnete Kopie
+
+**Seiten und Zeichnen**
+
+- [ ] Miniaturen mit dem Finger ziehen: langes Drücken, Mitscrollen am Rand
+- [ ] Pipette: Knopf in der Zeichenleiste und Pipette im Farbdialog
+- [ ] Seitentaste als Laserpointer (Einstellungen), „Mit Finger zeichnen“
+- [ ] „Alle Fenster schließen“ im installierten App-Fenster
+- [ ] Im Unterricht: Handballen bei längeren Schreibpausen (reichen 0,5 s?), Druckstufen und
+      Stärken
+
+**Nur bei Bedarf**
+
 - Falls das Zoomen nach dem Zeichnen wieder ruckelt: mit `?lowlatency=0` vergleichen; weitere
   mögliche Ursache ist der nicht-passive `touchmove`-Listener des Zwei-Finger-Zooms (die erste
   Fingerbewegung wartet auf den Main-Thread)

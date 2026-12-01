@@ -1,6 +1,6 @@
 # Inkpane – Spezifikation
 
-Stand: 01.12.2026 · Version der Spezifikation: 0.7
+Stand: 01.12.2026 · Version der Spezifikation: 0.8
 
 ## 1. Ziel
 
@@ -189,6 +189,55 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   F5 Präsentieren; F, B, „.“ Einfrieren/Freigeben; A Einpassen wechseln; F1 Übersicht.
   Einbuchstabige Kürzel wirken nicht in Eingabefeldern
 
+### 3.11 Bedienkomfort (Etappe 8)
+
+- **Zuletzt geöffnet:** Die leere Ansicht listet die zuletzt geöffneten PDFs (bis zu 10, neueste
+  oben) mit Name, Ordnerhinweis und Datum; ein Tipp öffnet die Datei wieder (Edge fragt beim
+  ersten Öffnen nach einem Neustart einmal nach der Berechtigung). Einträge lassen sich einzeln
+  entfernen. Gemerkt werden nur Datei-Handles in der lokalen App-Datenbank, keine Inhalte
+- **Hinweis auf vorhandene Kopie:** Inkpane merkt sich beim Speichern, welche Kopie zu welchem
+  Original gehört. Wird später das Original geöffnet, fragt ein Hinweis „Es gibt eine Kopie mit
+  Zeichnungen vom … – Kopie öffnen?“ (Kopie öffnen / Original zeigen). Es wird **nicht** auf dem
+  Rechner gesucht; erkannt werden nur Kopien, die mit dieser Inkpane-Installation gespeichert
+  wurden. Ist die Kopie inzwischen verschoben oder gelöscht, entfällt der Hinweis
+- **Stift-Speicherplätze:** drei Speicherplätze in der Zeichenleiste, je mit Werkzeug (Stift
+  oder Textmarker), Farbe, Stärke und Druckstufe. Antippen wählt den Stift, langes Drücken
+  belegt den Platz mit der aktuellen Einstellung. Gemerkt lokal in Inkpane für alle Dokumente
+  und über Neustarts hinweg (nicht mit anderen Programmen oder Geräten geteilt)
+- **Vorschau der Präsentation:** kleines, verschiebbares Bild in einer Ecke der Bedienansicht,
+  das zeigt, was gerade auf dem externen Bildschirm zu sehen ist (besonders nützlich beim
+  Einfrieren). Ein- und ausschaltbar in den Einstellungen, **Standard: aus**. Wird nur bei
+  Änderungen und in geringer Auflösung aktualisiert
+- **Schwarz- und Weißbild:** Knöpfe im Popover der Präsentation; das Präsentationsfenster zeigt
+  bis zum erneuten Tippen eine schwarze bzw. weiße Fläche. Die Bedienansicht zeigt den Zustand
+  deutlich an (wie beim Einfrieren)
+- **Lage der Zeichenleiste:** oben (Standard), unten, links oder rechts – einstellbar
+- **Seitendarstellung Hell/Dunkel/Wie Design:** Seiten können in der Bedienansicht dunkel
+  (Farben invertiert, Bilder abgeschwächt) gezeigt werden; „Wie Design“ folgt dem Design der
+  Oberfläche (3.10). Das Präsentationsfenster hat eine eigene Wahl im Popover (Standard: normal).
+  Gespeichert wird immer das normale Erscheinungsbild
+
+### 3.12 Formen, Auswahl, Vorlagen und Objekte (Etappe 9)
+
+- **Formen:** Linie, Pfeil, Rechteck, Ellipse/Kreis, Dreieck. Zwei Wege: eigenes Werkzeug
+  „Form“ (aufziehen) und **Formerkennung** – Stift am Ende eines Strichs kurz stillhalten
+  (ca. 0,5 s), dann wird der Strich zur erkannten Form (gerade Linie, Kreis, Rechteck …).
+  Umschalt bzw. Seitentaste beim Aufziehen: Kreis statt Ellipse, Quadrat, 15°-Schritte.
+  Formen haben Farbe und Stärke des aktuellen Stifts, optional eine Füllung
+- **Lasso-Auswahl:** eigenes Werkzeug; markierte Striche, Formen und Objekte lassen sich
+  verschieben, vergrößern/verkleinern, löschen, duplizieren und umfärben. Jede Aktion ist ein
+  Schritt für Rückgängig
+- **Vorlagen für leere Seiten** (ergänzt 3.7): Lineatur (Klasse 1–2 mit Hilfslinien,
+  Klasse 3–4), Millimeterpapier, Koordinatensystem nur positiv (I. Quadrant) und mit positiven
+  und negativen Achsen (vier Quadranten), jeweils mit Achsen, Pfeilen und Skalenstrichen
+- **Standardobjekte** zum Einfügen auf jeder Seite: Notizzettel, Aufgabe-Zettel (mit Kopf
+  „Aufgabe“), Schreibfeld (umrandete Fläche zum Hineinschreiben), Gedankenblase, Sprechblase.
+  Schlicht und farblich abgestimmt; mit dem Lasso verschieb- und skalierbar; der Stift schreibt
+  darauf. Ein Objekt kann auch als Abdeckung dienen (vorschieben, später entfernen)
+- Formen und Objekte werden wie Striche als PDF-Anmerkungen mit Erscheinungsbild gespeichert und
+  in den eingebetteten Inkpane-Daten bearbeitbar gehalten (Datenformat Version 2; ältere Kopien
+  lassen sich weiter öffnen)
+
 ## 4. Nicht-funktionale Anforderungen
 
 - Stiftlatenz so gering wie im Browser möglich; Zeichnen darf nie durch Rendern blockiert werden
@@ -209,6 +258,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 | 5 | Seiten | Duplizieren, leere Seite, löschen, verschieben |
 | 6 | Extras | Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel |
 | 7 | Feinschliff | Leistung bei großen PDFs, Design, Installation über „Öffnen mit“ |
+| 8 | Bedienkomfort | Zuletzt geöffnet, Hinweis auf Kopie, Stift-Speicherplätze, Präsentationsvorschau, Schwarz-/Weißbild, Lage der Zeichenleiste, dunkle Seitendarstellung |
+| 9 | Formen und Objekte | Formen und Formerkennung, Lasso-Auswahl, weitere Vorlagen, Standardobjekte |
 
 Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
 
@@ -218,5 +269,11 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
   Seitentaste); mit diesem Werkzeug erscheint er auch beim Schweben des Stifts
 - ~~Tastenkürzel?~~ Entschieden (Etappe 6), siehe 3.10. Ob die eigene Presenter-Fernbedienung
   andere Tasten sendet, zeigt die Prüfung im Unterricht
-- Hintergrundvorlagen für leere Seiten: reicht weiß/kariert (5 mm)/liniert (8 mm)? Weitere
-  (z. B. Lineatur Klasse 1–4, Millimeterpapier) wären leicht ergänzbar
+- ~~Hintergrundvorlagen für leere Seiten?~~ Entschieden: Lineatur, Millimeterpapier und zwei
+  Koordinatensysteme kommen in Etappe 9 (siehe 3.12)
+- Schwarzbild per Taste: B und „.“ frieren derzeit ein (3.3). Sollen sie stattdessen das
+  Schwarzbild schalten (so meinen es Presenter-Fernbedienungen)? Klären in Etappe 8
+- Standardobjekte: Reicht Handschrift auf den Objekten, oder wird auch getippter Text gebraucht
+  (Bildschirmtastatur)? Klären zu Beginn von Etappe 9
+- Etappe 9 ändert das Datenmodell (Objekte neben Strichen): dazu zu Beginn eine
+  Entscheidungsnotiz `decisions/004-objekte.md`
