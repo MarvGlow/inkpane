@@ -328,7 +328,7 @@ Stand: 01.12.2026
 
 ## Nächste Schritte
 
-1. **Prüfung von 0.9.2 auf dem Surface:** Zeichenleiste links/rechts
+1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
 2. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
    (Lineatur, Millimeterpapier, Koordinatensysteme), Standardobjekte (Notizzettel,
    Aufgabe-Zettel, Schreibfeld, Gedanken- und Sprechblase); vorher Entscheidungsnotiz 004
@@ -381,7 +381,7 @@ Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung
 
 **0.9.0/0.9.1 (Etappe 8) auf dem Surface**
 
-- [ ] **0.9.2:** Zeichenleiste links/rechts einspaltig, Stärke-Popover an der richtigen Stelle
+- [x] **0.9.2:** Zeichenleiste links/rechts einspaltig: Anzeige und Bedienung gut (02.12.2026)
 - [x] **0.9.1:** Werkzeugleiste in verschiedenen Lagen: nichts verdeckt
 - [x] **0.9.1:** Eingefügte karierte/linierte Seiten scharf
 - [ ] **0.9.1:** Schwarzbild mit der Presenter-Fernbedienung (B bzw. „.“) – nur falls eine benutzt wird
