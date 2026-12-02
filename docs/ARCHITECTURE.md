@@ -620,7 +620,8 @@ Logos). Hochkant mit Fensterknöpfen bleiben so ca. 20 px Luft.
 `#app` ist eine Flex-Spalte (vorher Grid mit fester Zeilenzahl). `Workspace.applyInkbarPosition`
 hängt `.inkbar-host` um: vor die Tab-Leiste (oben), hinter die Arbeitsfläche (unten) oder als
 erstes bzw. letztes Kind in die Arbeitsfläche (links/rechts) und setzt `#app[data-inkbar]`. Senkrecht
-brechen die Gruppen zweispaltig um. `placeBesideAnchor` legt das Stärke-Popover unter, über,
+steht alles in einer Spalte (seit 0.9.2; Knöpfe 36 px, Radiermodus als zwei kleine
+Textknöpfe), die Leiste ist 48 px breit. `placeBesideAnchor` legt das Stärke-Popover unter, über,
 rechts oder links neben den Knopf.
 
 ### Seiten dunkel (`ink/page-theme.ts`)

@@ -3,6 +3,13 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.9.2] – 02.12.2026
+
+### Geändert
+
+- Zeichenleiste links bzw. rechts: alle Symbole in einer Spalte (48 statt ca. 100 px breit),
+  damit die Seite möglichst breit bleibt; passt auch quer ohne Scrollen
+
 ## [0.9.1] – 01.12.2026
 
 ### Geändert

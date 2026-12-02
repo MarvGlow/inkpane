@@ -12,7 +12,7 @@ Stand: 01.12.2026
 | 5 | Seiten | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
-| 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserung 0.9.1 |
+| 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserungen 0.9.1/0.9.2 |
 | 9 | Formen und Objekte | ⏳ als Nächstes (Inhalt siehe SPEC 3.12) |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -315,11 +315,21 @@ Stand: 01.12.2026
   Schwarzbild (Einstellung „Tasten B und „.““: Schwarzbild / Einfrieren), W das Weißbild; F friert
   weiter ein. Geprüft aus Bedienansicht und Präsentationsfenster
 
+### Rückmeldung vom Surface (0.9.1, 02.12.2026) und Nachbesserung 0.9.2
+
+- Werkzeugleiste in verschiedenen Lagen gut platziert und erreichbar; eingefügte (karierte,
+  linierte) Seiten scharf; „Zuletzt geöffnet“ auch nach Neustart einwandfrei; Hinweis auf
+  vorhandene Kopie korrekt, Kopie öffnet zusätzlich zum Original als Tab; Kopieren/Einfügen
+  mehrerer Seiten davor/dahinter auf verschiedenen Wegen gut
+- **Unterricht:** Schreiben wunderbar, auch mit aufgelegtem Handballen bisher keine Störungen
+- Zeichenleiste links/rechts war zweispaltig und nahm der Seite zu viel Breite → 0.9.2: eine
+  Spalte, 48 px breit. Im Browser mit 1368 × 912 geprüft: links und rechts, Stift und Radierer,
+  passt ohne Scrollen
+
 ## Nächste Schritte
 
-1. **Prüfung von 0.9.1 auf dem Surface** (siehe „Noch zu prüfen“)
-2. **Live-Test im Unterricht** (Handballen, Druckstufen)
-3. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
+1. **Prüfung von 0.9.2 auf dem Surface:** Zeichenleiste links/rechts
+2. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
    (Lineatur, Millimeterpapier, Koordinatensysteme), Standardobjekte (Notizzettel,
    Aufgabe-Zettel, Schreibfeld, Gedanken- und Sprechblase); vorher Entscheidungsnotiz 004
 
@@ -371,23 +381,21 @@ Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung
 
 **0.9.0/0.9.1 (Etappe 8) auf dem Surface**
 
-- [ ] **0.9.1:** Werkzeugleiste hochkant (auch beim Präsentieren und im App-Fenster): nichts
-      verdeckt, Zoom-Popover gut bedienbar
-- [ ] **0.9.1:** Karierte/linierte Seiten auf dem Smartboard scharf (Ganze Seite und Ausschnitt)
-- [ ] **0.9.1:** Schwarzbild mit der Presenter-Fernbedienung (B bzw. „.“)
-- [ ] „Zuletzt geöffnet“ nach einem Neustart: einmal Berechtigung, dann direkt öffnen
-- [ ] Speichern, schließen, Original wieder öffnen → Hinweis „Kopie öffnen“
-- [ ] Seite kopieren/einfügen mit Stift im Seitenmenü (Eingabe „Seiten … bis …“ mit der
-      Bildschirmtastatur)
+- [ ] **0.9.2:** Zeichenleiste links/rechts einspaltig, Stärke-Popover an der richtigen Stelle
+- [x] **0.9.1:** Werkzeugleiste in verschiedenen Lagen: nichts verdeckt
+- [x] **0.9.1:** Eingefügte karierte/linierte Seiten scharf
+- [ ] **0.9.1:** Schwarzbild mit der Presenter-Fernbedienung (B bzw. „.“) – nur falls eine benutzt wird
+- [x] „Zuletzt geöffnet“ nach einem Neustart
+- [x] Speichern, schließen, Original wieder öffnen → Hinweis „Kopie öffnen“
+- [x] Seiten kopieren/einfügen (mehrere, davor/dahinter)
 - [x] Stift-Speicherplätze: langes Drücken mit dem Stift belegt, Antippen wählt
-- [ ] Zeichenleiste links/rechts/unten: alles erreichbar, Stärke-Popover an der richtigen Stelle
 - [x] Seiten dunkel: Stift und Textmarker gut sichtbar
 - [x] Vorschau der Präsentation (Ecken, Aktualität)
 - [x] Offene Frage B und „.“: entschieden, Schwarzbild (0.9.1)
 
 - [x] **0.8.1:** Werkzeugleiste im installierten App-Fenster – nichts mehr verdeckt
-- [ ] Im Unterricht unter verschiedenen Bedingungen: Handballen bei längeren Schreibpausen
-      (reichen 0,5 s?), Druckstufen und Stärken
+- [x] Im Unterricht: Schreiben wunderbar, Handballen bisher ohne Störungen (02.12.2026); weiter
+      beobachten: längere Schreibpausen (reichen 0,5 s?), Druckstufen und Stärken
 - [x] Vollbild: Edge bietet „Automatischer Vollbildmodus“ nicht an; ein Klick ins
       Präsentationsfenster genügt – so belassen
 - [ ] Presenter-Fernbedienung – nur falls eine benutzt wird

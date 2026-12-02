@@ -524,7 +524,9 @@ body {
   border-bottom: 0;
 }
 
-/* Zeichenleiste links bzw. rechts: senkrecht in der Arbeitsfläche, Gruppen umbrechen */
+/* Zeichenleiste links bzw. rechts: senkrecht in der Arbeitsfläche, alles in einer Spalte
+   (schmal, damit die Seite möglichst breit bleibt); Knöpfe 36 px, damit es auch quer ohne
+   Scrollen passt */
 #app[data-inkbar='left'] .inkbar-host,
 #app[data-inkbar='right'] .inkbar-host {
   display: flex;
@@ -534,12 +536,13 @@ body {
 
 #app[data-inkbar='left'] .inkbar,
 #app[data-inkbar='right'] .inkbar {
+  --btn: 36px;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  width: calc(2 * var(--btn) + 22px);
+  gap: 4px;
+  width: calc(var(--btn) + 12px);
   min-height: 0;
-  padding: 8px 6px;
+  padding: 6px 4px;
   overflow-x: hidden;
   overflow-y: auto;
   border-bottom: 0;
@@ -555,15 +558,16 @@ body {
 
 #app[data-inkbar='left'] .inkbar .control-group,
 #app[data-inkbar='right'] .inkbar .control-group {
-  flex-wrap: wrap;
-  justify-content: center;
-  width: calc(2 * var(--btn) + 4px);
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
 }
 
 #app[data-inkbar='left'] .inkbar .separator,
 #app[data-inkbar='right'] .inkbar .separator {
-  width: 28px;
+  width: 26px;
   height: 1px;
+  margin: 2px 0;
 }
 
 #app[data-inkbar='left'] .inkbar .segmented,
@@ -571,12 +575,20 @@ body {
   flex-direction: column;
 }
 
+#app[data-inkbar='left'] .inkbar .segmented,
+#app[data-inkbar='right'] .inkbar .segmented {
+  width: calc(var(--btn) + 6px);
+}
+
 #app[data-inkbar='left'] .inkbar .segmented .segment,
 #app[data-inkbar='right'] .inkbar .segmented .segment {
   width: 100%;
-  min-height: var(--btn);
-  padding: 4px;
-  font-size: 0.8rem;
+  min-height: calc(var(--btn) + 8px);
+  padding: 2px 1px;
+  font-size: 0.66rem;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
   border-left: 0;
 }
 
