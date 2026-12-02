@@ -7,6 +7,7 @@ import type { ToolState } from './tool-state';
 import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
 import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
 import type { AppSettingsStore } from '../app/app-settings';
+import { LassoSelection } from './lasso';
 
 /** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
 export interface LaserSink {
@@ -89,6 +90,11 @@ interface EraseGesture extends PageGesture {
   last: { x: number; y: number } | null;
 }
 
+/** Werkzeug „Auswahl“: Schlinge ziehen, Auswahl verschieben oder skalieren (siehe LassoSelection) */
+interface SelectGesture extends PageGesture {
+  kind: 'select';
+}
+
 interface PanGesture {
   kind: 'pan';
   pointerId: number;
@@ -98,7 +104,7 @@ interface PanGesture {
   scrollTop: number;
 }
 
-type Gesture = DrawGesture | ShapeGesture | EraseGesture | PanGesture;
+type Gesture = DrawGesture | ShapeGesture | EraseGesture | SelectGesture | PanGesture;
 
 /**
  * Stift- und Mauseingabe auf der Seitenansicht. Finger (`pointerType === 'touch'`) werden
@@ -123,6 +129,8 @@ export class PenInput {
   private touchLaser: number | null = null;
   /** Die laufende Geste stammt von einem Finger */
   private touchGesture = false;
+  /** Lasso-Auswahl dieser Seitenansicht */
+  readonly selection: LassoSelection;
 
   constructor(
     private readonly surface: DrawingSurface,
@@ -133,6 +141,7 @@ export class PenInput {
     private readonly laser: LaserSink,
   ) {
     const el = surface.element;
+    this.selection = new LassoSelection(surface, ink, tools);
     this.eraserCursor = h('div', { class: 'eraser-cursor', hidden: true, 'aria-hidden': 'true' });
     this.eraserCursor.style.width = this.eraserCursor.style.height = `${2 * ERASER_RADIUS_PX}px`;
     el.append(this.eraserCursor);
@@ -161,6 +170,7 @@ export class PenInput {
   destroy(): void {
     clearTimeout(this.leaveTimer);
     this.abort.abort();
+    this.selection.destroy();
     this.eraserCursor.remove();
   }
 
@@ -169,6 +179,7 @@ export class PenInput {
     this.surface.element.dataset.tool = tool;
     if (tool !== 'eraser') this.eraserCursor.hidden = true;
     if (tool !== 'laser') this.hideLaser();
+    if (tool !== 'lasso') this.selection.clear();
     // „Mit Finger zeichnen“: Ein Finger scrollt dann nicht mehr (zwei Finger zoomen und verschieben)
     this.surface.element.classList.toggle('finger-draw', this.fingerDraws());
   }
@@ -320,7 +331,11 @@ export class PenInput {
 
     const slot = (event.target as Element | null)?.closest<HTMLElement>('.page');
     const page = slot ? Number(slot.dataset.page) - 1 : -1;
-    if (!slot || page < 0) return;
+    if (!slot || page < 0) {
+      // Neben die Seite getippt: Auswahl aufheben
+      if (!erasing && settings.tool === 'lasso') this.selection.clear();
+      return;
+    }
 
     event.preventDefault();
     this.surface.focus();
@@ -329,6 +344,12 @@ export class PenInput {
     const base: PageGesture = { pointerId: event.pointerId, page, slot, left: 0, top: 0, ptPerCss: 1 };
     this.locate(base);
 
+    if (!erasing && settings.tool === 'lasso') {
+      this.gesture = { ...base, kind: 'select' };
+      const at = { x: (event.clientX - base.left) * base.ptPerCss, y: (event.clientY - base.top) * base.ptPerCss };
+      this.selection.begin(page, slot, at, event.target as Element | null, base.ptPerCss);
+      return;
+    }
     if (erasing) {
       this.gesture = { ...base, kind: 'erase', mode: settings.eraserMode, removed: new Map(), added: new Map(), last: null };
     } else if (settings.tool === 'shape') {
@@ -439,6 +460,12 @@ export class PenInput {
       this.overlay.cancelLive(gesture.page);
       return;
     }
+    if (gesture?.kind === 'select') {
+      this.gesture = null;
+      this.touchGesture = false;
+      this.selection.cancel();
+      return;
+    }
     this.finish();
   }
 
@@ -469,6 +496,9 @@ export class PenInput {
           if (summary) this.probe.view.show(summary);
         }
         break;
+      case 'select':
+        this.selection.end();
+        break;
       case 'erase':
         this.ink.commitChange(gesture.page, [...gesture.removed.values()], [...gesture.added.values()]);
         break;
@@ -480,6 +510,10 @@ export class PenInput {
     if (g?.kind === 'draw') this.addStrokePoints(g, events);
     else if (g?.kind === 'shape') this.dragShape(g, events);
     else if (g?.kind === 'erase') this.erase(g, events);
+    else if (g?.kind === 'select') {
+      const e = events[events.length - 1];
+      if (e) this.selection.move({ x: (e.clientX - g.left) * g.ptPerCss, y: (e.clientY - g.top) * g.ptPerCss });
+    }
   }
 
   /** Form aufziehen; Umschalt bzw. Seitentaste rasten ein (Kreis, Quadrat, 15°). */

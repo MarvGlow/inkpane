@@ -1,0 +1,186 @@
+/**
+ * Lasso-Auswahl (Etappe 10): reine Geometrie ohne DOM. Koordinaten sind PDF-Punkte der Seite
+ * (wie bei den Strichen). Verschieben und Skalieren erzeugen Kopien der Striche mit derselben
+ * ID und Zeichenreihenfolge, damit Rückgängig sie an ihre alte Stelle zurücklegen kann.
+ */
+import { createStroke, hitsStroke, pointInPolygon, POINT_STRIDE, strokeBounds, type Bounds, type Stroke } from './stroke';
+
+/** Anteil der Punkte eines Strichs, der in der Schlinge liegen muss */
+export const LASSO_MIN_INSIDE = 0.5;
+
+/** Strichbreite nach dem Skalieren (PDF-Punkte); das Datenformat erlaubt höchstens 200 */
+const MIN_WIDTH = 0.1;
+const MAX_WIDTH = 200;
+
+/** Größte bzw. kleinste Kantenlänge (PDF-Punkte), auf die eine Auswahl skaliert werden kann */
+const MIN_SELECTION_SIZE = 6;
+const MAX_SCALE = 40;
+
+/**
+ * IDs der Striche, die zum größten Teil (≥ `LASSO_MIN_INSIDE` ihrer Punkte) in der Schlinge
+ * liegen. `lasso`: x, y, x, y, … (mindestens drei Punkte, wird automatisch geschlossen).
+ */
+export function selectInLasso(strokes: readonly Stroke[], lasso: readonly number[]): number[] {
+  if (lasso.length < 6) return [];
+  // pointInPolygon erwartet das Strichformat (x, y, Druck)
+  const polygon: number[] = [];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i + 1 < lasso.length; i += 2) {
+    const x = lasso[i]!;
+    const y = lasso[i + 1]!;
+    polygon.push(x, y, 0);
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  const out: number[] = [];
+  for (const stroke of strokes) {
+    const b = strokeBounds(stroke);
+    if (b.maxX < minX || b.minX > maxX || b.maxY < minY || b.minY > maxY) continue;
+    const pts = stroke.points;
+    const n = pts.length / POINT_STRIDE;
+    if (n === 0) continue;
+    let inside = 0;
+    for (let i = 0; i < pts.length; i += POINT_STRIDE) {
+      if (pointInPolygon(polygon, pts[i]!, pts[i + 1]!)) inside++;
+    }
+    if (inside / n >= LASSO_MIN_INSIDE) out.push(stroke.id);
+  }
+  return out;
+}
+
+/** Der oberste Strich, den ein Antippen bei (x, y) mit Radius `radius` trifft. */
+export function strokeAt(strokes: readonly Stroke[], x: number, y: number, radius: number): Stroke | null {
+  for (let i = strokes.length - 1; i >= 0; i--) {
+    const stroke = strokes[i]!;
+    if (hitsStroke(stroke, x, y, radius)) return stroke;
+  }
+  return null;
+}
+
+/** Umgebendes Rechteck mehrerer Striche (inklusive Strichbreite); `null` ohne Striche. */
+export function selectionBounds(strokes: readonly Stroke[]): Bounds | null {
+  let out: Bounds | null = null;
+  for (const stroke of strokes) {
+    if (stroke.points.length === 0) continue;
+    const b = strokeBounds(stroke);
+    out = out
+      ? { minX: Math.min(out.minX, b.minX), minY: Math.min(out.minY, b.minY), maxX: Math.max(out.maxX, b.maxX), maxY: Math.max(out.maxY, b.maxY) }
+      : { ...b };
+  }
+  return out;
+}
+
+/**
+ * Verschieben und gleichmäßig Skalieren: Erst wird um `origin` mit dem Faktor `scale` skaliert,
+ * dann um (`dx`, `dy`) verschoben.
+ */
+export interface SelectionTransform {
+  dx: number;
+  dy: number;
+  scale: number;
+  origin: { x: number; y: number };
+}
+
+export const IDENTITY_TRANSFORM: SelectionTransform = { dx: 0, dy: 0, scale: 1, origin: { x: 0, y: 0 } };
+
+/** Kopie des Strichs (gleiche ID, gleiches `z`) mit verschobenen bzw. skalierten Punkten. */
+export function transformStroke(stroke: Stroke, t: SelectionTransform): Stroke {
+  const { scale: s, dx, dy, origin } = t;
+  const pts = stroke.points;
+  const points = new Array<number>(pts.length);
+  for (let i = 0; i < pts.length; i += POINT_STRIDE) {
+    points[i] = origin.x + (pts[i]! - origin.x) * s + dx;
+    points[i + 1] = origin.y + (pts[i + 1]! - origin.y) * s + dy;
+    points[i + 2] = pts[i + 2]!;
+  }
+  const copy: Stroke = { ...stroke, points, width: Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, stroke.width * s)) };
+  if (stroke.shape) copy.shape = { ...stroke.shape };
+  return copy;
+}
+
+/** Ecken des Auswahlrahmens */
+export type Corner = 'nw' | 'ne' | 'sw' | 'se';
+
+export const CORNERS: readonly Corner[] = ['nw', 'ne', 'sw', 'se'];
+
+export function cornerPoint(b: Bounds, corner: Corner): { x: number; y: number } {
+  return { x: corner === 'nw' || corner === 'sw' ? b.minX : b.maxX, y: corner === 'nw' || corner === 'ne' ? b.minY : b.maxY };
+}
+
+export function oppositeCorner(corner: Corner): Corner {
+  return ({ nw: 'se', ne: 'sw', sw: 'ne', se: 'nw' } as const)[corner];
+}
+
+/**
+ * Skalierung beim Ziehen einer Ecke: Die gegenüberliegende Ecke bleibt stehen, der Faktor ergibt
+ * sich aus der Lage des Zeigers entlang der Diagonale (gleichmäßig, das Seitenverhältnis bleibt).
+ */
+export function cornerScale(b: Bounds, corner: Corner, pointer: { x: number; y: number }): SelectionTransform {
+  const anchor = cornerPoint(b, oppositeCorner(corner));
+  const grabbed = cornerPoint(b, corner);
+  const vx = grabbed.x - anchor.x;
+  const vy = grabbed.y - anchor.y;
+  const lengthSq = vx * vx + vy * vy;
+  let scale = lengthSq > 0 ? ((pointer.x - anchor.x) * vx + (pointer.y - anchor.y) * vy) / lengthSq : 1;
+  const size = Math.max(b.maxX - b.minX, b.maxY - b.minY);
+  const minScale = size > 0 ? Math.min(1, MIN_SELECTION_SIZE / size) : 1;
+  scale = Math.min(MAX_SCALE, Math.max(minScale, scale));
+  return { dx: 0, dy: 0, scale, origin: anchor };
+}
+
+/** Umgebendes Rechteck nach einer Transformation (die Strichbreite wächst mit). */
+export function transformBounds(b: Bounds, t: SelectionTransform): Bounds {
+  const map = (x: number, y: number): [number, number] => [t.origin.x + (x - t.origin.x) * t.scale + t.dx, t.origin.y + (y - t.origin.y) * t.scale + t.dy];
+  const [x1, y1] = map(b.minX, b.minY);
+  const [x2, y2] = map(b.maxX, b.maxY);
+  return { minX: Math.min(x1, x2), minY: Math.min(y1, y2), maxX: Math.max(x1, x2), maxY: Math.max(y1, y2) };
+}
+
+/**
+ * Verschiebung, die das Rechteck `b` (nach `dx`, `dy`) so weit wie möglich auf der Seite hält:
+ * Eine Auswahl lässt sich nicht ganz von der Seite schieben (mindestens `keep` Punkte bleiben
+ * sichtbar).
+ */
+export function clampMove(b: Bounds, dx: number, dy: number, page: { width: number; height: number }, keep = 12): { dx: number; dy: number } {
+  const minDx = keep - b.maxX;
+  const maxDx = page.width - keep - b.minX;
+  const minDy = keep - b.maxY;
+  const maxDy = page.height - keep - b.minY;
+  return { dx: Math.min(maxDx, Math.max(minDx, dx)), dy: Math.min(maxDy, Math.max(minDy, dy)) };
+}
+
+/** Versatz der Kopie beim Duplizieren (PDF-Punkte, ca. 4 mm) */
+export const DUPLICATE_OFFSET = 12;
+
+/**
+ * Kopien der Striche mit neuen IDs, versetzt um `offset`; sie liegen obenauf (neue
+ * Zeichenreihenfolge, die Reihenfolge untereinander bleibt). Ragt die Kopie rechts bzw. unten
+ * über die Seite, wird sie in die Gegenrichtung versetzt.
+ */
+export function duplicateStrokes(strokes: readonly Stroke[], page: { width: number; height: number }, offset = DUPLICATE_OFFSET): Stroke[] {
+  const b = selectionBounds(strokes);
+  if (!b) return [];
+  const dx = b.maxX + offset > page.width && b.minX - offset >= 0 ? -offset : offset;
+  const dy = b.maxY + offset > page.height && b.minY - offset >= 0 ? -offset : offset;
+  const t: SelectionTransform = { dx, dy, scale: 1, origin: { x: 0, y: 0 } };
+  return [...strokes].map((stroke) => {
+    const moved = transformStroke(stroke, t);
+    const fresh = createStroke(stroke.tool, stroke.color, stroke.width, stroke.spread);
+    const copy: Stroke = { ...fresh, points: moved.points };
+    if (stroke.shape) copy.shape = { ...stroke.shape };
+    return copy;
+  });
+}
+
+/** Kopie mit neuer Farbe (gleiche ID); `null`, wenn sich nichts ändert. */
+export function recolorStroke(stroke: Stroke, color: string): Stroke | null {
+  if (stroke.color === color) return null;
+  const copy: Stroke = { ...stroke, color, points: stroke.points };
+  if (stroke.shape) copy.shape = { ...stroke.shape };
+  return copy;
+}

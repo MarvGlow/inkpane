@@ -37,6 +37,7 @@ index.html ──► src/main.ts
                  │         ├─ ink/ink-document.ts    InkDocument: Seitenfolge, Striche je Seite, Rückgängig/Wiederholen
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
                  │         ├─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
+                 │         │    └─ ink/lasso.ts      LassoSelection: Auswahl-Rahmen, Verschieben/Skalieren (Geometrie: ink/selection.ts)
                  │         ├─ ink/stroke-probe.ts    Stift-Diagnose (Stifttest, ?pendebug=1, ?touchaction=none|pan|auto)
                  │         └─ save/persistence.ts    DocumentPersistence: Kopie speichern, Wiederöffnen, Zwischenspeicher
                  │              └─ save/save-client.ts → save/save-worker.ts (Web Worker, pdf-lib)
@@ -233,6 +234,30 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   kurzer Kanten und gerader Ecken – drei Ecken ergeben ein Dreieck, vier fast rechte Winkel ein
   Rechteck (Ausrichtung aus dem Mittel der Kantenrichtungen modulo 90°). Danach bleibt der Strich
   bis zum Loslassen unverändert.
+
+### Lasso-Auswahl (Etappe 10, `ink/lasso.ts`, `ink/selection.ts`)
+
+- `PenInput` leitet Gesten des Werkzeugs „lasso“ (Geste `select`) an `LassoSelection` weiter
+  (`begin`/`move`/`end`/`cancel`, Koordinaten in PDF-Punkten). Radierer-Ende und Seitentaste
+  wirken wie sonst auch.
+- `begin`: Anfasser getroffen → skalieren, im Rahmen (± 10 CSS-Pixel) → verschieben, sonst neue
+  Schlinge (SVG `.lasso-path` in der Seite, `vector-effect: non-scaling-stroke`). Beim Loslassen
+  wählt `selectInLasso` die Striche mit ≥ 50 % ihrer Punkte im Vieleck; eine Schlinge unter
+  4 CSS-Pixel gilt als Antippen (`strokeAt`, oberster Strich im Umkreis von 8 CSS-Pixel).
+- Verschieben/Skalieren: Bei jeder Bewegung entstehen aus den Strichen vom Beginn per
+  `transformStroke` Kopien **mit derselben ID und demselben `z`**, die `InkDocument.replaceNow`
+  ohne Verlaufseintrag einsetzt (wie beim Radieren: nur der Bereich wird neu gezeichnet, das
+  Präsentationsfenster und die Miniaturen folgen). Beim Loslassen macht `commitChange(vorher,
+  nachher)` daraus einen Schritt; Abbrechen legt die Striche zurück. `cornerScale` projiziert
+  den Zeiger auf die Diagonale (gleichmäßig, Anker = gegenüberliegende Ecke), `clampMove` hält
+  die Auswahl teilweise auf der Seite.
+- Duplizieren, Umfärben, Löschen laufen über `InkDocument.replaceStep` (ein Schritt). Kopien
+  bekommen neue IDs und liegen obenauf.
+- Der Rahmen `.selection-frame` liegt in der Seite (Lage in Prozent, `z-index` 3, die
+  Zeichenebene bleibt ohne Stapelkontext); nur Anfasser und Leiste nehmen Zeiger an, die Leiste
+  hält `pointerdown` von `PenInput` fern. Nach jeder Inhaltsänderung der Seite (z. B. Rückgängig)
+  gleicht die Auswahl einmal pro Frame ihre IDs und den Rahmen ab; Seitenoperationen und
+  Werkzeugwechsel heben sie auf. Entf/Esc behandelt `Workspace.handleKey`.
 
 ### Zeichenebenen (`ink/ink-overlay.ts`)
 

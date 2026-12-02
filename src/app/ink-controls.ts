@@ -43,6 +43,7 @@ const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'pen', icon: 'pen', label: 'Stift (S)' },
   { tool: 'highlighter', icon: 'highlighter', label: 'Textmarker (T)' },
   { tool: 'shape', icon: 'shape', label: 'Form (G): aufziehen; Umschalt bzw. Seitentaste rastet ein (Kreis, Quadrat, 15°)' },
+  { tool: 'lasso', icon: 'lasso', label: 'Auswahl (E): Schlinge ziehen oder Strich antippen; dann verschieben, an den Ecken skalieren, duplizieren, umfärben, löschen' },
   { tool: 'eraser', icon: 'eraser', label: 'Radierer (R)' },
   { tool: 'laser', icon: 'laser', label: 'Laserpointer (L) – auch beim Schweben des Stifts' },
 ];

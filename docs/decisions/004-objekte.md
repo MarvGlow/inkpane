@@ -1,6 +1,6 @@
 # 004 – Formen und Objekte im Datenmodell
 
-Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0; Objekte und Bilder folgen)
+Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0, Lasso-Auswahl in 0.11.0; Objekte und Bilder folgen)
 
 ## Kontext
 

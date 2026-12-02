@@ -3,6 +3,19 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.11.0] – 02.12.2026 – Etappe 10: Lasso-Auswahl
+
+### Hinzugefügt
+
+- **Werkzeug „Auswahl“** (Taste E): Mit Stift oder Maus eine Schlinge um Striche und Formen
+  ziehen oder einen Strich antippen. Die Auswahl zeigt einen Rahmen mit Eck-Anfassern und eine
+  kleine Leiste
+- Auswahl **verschieben** (in den Rahmen setzen und ziehen) und **vergrößern/verkleinern** (an
+  einer Ecke ziehen, Strichstärken wachsen mit)
+- Auswahl **duplizieren** (leicht versetzt), **umfärben** (Stift- bzw. Textmarkerfarben) und
+  **löschen** (auch mit Entf bzw. Rücktaste); Esc hebt die Auswahl auf
+- Jede Aktion ist ein Schritt für Rückgängig; das Präsentationsfenster zeigt Bewegungen live
+
 ## [0.10.0] – 02.12.2026 – Etappe 9: Formen und Vorlagen
 
 ### Hinzugefügt

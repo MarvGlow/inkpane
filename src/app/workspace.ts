@@ -37,7 +37,7 @@ import { LaserLayer } from '../ink/laser';
 import type { Tool } from '../ink/tools';
 
 /** Einbuchstabige Tastenkürzel für die Werkzeuge (deutsch: Stift, Textmarker, Radierer, Laser, Hand) */
-const TOOL_KEYS: Record<string, Tool> = { s: 'pen', t: 'highlighter', g: 'shape', r: 'eraser', l: 'laser', h: 'hand' };
+const TOOL_KEYS: Record<string, Tool> = { s: 'pen', t: 'highlighter', g: 'shape', e: 'lasso', r: 'eraser', l: 'laser', h: 'hand' };
 
 interface OpenTab {
   id: string;
@@ -696,6 +696,20 @@ export class Workspace {
     }
 
     if (ctrl || event.altKey || inField) return;
+    // Lasso-Auswahl: Entf/Rücktaste löscht sie, Esc hebt sie auf
+    const selection = this.tabs.active?.pen.selection;
+    if (selection?.hasSelection) {
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        selection.deleteSelected();
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        selection.clear();
+        return;
+      }
+    }
     if (this.presentKey(event.key)) {
       event.preventDefault();
       return;

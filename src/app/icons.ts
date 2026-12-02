@@ -39,7 +39,8 @@ const PATHS = {
   shapeRect: 'M4 6h16v12H4z',
   shapeEllipse: 'M3 12a9 6.5 0 1 0 18 0a9 6.5 0 1 0-18 0z',
   shapeTriangle: 'M12 4.5L21 19.5H3z',
-  fill: 'M4 6h16v12H4z M4 10l4-4 M4 14l8-8 M4 18l12-12 M8 18l12-12 M12 18l8-8 M16 18l4-4',
+  lasso: 'M7.5 15.5C4.5 14.5 3 12.6 3 10.5C3 6.9 7 4 12 4s9 2.9 9 6.5S17 17 12 17c-1.2 0-2.4-.2-3.4-.5 M7.5 15.5a2 2 0 1 0 1.1 1 M8 18c-.5 1.3-1.5 2-3 2.5',
+  fill:'M4 6h16v12H4z M4 10l4-4 M4 14l8-8 M4 18l12-12 M8 18l12-12 M12 18l8-8 M16 18l4-4',
 } as const;
 
 export type IconName = keyof typeof PATHS;

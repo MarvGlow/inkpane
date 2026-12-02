@@ -98,6 +98,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   derselben Stelle der Seite sichtbar (auch im Modus „Ausschnitt“ und auf der eingefrorenen
   Seite). Farbe Rot, Grün oder Magenta (Einstellungen)
 - **Form** (Taste G) und **Formerkennung**: siehe 3.12
+- **Auswahl (Lasso)** (Taste E): siehe 3.12, Etappe 10
 - **Zoom:** Zwei-Finger-Zoom in der Bedienansicht; im Präsentationsfenster über den
   Einpassmodus „Ausschnitt“ (siehe 3.2)
 - **Seitentaste des Stifts:** belegbar in den Einstellungen – Radierer (Standard),
@@ -130,7 +131,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 ### 3.6 Rückgängig und Wiederholen
 
 - Je geöffnetem Dokument die **letzten 20 Schritte** (einstellbar 10–50)
-- Ein Schritt = ein Strich, eine Radierung, eine Seitenoperation
+- Ein Schritt = ein Strich, eine Radierung, eine Seitenoperation, eine Aktion mit der Auswahl
+  (verschieben, skalieren, duplizieren, umfärben, löschen)
 - Bedienung über Knöpfe in der Zeichenleiste sowie Strg+Z, Strg+Y und Strg+Umschalt+Z
 - Die Strichdaten sind Vektoren und klein; die Begrenzung dient vor allem der Übersicht
 
@@ -191,8 +193,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Seiten (Hell / Dunkel / Wie Design), Lage der Zeichenleiste, Rückgängig-Schritte (10–50),
   Seitentaste, Laserfarbe, „Mit Finger zeichnen“, Formerkennung (ein/aus), Vorschau der
   Präsentation und eine Übersicht der Tastenkürzel; lokal gemerkt
-- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, G Form, R Radierer, L Laserpointer,
-  H Hand; Umschalt beim Aufziehen einer Form rastet ein; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
+- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, G Form, E Auswahl (Lasso),
+  R Radierer, L Laserpointer, H Hand; Entf bzw. Rücktaste löscht die Auswahl, Esc hebt sie auf; Umschalt beim Aufziehen einer Form rastet ein; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
   F5 Präsentieren; F Einfrieren/Freigeben; B, „.“ Schwarzbild; W Weißbild; A Einpassen wechseln; F1 Übersicht.
   Einbuchstabige Kürzel wirken nicht in Eingabefeldern
 
@@ -283,11 +285,24 @@ jede für sich auf dem Surface geprüft werden kann.
   eingebetteten Inkpane-Daten bearbeitbar gehalten (Datenformat Version 2; Kopien mit Version 1
   lassen sich weiter öffnen)
 
-**Etappe 10 – Lasso-Auswahl (geplant)**
+**Etappe 10 – Lasso-Auswahl (umgesetzt in 0.11.0)**
 
-- Eigenes Werkzeug; markierte Striche, Formen und Objekte lassen sich verschieben,
-  vergrößern/verkleinern, löschen, duplizieren und umfärben. Jede Aktion ist ein Schritt für
-  Rückgängig
+- Werkzeug **„Auswahl“** (Taste E): Mit Stift oder Maus eine Schlinge ziehen – gewählt sind die
+  Striche und Formen, die zum größten Teil (mindestens die Hälfte ihrer Punkte) darin liegen.
+  **Antippen** eines Strichs wählt genau diesen, Antippen ins Leere hebt die Auswahl auf
+- Die Auswahl zeigt einen gestrichelten Rahmen mit vier Eck-Anfassern und darüber (am oberen
+  Seitenrand darunter) eine kleine Leiste: **Duplizieren**, **Farbe**, **Löschen**
+- **Verschieben:** in den Rahmen setzen und ziehen (die Auswahl bleibt teilweise auf der Seite).
+  **Skalieren:** an einer Ecke ziehen; gleichmäßig, die gegenüberliegende Ecke bleibt stehen,
+  Strichstärken wachsen mit (Mindestgröße ca. 2 mm)
+- **Duplizieren:** Kopie ca. 4 mm versetzt obenauf, danach ist die Kopie gewählt.
+  **Umfärben:** Stiftfarben (inklusive der eigenen Farbe) für Stiftstriche und Formen,
+  Textmarkerfarben für Textmarker-Striche. **Löschen:** Knopf, Entf oder Rücktaste
+- Jede Aktion ist **ein** Schritt für Rückgängig. Die Auswahl gilt auf einer Seite; Esc, ein
+  Werkzeugwechsel oder eine Seitenoperation heben sie auf. Präsentationsfenster und Miniaturen
+  zeigen Verschieben und Skalieren live mit, den Rahmen nicht
+- Formen bleiben beim Verschieben und Skalieren Formen; das Datenformat ändert sich nicht.
+  Objekte (Etappe 11) und Bilder (Etappe 12) kommen zur Auswahl dazu, wenn es sie gibt
 
 **Etappe 11 – Standardobjekte (geplant)**
 
@@ -328,7 +343,7 @@ oder als eigenes Textfeld; nur bei Bedarf
 | 7 | Feinschliff | Leistung bei großen PDFs, Design, Installation über „Öffnen mit“ |
 | 8 | Bedienkomfort | Zuletzt geöffnet, Hinweis auf Kopie, Stift-Speicherplätze, Präsentationsvorschau, Schwarz-/Weißbild, Lage der Zeichenleiste, dunkle Seitendarstellung |
 | 9 | Formen und Vorlagen | Form-Werkzeug, Formerkennung, Füllung, Lineaturen, Millimeterpapier, Koordinatensysteme, Datenformat 2 |
-| 10 | Lasso-Auswahl | Auswählen, verschieben, skalieren, löschen, duplizieren, umfärben |
+| 10 | Lasso-Auswahl | Auswählen, verschieben, skalieren, löschen, duplizieren, umfärben (0.11.0) |
 | 11 | Standardobjekte | Notizzettel, Aufgabe, Schreibfeld, Gedanken- und Sprechblase; Objekte im Datenmodell |
 | 12 | Bilder | Bilder aus der Zwischenablage einfügen |
 | – | Textfelder (optional) | Getippter Text, nur bei Bedarf |

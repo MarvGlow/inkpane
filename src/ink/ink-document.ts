@@ -403,6 +403,24 @@ export class InkDocument {
     this.emitState();
   }
 
+  /**
+   * Ersetzt Striche als **ein** Schritt (Lasso: löschen, duplizieren, umfärben). Ersatzstriche
+   * dürfen die IDs der entfernten tragen (umgefärbt), dann gilt der Schritt für dieselben Striche.
+   * Gibt zurück, ob sich etwas geändert hat.
+   */
+  replaceStep(page: number, removeIds: number[], add: readonly Stroke[] = []): boolean {
+    const removed = this.replaceNow(page, removeIds, add);
+    if (removed.length === 0 && add.length === 0) return false;
+    this.commitChange(page, removed, add);
+    return true;
+  }
+
+  /** Die Striche der Seite mit diesen IDs (in Zeichenreihenfolge). */
+  strokesById(page: number, ids: Iterable<number>): Stroke[] {
+    const wanted = new Set(ids);
+    return this.strokes(page).filter((s) => wanted.has(s.id));
+  }
+
   undo(): boolean {
     const done = this.history.undo();
     this.emitState();

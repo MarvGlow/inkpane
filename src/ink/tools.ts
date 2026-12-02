@@ -1,6 +1,6 @@
 import { SHAPE_KINDS, type ShapeKind, type StrokeTool } from './stroke';
 
-export type Tool = 'hand' | StrokeTool | 'shape' | 'eraser' | 'laser';
+export type Tool = 'hand' | StrokeTool | 'shape' | 'lasso' | 'eraser' | 'laser';
 
 /** Formen in der Reihenfolge der Zeichenleiste */
 export const SHAPE_CHOICES: readonly { kind: ShapeKind; label: string }[] = [
@@ -130,7 +130,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     Array.isArray(v) && v.length === QUICK_SIZE_COUNT && v.every((n) => choices.includes(n as number))
       ? [...(v as number[])]
       : [...fallback];
-  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'shape', 'eraser', 'laser'];
+  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'shape', 'lasso', 'eraser', 'laser'];
   return {
     tool: tools.includes(r.tool as Tool) ? (r.tool as Tool) : d.tool,
     penColor: color(r.penColor, d.penColor),

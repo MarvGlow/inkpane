@@ -14,8 +14,8 @@ Stand: 02.12.2026
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserungen 0.9.1/0.9.2 |
 | 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), Prüfung auf dem Surface steht aus |
-| 10 | Lasso-Auswahl | ⏳ als Nächstes (SPEC 3.12) |
-| 11 | Standardobjekte | geplant (SPEC 3.12) |
+| 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), Prüfung auf dem Surface steht aus |
+| 11 | Standardobjekte | ⏳ als Nächstes (SPEC 3.12) |
 | 12 | Bilder aus der Zwischenablage | geplant (SPEC 3.12) |
 | – | Textfelder | optional, nur bei Bedarf |
 
@@ -354,12 +354,25 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Kreises und Dreiecks beim Stillhalten, ohne Stillhalten bleibt der Strich Freihand, alle
   Vorlagen einfügen
 
+## Etappe 10 – Lasso-Auswahl (abgeschlossen, 0.11.0)
+
+- **Werkzeug „Auswahl“** (Taste E): Schlinge ziehen (Striche mit mindestens der Hälfte ihrer
+  Punkte darin) oder einen Strich antippen; Antippen ins Leere hebt die Auswahl auf
+- Rahmen mit vier Eck-Anfassern und kleiner Leiste (Duplizieren, Farbe, Löschen)
+- Verschieben (bleibt teilweise auf der Seite), gleichmäßig Skalieren an den Ecken (Strichstärke
+  wächst mit), Duplizieren (4 mm versetzt, obenauf), Umfärben (Stift- bzw. Textmarkerfarben),
+  Löschen (auch Entf/Rücktaste), Esc hebt die Auswahl auf
+- Jede Aktion ist ein Schritt für Rückgängig; Verschieben und Skalieren erscheinen live im
+  Präsentationsfenster und in den Miniaturen; Formen bleiben Formen, kein neues Datenformat
+- Tests für Auswahl, Verschieben, Skalieren, Duplizieren, Umfärben und die Verlaufsschritte
+  (182 Tests); im Browser (Produktionsbuild) geprüft: Schlinge um zwei Striche, Verschieben mit
+  der Maus, Umfärben, Verkleinern an der Ecke, Duplizieren, Entf, dreimal Rückgängig
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
-2. **Prüfung von 0.10.0 auf dem Surface** (siehe „Noch zu prüfen“)
-3. **Etappe 10 – Lasso-Auswahl** (SPEC 3.12): auswählen, verschieben, skalieren, löschen,
-   duplizieren, umfärben; jede Aktion ein Schritt für Rückgängig
+2. **Prüfung von 0.10.0 und 0.11.0 auf dem Surface** (siehe „Noch zu prüfen“)
+3. ~~Etappe 10 – Lasso-Auswahl~~ erledigt (0.11.0)
 4. **Etappe 11 – Standardobjekte:** Notizzettel, Aufgabe, Schreibfeld, Gedanken- und
    Sprechblase; Objekte als eigene Elementart (Datenformat 3, siehe 004)
 5. **Etappe 12 – Bilder aus der Zwischenablage** einfügen (baut auf Lasso und Objekten auf)
@@ -368,9 +381,13 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Bekannte Grenzen / später
 
 - Formen: Teilweise radiert werden sie gewöhnliche Striche (eine Füllung verschwindet dann ganz);
-  eine erkannte Form lässt sich bis zum Loslassen nicht mehr anpassen (Größe/Lage ändern kommt
-  mit dem Lasso). Die Formerkennung kennt keine Pfeile und keine Vielecke mit mehr als vier
+  eine erkannte Form lässt sich bis zum Loslassen nicht mehr anpassen (Größe/Lage danach mit dem
+  Lasso). Die Formerkennung kennt keine Pfeile und keine Vielecke mit mehr als vier
   Ecken. Die Vorlagen-Koordinatensysteme haben keine Zahlen an den Achsen
+
+- Lasso: Die Auswahl gilt nur auf einer Seite (nicht über Seitengrenzen, kein Verschieben auf
+  eine andere Seite); Finger verschieben die Auswahl nur mit „Mit Finger zeichnen“; kein Drehen,
+  kein Kopieren/Einfügen zwischen Seiten (kommt ggf. mit Etappe 12)
 
 - Bei sehr hohem Zoom hat das Grundbild einer Seite weniger Auflösung; scharf wird der
   sichtbare Ausschnitt erst ca. 0,15 s nach dem Scrollen (beim schnellen Scrollen kurz weicher).
@@ -415,6 +432,14 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Noch zu prüfen
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+
+**0.11.0 (Etappe 10) auf dem Surface**
+
+- [ ] Schlinge mit dem Stift ziehen, Strich antippen; trifft man Rahmen und Anfasser gut?
+- [ ] Verschieben und Skalieren flüssig, auch auf voll beschriebenen Seiten; Präsentation zieht mit
+- [ ] Leiste (Duplizieren, Farbe, Löschen) mit Stift und Finger gut bedienbar; Lage am oberen
+      Seitenrand
+- [ ] Rückgängig nach jeder Aktion; Kopie speichern und wieder öffnen
 
 **0.10.0 (Etappe 9) auf dem Surface**
 
