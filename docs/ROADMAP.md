@@ -14,7 +14,7 @@ Stand: 02.12.2026
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserungen 0.9.1/0.9.2 |
 | 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), Prüfung auf dem Surface steht aus |
-| 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), Prüfung auf dem Surface steht aus |
+| 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
 | 11 | Standardobjekte | ⏳ als Nächstes (SPEC 3.12) |
 | 12 | Bilder aus der Zwischenablage | geplant (SPEC 3.12) |
 | – | Textfelder | optional, nur bei Bedarf |
@@ -371,7 +371,7 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
-2. **Prüfung von 0.10.0 und 0.11.0 auf dem Surface** (siehe „Noch zu prüfen“)
+2. **Prüfung von 0.10.0 auf dem Surface** (0.11.0 geprüft) (siehe „Noch zu prüfen“)
 3. ~~Etappe 10 – Lasso-Auswahl~~ erledigt (0.11.0)
 4. **Etappe 11 – Standardobjekte:** Notizzettel, Aufgabe, Schreibfeld, Gedanken- und
    Sprechblase; Objekte als eigene Elementart (Datenformat 3, siehe 004)
@@ -433,13 +433,13 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-**0.11.0 (Etappe 10) auf dem Surface**
+**0.11.0 (Etappe 10) auf dem Surface** – geprüft 02.12.2026, alles wie geplant
 
-- [ ] Schlinge mit dem Stift ziehen, Strich antippen; trifft man Rahmen und Anfasser gut?
-- [ ] Verschieben und Skalieren flüssig, auch auf voll beschriebenen Seiten; Präsentation zieht mit
-- [ ] Leiste (Duplizieren, Farbe, Löschen) mit Stift und Finger gut bedienbar; Lage am oberen
+- [x] Schlinge mit dem Stift ziehen, Strich antippen; trifft man Rahmen und Anfasser gut?
+- [x] Verschieben und Skalieren flüssig, auch auf voll beschriebenen Seiten; Präsentation zieht mit
+- [x] Leiste (Duplizieren, Farbe, Löschen) mit Stift und Finger gut bedienbar; Lage am oberen
       Seitenrand
-- [ ] Rückgängig nach jeder Aktion; Kopie speichern und wieder öffnen
+- [x] Rückgängig nach jeder Aktion; Kopie speichern und wieder öffnen
 
 **0.10.0 (Etappe 9) auf dem Surface**
 
