@@ -1,5 +1,6 @@
 import { History } from './history';
-import { compareStrokes, createStroke, strokeBounds, type Bounds, type Stroke } from './stroke';
+import { compareStrokes, createStroke, type Bounds, type Stroke } from './stroke';
+import { cloneObjectFresh, elementBounds, isPageObject, isStroke, type InkElement, type PageObject } from './objects';
 import type { PageSource } from '../pdf/page-source';
 
 export interface InkState {
@@ -15,12 +16,16 @@ interface PageEntry {
   /** Bleibt beim Verschieben gleich (Schlüssel für Caches und den Verlauf) */
   readonly id: number;
   readonly source: PageSource;
-  strokes: Stroke[];
+  /** Striche und Objekte in Zeichenreihenfolge */
+  items: InkElement[];
+  /** Zwischengespeicherte Teillisten (bei jeder Änderung von `items` verworfen) */
+  strokeCache?: Stroke[];
+  objectCache?: PageObject[];
 }
 
 /** Kopierte Seiten („Seite kopieren“): Herkunft und Striche, unabhängig von der Seitenfolge. */
 export interface PageClip {
-  readonly pages: readonly { readonly source: PageSource; readonly strokes: readonly Stroke[] }[];
+  readonly pages: readonly { readonly source: PageSource; readonly items: readonly InkElement[] }[];
 }
 
 /** Meldung nach einer Änderung der Seitenfolge: `focus` ist die Seite, die gezeigt werden soll. */
@@ -35,11 +40,17 @@ type StructureListener = (change: StructureChange) => void;
 
 let nextPageId = 1;
 
-/** Kopie eines Strichs mit neuer ID (Seite duplizieren); die Zeichenreihenfolge bleibt. */
-function cloneStroke(stroke: Stroke): Stroke {
-  const copy: Stroke = { ...createStroke(stroke.tool, stroke.color, stroke.width, stroke.spread), z: stroke.z, points: [...stroke.points] };
-  if (stroke.shape) copy.shape = { ...stroke.shape };
+/** Kopie eines Strichs bzw. Objekts mit neuer ID (Seite duplizieren); die Zeichenreihenfolge bleibt. */
+function cloneElement(element: InkElement): InkElement {
+  if (isPageObject(element)) return { ...cloneObjectFresh(element), z: element.z };
+  const copy: Stroke = { ...createStroke(element.tool, element.color, element.width, element.spread), z: element.z, points: [...element.points] };
+  if (element.shape) copy.shape = { ...element.shape };
   return copy;
+}
+
+function changed(entry: PageEntry): void {
+  entry.strokeCache = undefined;
+  entry.objectCache = undefined;
 }
 
 /**
@@ -73,7 +84,7 @@ export class InkDocument {
   }
 
   private static identityEntries(count: number): PageEntry[] {
-    return Array.from({ length: count }, (_, index) => ({ id: nextPageId++, source: { kind: 'pdf', index }, strokes: [] }));
+    return Array.from({ length: count }, (_, index) => ({ id: nextPageId++, source: { kind: 'pdf', index }, items: [] }));
   }
 
   get state(): InkState {
@@ -136,7 +147,7 @@ export class InkDocument {
   duplicatePage(index: number): boolean {
     const entry = this.entries[index];
     if (!entry) return false;
-    const copy: PageEntry = { id: nextPageId++, source: entry.source, strokes: entry.strokes.map(cloneStroke) };
+    const copy: PageEntry = { id: nextPageId++, source: entry.source, items: entry.items.map(cloneElement) };
     this.insertEntryStep(index + 1, copy);
     return true;
   }
@@ -144,7 +155,7 @@ export class InkDocument {
   /** Fügt eine leere Seite an Position `index` ein (ein Schritt). */
   insertPage(index: number, source: PageSource): boolean {
     if (index < 0 || index > this.entries.length) return false;
-    this.insertEntryStep(index, { id: nextPageId++, source, strokes: [] });
+    this.insertEntryStep(index, { id: nextPageId++, source, items: [] });
     return true;
   }
 
@@ -157,7 +168,7 @@ export class InkDocument {
     const last = Math.min(this.entries.length - 1, Math.max(from, to));
     if (first > last) return null;
     return {
-      pages: this.entries.slice(first, last + 1).map((e) => ({ source: e.source, strokes: e.strokes.map(cloneStroke) })),
+      pages: this.entries.slice(first, last + 1).map((e) => ({ source: e.source, items: e.items.map(cloneElement) })),
     };
   }
 
@@ -168,19 +179,19 @@ export class InkDocument {
    */
   insertPages(index: number, clip: PageClip): boolean {
     if (index < 0 || index > this.entries.length || clip.pages.length === 0) return false;
-    const added: PageEntry[] = clip.pages.map((p) => ({ id: nextPageId++, source: p.source, strokes: p.strokes.map(cloneStroke) }));
+    const added: PageEntry[] = clip.pages.map((p) => ({ id: nextPageId++, source: p.source, items: p.items.map(cloneElement) }));
     const ids = new Set(added.map((e) => e.id));
     const insert = (): void => {
       const at = Math.max(0, Math.min(this.entries.length, index));
       this.entries.splice(at, 0, ...added);
-      for (const entry of added) this.count += entry.strokes.length;
+      for (const entry of added) this.count += entry.items.length;
       this.structureChanged(at);
     };
     const remove = (): void => {
       const before = this.entries.length;
       this.entries = this.entries.filter((e) => !ids.has(e.id));
       if (this.entries.length === before) return;
-      for (const entry of added) this.count -= entry.strokes.length;
+      for (const entry of added) this.count -= entry.items.length;
       this.structureChanged(Math.max(0, Math.min(index, this.entries.length - 1)));
     };
     insert();
@@ -239,14 +250,14 @@ export class InkDocument {
   private insertEntry(index: number, entry: PageEntry): void {
     const at = Math.max(0, Math.min(this.entries.length, index));
     this.entries.splice(at, 0, entry);
-    this.count += entry.strokes.length;
+    this.count += entry.items.length;
     this.structureChanged(at);
   }
 
   private removeEntry(index: number): void {
     const [entry] = this.entries.splice(index, 1);
     if (!entry) return;
-    this.count -= entry.strokes.length;
+    this.count -= entry.items.length;
     this.structureChanged(Math.min(index, this.entries.length - 1));
   }
 
@@ -259,35 +270,39 @@ export class InkDocument {
     for (const listener of this.structureListeners) listener({ focus });
   }
 
-  // ── Striche ───────────────────────────────────────────────────────────────
+  // ── Striche und Objekte ───────────────────────────────────────────────────
 
-  /** Alle Seiten mit Strichen, nach Position (für Speichern und Zwischenspeichern). */
-  allPages(): ReadonlyMap<number, readonly Stroke[]> {
-    const out = new Map<number, readonly Stroke[]>();
+  /** Alle Seiten mit Inhalt (Striche und Objekte), nach Position (für Speichern und Zwischenspeichern). */
+  allPages(): ReadonlyMap<number, readonly InkElement[]> {
+    const out = new Map<number, readonly InkElement[]>();
     this.entries.forEach((e, i) => {
-      if (e.strokes.length > 0) out.set(i, e.strokes);
+      if (e.items.length > 0) out.set(i, e.items);
     });
     return out;
   }
 
   /**
-   * Ersetzt alle Striche und ggf. die Seitenfolge (Wiederöffnen einer Kopie, Wiederherstellen).
-   * Der Verlauf beginnt neu. `dirty`: Der geladene Stand ist noch nicht gespeichert
-   * (wiederhergestellte Zeichnungen). Striche auf Seiten, die es nicht gibt, fallen weg.
+   * Ersetzt alle Striche und Objekte und ggf. die Seitenfolge (Wiederöffnen einer Kopie,
+   * Wiederherstellen). Der Verlauf beginnt neu. `dirty`: Der geladene Stand ist noch nicht
+   * gespeichert (wiederhergestellte Zeichnungen). Inhalte von Seiten, die es nicht gibt, fallen weg.
    */
-  load(pages: ReadonlyMap<number, readonly Stroke[]>, dirty = false, plan?: readonly PageSource[]): void {
+  load(pages: ReadonlyMap<number, readonly InkElement[]>, dirty = false, plan?: readonly PageSource[]): void {
     const structure = plan && plan.length > 0;
     if (structure) {
-      this.entries = plan.map((source) => ({ id: nextPageId++, source, strokes: [] }));
+      this.entries = plan.map((source) => ({ id: nextPageId++, source, items: [] }));
     } else {
-      for (const entry of this.entries) entry.strokes = [];
+      for (const entry of this.entries) {
+        entry.items = [];
+        changed(entry);
+      }
     }
     this.count = 0;
-    for (const [page, strokes] of pages) {
+    for (const [page, items] of pages) {
       const entry = this.entries[page];
-      if (!entry || strokes.length === 0) continue;
-      entry.strokes = [...strokes].sort(compareStrokes);
-      this.count += strokes.length;
+      if (!entry || items.length === 0) continue;
+      entry.items = [...items].sort(compareStrokes);
+      changed(entry);
+      this.count += items.length;
     }
     this.history.clear();
     this.revision++;
@@ -306,15 +321,32 @@ export class InkDocument {
     return this.count === 0;
   }
 
+  /** Striche und Objekte der Seite in Zeichenreihenfolge. */
+  elements(page: number): readonly InkElement[] {
+    return this.entries[page]?.items ?? [];
+  }
+
+  /** Nur die Striche der Seite (in Zeichenreihenfolge). */
   strokes(page: number): readonly Stroke[] {
-    return this.entries[page]?.strokes ?? [];
+    const entry = this.entries[page];
+    if (!entry) return [];
+    entry.strokeCache ??= entry.items.filter(isStroke);
+    return entry.strokeCache;
+  }
+
+  /** Nur die Objekte der Seite (in Zeichenreihenfolge). */
+  objects(page: number): readonly PageObject[] {
+    const entry = this.entries[page];
+    if (!entry) return [];
+    entry.objectCache ??= entry.items.filter(isPageObject);
+    return entry.objectCache;
   }
 
   /** Seiten, auf denen etwas gezeichnet ist (aufsteigend). */
   pagesWithInk(): number[] {
     const out: number[] = [];
     this.entries.forEach((e, i) => {
-      if (e.strokes.length > 0) out.push(i);
+      if (e.items.length > 0) out.push(i);
     });
     return out;
   }
@@ -344,35 +376,35 @@ export class InkDocument {
   }
 
   /**
-   * Fügt einen fertigen Strich hinzu (ein Schritt). `silent`: Die Zeichenebene hat ihn schon
-   * selbst gezeichnet, ein Neuzeichnen der Seite ist nicht nötig.
+   * Fügt einen fertigen Strich bzw. ein Objekt hinzu (ein Schritt). `silent`: Die Zeichenebene
+   * hat es schon selbst gezeichnet, ein Neuzeichnen der Seite ist nicht nötig.
    */
-  addStroke(page: number, stroke: Stroke, silent = false): void {
+  addStroke(page: number, element: InkElement, silent = false): void {
     const id = this.pageId(page);
     if (id < 0) return;
-    this.insert(id, stroke, silent);
+    this.insert(id, element, silent);
     this.history.push({
-      undo: () => this.remove(id, [stroke.id]),
-      redo: () => this.insert(id, stroke, false),
+      undo: () => this.remove(id, [element.id]),
+      redo: () => this.insert(id, element, false),
     });
     this.emitState();
   }
 
   /**
-   * Ersetzt Striche sofort, ohne Verlaufseintrag (Teilradieren: Strich raus, Teilstücke rein;
-   * ganzes Radieren: `add` leer). Am Ende fasst `commitChange` die Geste zu einem Schritt zusammen.
-   * Gibt die entfernten Striche zurück.
+   * Ersetzt Striche bzw. Objekte sofort, ohne Verlaufseintrag (Teilradieren: Strich raus,
+   * Teilstücke rein; ganzes Radieren: `add` leer; Lasso: verschobene Kopien). Am Ende fasst
+   * `commitChange` die Geste zu einem Schritt zusammen. Gibt die entfernten Elemente zurück.
    */
-  replaceNow(page: number, removeIds: number[], add: readonly Stroke[] = []): Stroke[] {
+  replaceNow(page: number, removeIds: number[], add: readonly InkElement[] = []): InkElement[] {
     const id = this.pageId(page);
     if (id < 0) return [];
     const removed = this.remove(id, removeIds, true);
-    for (const stroke of add) this.insert(id, stroke, true);
+    for (const element of add) this.insert(id, element, true);
     if (removed.length > 0 || add.length > 0) {
-      // Nur der Bereich der betroffenen Striche muss neu gezeichnet werden
+      // Nur der Bereich der betroffenen Elemente muss neu gezeichnet werden
       let region: Bounds | undefined;
-      for (const stroke of [...removed, ...add]) {
-        const b = strokeBounds(stroke);
+      for (const element of [...removed, ...add]) {
+        const b = elementBounds(element);
         region = region
           ? { minX: Math.min(region.minX, b.minX), minY: Math.min(region.minY, b.minY), maxX: Math.max(region.maxX, b.maxX), maxY: Math.max(region.maxY, b.maxY) }
           : b;
@@ -384,18 +416,18 @@ export class InkDocument {
   }
 
   /**
-   * Ein Schritt für eine abgeschlossene Radiergeste: `removed` sind Striche, die vorher da waren,
-   * `added` die Teilstücke, die danach übrig sind.
+   * Ein Schritt für eine abgeschlossene Geste (Radieren, Verschieben): `removed` sind Elemente,
+   * die vorher da waren, `added` die, die danach da sind.
    */
-  commitChange(page: number, removed: readonly Stroke[], added: readonly Stroke[] = []): void {
+  commitChange(page: number, removed: readonly InkElement[], added: readonly InkElement[] = []): void {
     if (removed.length === 0 && added.length === 0) return;
     const id = this.pageId(page);
     if (id < 0) return;
     const before = [...removed];
     const after = [...added];
-    const swap = (out: Stroke[], into: Stroke[]): void => {
+    const swap = (out: InkElement[], into: InkElement[]): void => {
       this.remove(id, out.map((s) => s.id), true);
-      for (const stroke of into) this.insert(id, stroke, true);
+      for (const element of into) this.insert(id, element, true);
       const at = this.indexOf(id);
       if (at >= 0) this.emitPage(at);
     };
@@ -404,11 +436,11 @@ export class InkDocument {
   }
 
   /**
-   * Ersetzt Striche als **ein** Schritt (Lasso: löschen, duplizieren, umfärben). Ersatzstriche
-   * dürfen die IDs der entfernten tragen (umgefärbt), dann gilt der Schritt für dieselben Striche.
+   * Ersetzt Elemente als **ein** Schritt (Lasso: löschen, duplizieren, umfärben). Ersatzelemente
+   * dürfen die IDs der entfernten tragen (umgefärbt), dann gilt der Schritt für dieselben Elemente.
    * Gibt zurück, ob sich etwas geändert hat.
    */
-  replaceStep(page: number, removeIds: number[], add: readonly Stroke[] = []): boolean {
+  replaceStep(page: number, removeIds: number[], add: readonly InkElement[] = []): boolean {
     const removed = this.replaceNow(page, removeIds, add);
     if (removed.length === 0 && add.length === 0) return false;
     this.commitChange(page, removed, add);
@@ -419,6 +451,12 @@ export class InkDocument {
   strokesById(page: number, ids: Iterable<number>): Stroke[] {
     const wanted = new Set(ids);
     return this.strokes(page).filter((s) => wanted.has(s.id));
+  }
+
+  /** Striche und Objekte der Seite mit diesen IDs (in Zeichenreihenfolge). */
+  elementsById(page: number, ids: Iterable<number>): InkElement[] {
+    const wanted = new Set(ids);
+    return this.elements(page).filter((s) => wanted.has(s.id));
   }
 
   undo(): boolean {
@@ -437,26 +475,29 @@ export class InkDocument {
    * Fügt nach Zeichenreihenfolge (`z`, dann ID) ein – so kommen radierte Striche und
    * Teilstücke an ihre alte Stelle.
    */
-  private insert(pageId: number, stroke: Stroke, silent: boolean): void {
+  private insert(pageId: number, element: InkElement, silent: boolean): void {
     const page = this.indexOf(pageId);
-    const list = this.entries[page]?.strokes;
-    if (!list) return;
+    const entry = this.entries[page];
+    if (!entry) return;
+    const list = entry.items;
     let index = list.length;
-    while (index > 0 && compareStrokes(list[index - 1]!, stroke) > 0) index--;
-    list.splice(index, 0, stroke);
+    while (index > 0 && compareStrokes(list[index - 1]!, element) > 0) index--;
+    list.splice(index, 0, element);
+    changed(entry);
     this.count++;
     this.emitContent(page);
     if (!silent) this.emitPage(page);
   }
 
-  private remove(pageId: number, ids: number[], silent = false): Stroke[] {
+  private remove(pageId: number, ids: number[], silent = false): InkElement[] {
     const page = this.indexOf(pageId);
     const entry = this.entries[page];
     if (!entry) return [];
     const wanted = new Set(ids);
-    const removed = entry.strokes.filter((s) => wanted.has(s.id));
+    const removed = entry.items.filter((s) => wanted.has(s.id));
     if (removed.length === 0) return removed;
-    entry.strokes = entry.strokes.filter((s) => !wanted.has(s.id));
+    entry.items = entry.items.filter((s) => !wanted.has(s.id));
+    changed(entry);
     this.count -= removed.length;
     this.emitContent(page);
     if (!silent) this.emitPage(page);

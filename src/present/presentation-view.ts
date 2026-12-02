@@ -2,6 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { h } from '../app/dom';
 import { PageInkLayer } from '../ink/ink-overlay';
 import type { Stroke } from '../ink/stroke';
+import type { InkElement } from '../ink/objects';
 import { LruCache } from '../pdf/lru';
 import { loadPdf } from '../pdf/pdfjs';
 import { outputScale, releaseCanvas, renderSourceCanvas, renderSourceRegion } from '../pdf/render-page';
@@ -64,7 +65,7 @@ export class PresentationView {
   private readonly ink = new PageInkLayer();
   private readonly docs = new Map<string, DocEntry>();
   private readonly sizes = new Map<string, Size>();
-  private readonly strokes = new Map<string, Stroke[]>();
+  private readonly strokes = new Map<string, InkElement[]>();
   private live: { key: string; stroke: Stroke } | null = null;
   private settings: PresentSettings = { ...DEFAULT_SETTINGS };
   private wanted: ShownView | null = null;

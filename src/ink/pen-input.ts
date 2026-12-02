@@ -8,6 +8,7 @@ import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode }
 import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
 import type { AppSettingsStore } from '../app/app-settings';
 import { LassoSelection } from './lasso';
+import { coveredByObject, createObject, isPageObject, placeObjectRect, type InkElement, type ObjectKind } from './objects';
 
 /** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
 export interface LaserSink {
@@ -79,6 +80,15 @@ interface ShapeGesture extends PageGesture {
   stroke: Stroke;
 }
 
+/** Werkzeug „Objekt“: antippen (Standardgröße) oder Rechteck aufziehen */
+interface ObjectGesture extends PageGesture {
+  kind: 'object';
+  objectKind: ObjectKind;
+  from: { x: number; y: number };
+  /** Aufgezogen (nicht nur angetippt): aktuelle Gegenecke */
+  to: { x: number; y: number } | null;
+}
+
 interface EraseGesture extends PageGesture {
   kind: 'erase';
   mode: EraserMode;
@@ -104,7 +114,7 @@ interface PanGesture {
   scrollTop: number;
 }
 
-type Gesture = DrawGesture | ShapeGesture | EraseGesture | SelectGesture | PanGesture;
+type Gesture = DrawGesture | ShapeGesture | ObjectGesture | EraseGesture | SelectGesture | PanGesture;
 
 /**
  * Stift- und Mauseingabe auf der Seitenansicht. Finger (`pointerType === 'touch'`) werden
@@ -131,6 +141,8 @@ export class PenInput {
   private touchGesture = false;
   /** Lasso-Auswahl dieser Seitenansicht */
   readonly selection: LassoSelection;
+  /** Zuletzt gewähltes Schreibwerkzeug (nach dem Einfügen eines Objekts wieder aktiv) */
+  private lastDrawTool: 'pen' | 'highlighter' = 'pen';
 
   constructor(
     private readonly surface: DrawingSurface,
@@ -176,6 +188,7 @@ export class PenInput {
 
   private applyTool(): void {
     const tool = this.tools.settings.tool;
+    if (tool === 'pen' || tool === 'highlighter') this.lastDrawTool = tool;
     this.surface.element.dataset.tool = tool;
     if (tool !== 'eraser') this.eraserCursor.hidden = true;
     if (tool !== 'laser') this.hideLaser();
@@ -352,6 +365,10 @@ export class PenInput {
     }
     if (erasing) {
       this.gesture = { ...base, kind: 'erase', mode: settings.eraserMode, removed: new Map(), added: new Map(), last: null };
+    } else if (settings.tool === 'object') {
+      const from = { x: (event.clientX - base.left) * base.ptPerCss, y: (event.clientY - base.top) * base.ptPerCss };
+      this.gesture = { ...base, kind: 'object', objectKind: settings.objectKind, from, to: null };
+      return;
     } else if (settings.tool === 'shape') {
       const style = strokeStyle(settings, 'pen');
       const from = { x: (event.clientX - base.left) * base.ptPerCss, y: (event.clientY - base.top) * base.ptPerCss };
@@ -466,6 +483,12 @@ export class PenInput {
       this.selection.cancel();
       return;
     }
+    if (gesture?.kind === 'object') {
+      this.gesture = null;
+      this.touchGesture = false;
+      this.overlay.previewObject(gesture.page, null);
+      return;
+    }
     this.finish();
   }
 
@@ -499,6 +522,9 @@ export class PenInput {
       case 'select':
         this.selection.end();
         break;
+      case 'object':
+        this.placeObject(gesture);
+        break;
       case 'erase':
         this.ink.commitChange(gesture.page, [...gesture.removed.values()], [...gesture.added.values()]);
         break;
@@ -509,6 +535,7 @@ export class PenInput {
     const g = this.gesture;
     if (g?.kind === 'draw') this.addStrokePoints(g, events);
     else if (g?.kind === 'shape') this.dragShape(g, events);
+    else if (g?.kind === 'object') this.dragObject(g, events);
     else if (g?.kind === 'erase') this.erase(g, events);
     else if (g?.kind === 'select') {
       const e = events[events.length - 1];
@@ -524,6 +551,33 @@ export class PenInput {
     const constrain = e.shiftKey || isBarrelButton(e);
     setShapePoints(g.stroke, dragShapePoints(g.shapeKind, g.from, to, constrain, g.stroke.width));
     this.overlay.drawLive(g.page, g.stroke);
+  }
+
+  /** Objekt aufziehen: Vorschau auf der Live-Ebene, sobald sich der Zeiger merklich bewegt hat. */
+  private dragObject(g: ObjectGesture, events: PointerEvent[]): void {
+    const e = events[events.length - 1];
+    if (!e) return;
+    const to = { x: (e.clientX - g.left) * g.ptPerCss, y: (e.clientY - g.top) * g.ptPerCss };
+    if (!g.to && Math.hypot(to.x - g.from.x, to.y - g.from.y) <= MIN_SHAPE_PX * g.ptPerCss) return;
+    g.to = to;
+    this.overlay.previewObject(g.page, createObject(g.objectKind, placeObjectRect(g.objectKind, g.from, to, this.pageSize(g.page))));
+  }
+
+  /**
+   * Objekt einfügen (ein Schritt): aufgezogen oder – beim Antippen – in Standardgröße um die
+   * Stelle. Danach ist wieder Stift bzw. Textmarker gewählt, damit man gleich darauf schreibt.
+   */
+  private placeObject(g: ObjectGesture): void {
+    this.overlay.previewObject(g.page, null);
+    const rect = placeObjectRect(g.objectKind, g.from, g.to, this.pageSize(g.page));
+    this.ink.addStroke(g.page, createObject(g.objectKind, rect));
+    this.tools.update({ tool: this.lastDrawTool });
+  }
+
+  private pageSize(page: number): { width: number; height: number } {
+    const css = this.surface.pageCssSize(page);
+    const k = this.surface.cssPerPoint(page) || 1;
+    return { width: css.width / k, height: css.height / k };
   }
 
   /** Formerkennung: merkt sich, wo der Stift verweilt; nach SHAPE_HOLD_MS wird erkannt. */
@@ -565,10 +619,15 @@ export class PenInput {
 
   private erase(g: EraseGesture, events: PointerEvent[]): void {
     const radius = ERASER_RADIUS_PX * g.ptPerCss;
-    const forget = (stroke: Stroke): void => {
+    const forget = (element: InkElement): void => {
+      if (isPageObject(element)) return; // Objekte radiert der Radierer nicht
       // Ein in dieser Geste entstandenes Teilstück verschwindet einfach wieder
-      if (!g.added.delete(stroke.id)) g.removed.set(stroke.id, stroke);
+      if (!g.added.delete(element.id)) g.removed.set(element.id, element);
     };
+    // Was ein Objekt verdeckt, bleibt stehen (Objekt als Abdeckung; Schrift darauf radieren)
+    const objects = this.ink.objects(g.page);
+    const hidden = (stroke: Stroke, px: number, py: number): boolean =>
+      objects.length > 0 && coveredByObject(objects, stroke.z, stroke.id, px, py);
 
     for (const e of events) {
       const x = (e.clientX - g.left) * g.ptPerCss;
@@ -576,12 +635,12 @@ export class PenInput {
       // Schnelle Bewegungen: auch zwischen zwei Ereignissen im Abstand des halben Radius prüfen
       for (const [px, py] of eraserSamples(g.last ?? { x, y }, { x, y }, radius / 2)) {
         if (g.mode === 'stroke') {
-          const ids = this.ink.strokes(g.page).filter((s) => hitsStroke(s, px, py, radius)).map((s) => s.id);
+          const ids = this.ink.strokes(g.page).filter((s) => hitsStroke(s, px, py, radius) && !hidden(s, px, py)).map((s) => s.id);
           if (ids.length > 0) this.ink.replaceNow(g.page, ids).forEach(forget);
           continue;
         }
         for (const stroke of [...this.ink.strokes(g.page)]) {
-          if (!hitsStroke(stroke, px, py, radius)) continue;
+          if (!hitsStroke(stroke, px, py, radius) || hidden(stroke, px, py)) continue;
           const pieces = splitStroke(stroke, px, py, radius);
           if (!pieces) continue;
           this.ink.replaceNow(g.page, [stroke.id], pieces).forEach(forget);

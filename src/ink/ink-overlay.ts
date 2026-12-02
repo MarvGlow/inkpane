@@ -3,7 +3,9 @@ import { outputScale, releaseCanvas } from '../pdf/render-page';
 import { drawStroke } from './draw';
 import { darkInkColor } from './page-theme';
 import type { InkDocument } from './ink-document';
-import { strokeBounds, type Bounds as StrokeBounds, type Stroke, type StrokeTool } from './stroke';
+import type { Bounds as StrokeBounds, Stroke, StrokeTool } from './stroke';
+import { elementBounds, objectBounds, type InkElement, type PageObject } from './objects';
+import { drawComposite, drawObject, splitLayers } from './compose';
 
 function overlaps(a: StrokeBounds, b: StrokeBounds): boolean {
   return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
@@ -74,6 +76,8 @@ export class PageInkLayer {
   scale = 1;
   /** Dunkle Seitendarstellung: Stiftstriche in umgerechneter Farbe */
   private dark = false;
+  /** Die Seite hat Objekte (Textmarker über Objekten liegen dann auf der Stift-Ebene) */
+  private hasObjects = false;
 
   constructor() {
     this.element = h('div', { class: 'ink-layer' });
@@ -107,13 +111,19 @@ export class PageInkLayer {
     return true;
   }
 
-  /** Zeichnet die fertigen Striche neu und ggf. den entstehenden auf der Live-Ebene. */
-  redraw(strokes: readonly Stroke[], live?: Stroke, region?: StrokeBounds): void {
-    // Nur ein Bereich (PDF-Punkte, z. B. beim Radieren): löschen und nur die Striche zeichnen, die
-    // ihn berühren – auf vollen Seiten viel schneller als alles neu zu zeichnen
+  /**
+   * Zeichnet die fertigen Striche und Objekte neu und ggf. den entstehenden Strich auf der
+   * Live-Ebene. Aufteilung auf die Ebenen siehe `splitLayers` (ink/compose.ts).
+   */
+  redraw(elements: readonly InkElement[], live?: Stroke, region?: StrokeBounds): void {
+    // Nur ein Bereich (PDF-Punkte, z. B. beim Radieren): löschen und nur die Elemente zeichnen,
+    // die ihn berühren – auf vollen Seiten viel schneller als alles neu zu zeichnen
     const clip = region ? this.deviceRect(region) : null;
+    const { under, over, hasObjects } = splitLayers(elements);
+    this.hasObjects = hasObjects;
+    const content = { highlighter: under, pen: over };
     for (const tool of ['highlighter', 'pen'] as const) {
-      if (!strokes.some((s) => s.tool === tool)) {
+      if (content[tool].length === 0) {
         this.release(tool);
         continue;
       }
@@ -128,9 +138,13 @@ export class PageInkLayer {
         ctx.clearRect(0, 0, this.width, this.height);
       }
     }
-    for (const stroke of strokes) {
-      if (region && !overlaps(strokeBounds(stroke), region)) continue;
-      this.draw(this.ensure(stroke.tool).ctx, stroke);
+    const touches = (e: InkElement): boolean => !region || overlaps(elementBounds(e), region);
+    const highlighter = this.canvases.get('highlighter');
+    if (highlighter) for (const stroke of under) if (touches(stroke)) this.draw(highlighter.ctx, stroke);
+    const pen = this.canvases.get('pen');
+    if (pen) {
+      if (hasObjects) drawComposite(pen.ctx, region ? over.filter(touches) : over, this.scale, this.dark);
+      else for (const stroke of over) if (touches(stroke)) this.draw(pen.ctx, stroke as Stroke);
     }
     if (clip) for (const tool of ['highlighter', 'pen'] as const) this.canvases.get(tool)?.ctx.restore();
     if (live) this.drawLive(live);
@@ -159,9 +173,28 @@ export class PageInkLayer {
     if (live) this.clearLive(live.ctx);
   }
 
+  /**
+   * Vorschau eines Objekts, das gerade aufgezogen wird (Live-Ebene). Ohne Objekt wird die
+   * Vorschau entfernt.
+   */
+  drawLiveObject(obj: PageObject | null): void {
+    clearTimeout(this.liveTimer);
+    if (!obj) {
+      this.clearLiveLayer();
+      this.liveTimer = window.setTimeout(() => this.release('live'), LIVE_KEEP_MS);
+      return;
+    }
+    const { ctx } = this.ensureLive('pen');
+    this.clearLive(ctx);
+    drawObject(ctx, obj, this.scale, this.dark);
+    this.liveBounds = this.deviceRect(objectBounds(obj));
+  }
+
   /** Übernimmt den fertigen Strich auf die Ebene seines Werkzeugs und leert die Live-Ebene. */
   commitLive(stroke: Stroke): void {
-    this.draw(this.ensure(stroke.tool).ctx, stroke);
+    // Mit Objekten liegt ein neuer Textmarker-Strich über ihnen, also auf der Stift-Ebene
+    if (this.hasObjects && stroke.tool === 'highlighter') drawComposite(this.ensure('pen').ctx, [stroke], this.scale, this.dark);
+    else this.draw(this.ensure(stroke.tool).ctx, stroke);
     const live = this.canvases.get('live');
     if (live) this.clearLive(live.ctx);
     clearTimeout(this.liveTimer);
@@ -188,8 +221,10 @@ export class PageInkLayer {
     entry.canvas.classList.toggle('ink-highlight', highlight);
     entry.canvas.style.opacity = highlight ? String(HIGHLIGHTER_OPACITY) : '';
     const pen = this.canvases.get('pen')?.canvas;
-    if (highlight && pen && entry.canvas.nextElementSibling !== pen) this.element.insertBefore(entry.canvas, pen);
-    if (!highlight && this.element.lastElementChild !== entry.canvas) this.element.append(entry.canvas);
+    // Mit Objekten liegt der Textmarker obenauf, sonst verschwände er unter einem Objekt
+    const below = highlight && !this.hasObjects;
+    if (below && pen && entry.canvas.nextElementSibling !== pen) this.element.insertBefore(entry.canvas, pen);
+    if (!below && this.element.lastElementChild !== entry.canvas) this.element.append(entry.canvas);
     return entry;
   }
 
@@ -291,7 +326,7 @@ export class InkOverlay {
     // Seitenansicht stets vorne einfügt.
     if (layer.element.parentElement !== slot) slot.append(layer.element);
     const size = this.host.pageCssSize(page);
-    if (layer.resize(size.width, size.height, this.host.cssPerPoint(page))) layer.redraw(this.ink.strokes(page), this.live.get(page));
+    if (layer.resize(size.width, size.height, this.host.cssPerPoint(page))) layer.redraw(this.ink.elements(page), this.live.get(page));
     return layer;
   }
 
@@ -331,6 +366,11 @@ export class InkOverlay {
     for (const listener of this.liveListeners) listener(page);
   }
 
+  /** Vorschau eines Objekts, das gerade aufgezogen wird (`null`: Vorschau entfernen). */
+  previewObject(page: number, obj: PageObject | null): void {
+    (obj ? this.ensure(page) : this.layers.get(page))?.drawLiveObject(obj);
+  }
+
   /**
    * Die Seitenfolge hat sich geändert: Alle Ebenen freigeben, die Seitenansicht legt danach die
    * sichtbaren neu an (Positionen haben sich verschoben).
@@ -347,7 +387,7 @@ export class InkOverlay {
   }
 
   redrawPage(page: number, region?: StrokeBounds): void {
-    this.layers.get(page)?.redraw(this.ink.strokes(page), this.live.get(page), region);
+    this.layers.get(page)?.redraw(this.ink.elements(page), this.live.get(page), region);
   }
 
   destroy(): void {

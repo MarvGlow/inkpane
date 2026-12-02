@@ -3,7 +3,8 @@
  * (wie bei den Strichen). Verschieben und Skalieren erzeugen Kopien der Striche mit derselben
  * ID und Zeichenreihenfolge, damit Rückgängig sie an ihre alte Stelle zurücklegen kann.
  */
-import { createStroke, hitsStroke, pointInPolygon, POINT_STRIDE, strokeBounds, type Bounds, type Stroke } from './stroke';
+import { createStroke, hitsStroke, pointInPolygon, POINT_STRIDE, type Bounds, type Stroke } from './stroke';
+import { cloneObjectFresh, elementBounds, isPageObject, moveObject, objectContains, type InkElement, type PageObject } from './objects';
 
 /** Anteil der Punkte eines Strichs, der in der Schlinge liegen muss */
 export const LASSO_MIN_INSIDE = 0.5;
@@ -16,11 +17,18 @@ const MAX_WIDTH = 200;
 const MIN_SELECTION_SIZE = 6;
 const MAX_SCALE = 40;
 
+/** Prüfpunkte eines Objekts für die Schlinge: die vier Ecken und die Mitte */
+function objectSamples(obj: PageObject): number[] {
+  const { x, y, w, h } = obj;
+  return [x, y, 0, x + w, y, 0, x, y + h, 0, x + w, y + h, 0, x + w / 2, y + h / 2, 0];
+}
+
 /**
- * IDs der Striche, die zum größten Teil (≥ `LASSO_MIN_INSIDE` ihrer Punkte) in der Schlinge
- * liegen. `lasso`: x, y, x, y, … (mindestens drei Punkte, wird automatisch geschlossen).
+ * IDs der Striche und Objekte, die zum größten Teil (≥ `LASSO_MIN_INSIDE` ihrer Punkte; bei
+ * Objekten: Ecken und Mitte) in der Schlinge liegen. `lasso`: x, y, x, y, … (mindestens drei
+ * Punkte, wird automatisch geschlossen).
  */
-export function selectInLasso(strokes: readonly Stroke[], lasso: readonly number[]): number[] {
+export function selectInLasso(strokes: readonly InkElement[], lasso: readonly number[]): number[] {
   if (lasso.length < 6) return [];
   // pointInPolygon erwartet das Strichformat (x, y, Druck)
   const polygon: number[] = [];
@@ -39,9 +47,9 @@ export function selectInLasso(strokes: readonly Stroke[], lasso: readonly number
   }
   const out: number[] = [];
   for (const stroke of strokes) {
-    const b = strokeBounds(stroke);
+    const b = elementBounds(stroke);
     if (b.maxX < minX || b.minX > maxX || b.maxY < minY || b.minY > maxY) continue;
-    const pts = stroke.points;
+    const pts = isPageObject(stroke) ? objectSamples(stroke) : stroke.points;
     const n = pts.length / POINT_STRIDE;
     if (n === 0) continue;
     let inside = 0;
@@ -53,21 +61,47 @@ export function selectInLasso(strokes: readonly Stroke[], lasso: readonly number
   return out;
 }
 
-/** Der oberste Strich, den ein Antippen bei (x, y) mit Radius `radius` trifft. */
-export function strokeAt(strokes: readonly Stroke[], x: number, y: number, radius: number): Stroke | null {
-  for (let i = strokes.length - 1; i >= 0; i--) {
-    const stroke = strokes[i]!;
-    if (hitsStroke(stroke, x, y, radius)) return stroke;
+/**
+ * Das oberste Element, das ein Antippen bei (x, y) mit Radius `radius` trifft: ein Strich in
+ * Reichweite oder ein Objekt, auf dessen Fläche getippt wurde.
+ */
+export function strokeAt<T extends InkElement>(elements: readonly T[], x: number, y: number, radius: number): T | null {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const element = elements[i]!;
+    if (isPageObject(element) ? objectContains(element, x, y) : hitsStroke(element, x, y, radius)) return element;
   }
   return null;
 }
 
-/** Umgebendes Rechteck mehrerer Striche (inklusive Strichbreite); `null` ohne Striche. */
-export function selectionBounds(strokes: readonly Stroke[]): Bounds | null {
+/**
+ * Was auf einem Objekt geschrieben ist: Striche darüber (in der Zeichenreihenfolge nach dem
+ * Objekt), die zum größten Teil auf seiner Fläche liegen. Antippen eines Objekts wählt sie mit.
+ */
+export function strokesOnObject(elements: readonly InkElement[], obj: PageObject): number[] {
+  const out: number[] = [];
+  let above = false;
+  for (const element of elements) {
+    if (element === obj || element.id === obj.id) {
+      above = true;
+      continue;
+    }
+    if (!above || isPageObject(element)) continue;
+    const pts = element.points;
+    const n = pts.length / POINT_STRIDE;
+    if (n === 0) continue;
+    let inside = 0;
+    for (let i = 0; i < pts.length; i += POINT_STRIDE) if (objectContains(obj, pts[i]!, pts[i + 1]!)) inside++;
+    if (inside / n >= LASSO_MIN_INSIDE) out.push(element.id);
+  }
+  return out;
+}
+
+/** Umgebendes Rechteck mehrerer Striche bzw. Objekte (inklusive Strichbreite); `null` ohne. */
+export function selectionBounds(strokes: readonly InkElement[]): Bounds | null {
   let out: Bounds | null = null;
   for (const stroke of strokes) {
-    if (stroke.points.length === 0) continue;
-    const b = strokeBounds(stroke);
+    if (!isPageObject(stroke) && stroke.points.length === 0) continue;
+    const b = elementBounds(stroke);
     out = out
       ? { minX: Math.min(out.minX, b.minX), minY: Math.min(out.minY, b.minY), maxX: Math.max(out.maxX, b.maxX), maxY: Math.max(out.maxY, b.maxY) }
       : { ...b };
@@ -87,6 +121,11 @@ export interface SelectionTransform {
 }
 
 export const IDENTITY_TRANSFORM: SelectionTransform = { dx: 0, dy: 0, scale: 1, origin: { x: 0, y: 0 } };
+
+/** Kopie des Strichs bzw. Objekts (gleiche ID, gleiches `z`), verschoben bzw. skaliert. */
+export function transformElement(element: InkElement, t: SelectionTransform): InkElement {
+  return isPageObject(element) ? moveObject(element, t) : transformStroke(element, t);
+}
 
 /** Kopie des Strichs (gleiche ID, gleiches `z`) mit verschobenen bzw. skalierten Punkten. */
 export function transformStroke(stroke: Stroke, t: SelectionTransform): Stroke {
@@ -162,25 +201,27 @@ export const DUPLICATE_OFFSET = 12;
  * Zeichenreihenfolge, die Reihenfolge untereinander bleibt). Ragt die Kopie rechts bzw. unten
  * über die Seite, wird sie in die Gegenrichtung versetzt.
  */
-export function duplicateStrokes(strokes: readonly Stroke[], page: { width: number; height: number }, offset = DUPLICATE_OFFSET): Stroke[] {
+export function duplicateStrokes<T extends InkElement>(strokes: readonly T[], page: { width: number; height: number }, offset = DUPLICATE_OFFSET): T[] {
   const b = selectionBounds(strokes);
   if (!b) return [];
   const dx = b.maxX + offset > page.width && b.minX - offset >= 0 ? -offset : offset;
   const dy = b.maxY + offset > page.height && b.minY - offset >= 0 ? -offset : offset;
   const t: SelectionTransform = { dx, dy, scale: 1, origin: { x: 0, y: 0 } };
-  return [...strokes].map((stroke) => {
+  return [...strokes].map((stroke): T => {
+    if (isPageObject(stroke)) return cloneObjectFresh(moveObject(stroke, t)) as T;
     const moved = transformStroke(stroke, t);
     const fresh = createStroke(stroke.tool, stroke.color, stroke.width, stroke.spread);
     const copy: Stroke = { ...fresh, points: moved.points };
     if (stroke.shape) copy.shape = { ...stroke.shape };
-    return copy;
+    return copy as T;
   });
 }
 
 /** Kopie mit neuer Farbe (gleiche ID); `null`, wenn sich nichts ändert. */
-export function recolorStroke(stroke: Stroke, color: string): Stroke | null {
+export function recolorStroke<T extends InkElement>(stroke: T, color: string): T | null {
   if (stroke.color === color) return null;
+  if (isPageObject(stroke)) return { ...stroke, color };
   const copy: Stroke = { ...stroke, color, points: stroke.points };
   if (stroke.shape) copy.shape = { ...stroke.shape };
-  return copy;
+  return copy as T;
 }

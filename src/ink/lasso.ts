@@ -2,7 +2,8 @@ import { h } from '../app/dom';
 import { icon } from '../app/icons';
 import type { InkDocument } from './ink-document';
 import type { PageHost } from './ink-overlay';
-import type { Bounds, Stroke, StrokeTool } from './stroke';
+import type { Bounds, StrokeTool } from './stroke';
+import { isPageObject, OBJECT_COLORS, type InkElement } from './objects';
 import {
   CORNERS,
   clampMove,
@@ -12,7 +13,8 @@ import {
   selectInLasso,
   selectionBounds,
   strokeAt,
-  transformStroke,
+  strokesOnObject,
+  transformElement,
   type Corner,
   type SelectionTransform,
 } from './selection';
@@ -53,13 +55,18 @@ interface EditDrag {
   start: Point;
   ptPerCss: number;
   corner: Corner | null;
-  /** Rahmen und Striche zu Beginn (für Rückgängig und als Grundlage jeder Bewegung) */
+  /** Rahmen, Striche und Objekte zu Beginn (für Rückgängig und als Grundlage jeder Bewegung) */
   bounds: Bounds;
-  originals: Stroke[];
-  current: Stroke[] | null;
+  originals: InkElement[];
+  current: InkElement[] | null;
 }
 
 type Drag = LassoDrag | EditDrag;
+
+/** Wofür eine Farbe gilt: Stift (auch Formen), Textmarker oder Objekt */
+function kindOf(element: InkElement): StrokeTool | 'object' {
+  return isPageObject(element) ? 'object' : element.tool;
+}
 
 /**
  * Werkzeug „Auswahl“ (Lasso) einer Seitenansicht: Schlinge ziehen bzw. Strich antippen, die
@@ -140,7 +147,7 @@ export class LassoSelection {
         ptPerCss,
         corner: corner ?? null,
         bounds: { ...b },
-        originals: this.ink.strokesById(page, this.ids),
+        originals: this.ink.elementsById(page, this.ids),
         current: null,
       };
       this.frame.classList.add('dragging');
@@ -179,7 +186,7 @@ export class LassoSelection {
       const { dx, dy } = clampMove(d.bounds, at.x - d.start.x, at.y - d.start.y, this.pageSize(d.page));
       t = { dx, dy, scale: 1, origin: { x: 0, y: 0 } };
     }
-    const next = d.originals.map((s) => transformStroke(s, t));
+    const next = d.originals.map((s) => transformElement(s, t));
     this.ink.replaceNow(d.page, [...this.ids], next);
     d.current = next;
   }
@@ -236,21 +243,21 @@ export class LassoSelection {
   /** Dupliziert die Auswahl leicht versetzt (ein Schritt); danach ist die Kopie gewählt. */
   duplicate(): boolean {
     if (!this.hasSelection || this.drag) return false;
-    const copies = duplicateStrokes(this.ink.strokesById(this.page, this.ids), this.pageSize(this.page));
+    const copies = duplicateStrokes(this.ink.elementsById(this.page, this.ids), this.pageSize(this.page));
     if (copies.length === 0) return false;
     this.ink.replaceStep(this.page, [], copies);
     this.select(this.page, copies.map((s) => s.id));
     return true;
   }
 
-  /** Färbt die gewählten Striche des Werkzeugs `tool` um (ein Schritt). */
-  recolor(tool: StrokeTool, color: string): boolean {
+  /** Färbt die gewählten Striche des Werkzeugs `tool` bzw. die gewählten Objekte um (ein Schritt). */
+  recolor(tool: StrokeTool | 'object', color: string): boolean {
     if (!this.hasSelection || this.drag) return false;
     const changed = this.ink
-      .strokesById(this.page, this.ids)
-      .filter((s) => s.tool === tool)
+      .elementsById(this.page, this.ids)
+      .filter((s) => kindOf(s) === tool)
       .map((s) => recolorStroke(s, color))
-      .filter((s): s is Stroke => s !== null);
+      .filter((s): s is InkElement => s !== null);
     if (changed.length === 0) return false;
     this.ink.replaceStep(this.page, changed.map((s) => s.id), changed);
     this.renderColors();
@@ -266,15 +273,16 @@ export class LassoSelection {
   // ── intern ────────────────────────────────────────────────────────────────
 
   private finishLasso(d: LassoDrag): void {
-    const strokes = this.ink.strokes(d.page);
+    const strokes = this.ink.elements(d.page);
     const n = d.path.length;
     let travelled = 0;
     for (let i = 2; i < n; i += 2) travelled = Math.max(travelled, Math.hypot(d.path[i]! - d.start.x, d.path[i + 1]! - d.start.y));
     let ids: number[];
     if (travelled <= TAP_PX * d.ptPerCss) {
-      // Antippen: den obersten Strich an dieser Stelle wählen
+      // Antippen: den obersten Strich bzw. das oberste Objekt an dieser Stelle wählen – ein Objekt
+      // samt der Schrift darauf
       const hit = strokeAt(strokes, d.start.x, d.start.y, TAP_RADIUS_PX * d.ptPerCss);
-      ids = hit ? [hit.id] : [];
+      ids = !hit ? [] : isPageObject(hit) ? [hit.id, ...strokesOnObject(strokes, hit)] : [hit.id];
     } else {
       ids = selectInLasso(strokes, d.path);
     }
@@ -298,7 +306,7 @@ export class LassoSelection {
   /** Auswahl an das Dokument anpassen (z. B. nach Rückgängig) und den Rahmen zeichnen. */
   private refresh(): void {
     if (this.ids.size === 0) return;
-    const strokes = this.ink.strokesById(this.page, this.ids);
+    const strokes = this.ink.elementsById(this.page, this.ids);
     if (strokes.length === 0) {
       this.clear();
       return;
@@ -329,7 +337,7 @@ export class LassoSelection {
     this.frame.hidden = false;
   }
 
-  private renderColorButton(strokes: readonly Stroke[]): void {
+  private renderColorButton(strokes: readonly InkElement[]): void {
     const colors = new Set(strokes.map((s) => s.color));
     const dot = this.colorButton.firstElementChild as HTMLElement;
     dot.style.background = colors.size === 1 ? [...colors][0]! : 'conic-gradient(#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ef4444)';
@@ -350,17 +358,22 @@ export class LassoSelection {
     this.colorButton.setAttribute('aria-expanded', 'false');
   }
 
-  /** Farbwahl: Stiftfarben (auch für Formen) bzw. Textmarkerfarben, je nach Auswahl. */
+  /** Farbwahl: Stiftfarben (auch für Formen), Textmarkerfarben bzw. Objektfarben, je nach Auswahl. */
   private renderColors(): void {
-    const strokes = this.ink.strokesById(this.page, this.ids);
+    const strokes = this.ink.elementsById(this.page, this.ids);
     const rows: HTMLElement[] = [];
-    for (const tool of ['pen', 'highlighter'] as const) {
-      const ofTool = strokes.filter((s) => s.tool === tool);
+    for (const tool of ['pen', 'highlighter', 'object'] as const) {
+      const ofTool = strokes.filter((s) => kindOf(s) === tool);
       if (ofTool.length === 0) continue;
-      const choices: ColorChoice[] =
-        tool === 'pen' ? [...PEN_COLORS, { value: this.tools.settings.customColor, label: 'Eigene Farbe' }] : HIGHLIGHTER_COLORS;
+      const choices: readonly ColorChoice[] =
+        tool === 'pen'
+          ? [...PEN_COLORS, { value: this.tools.settings.customColor, label: 'Eigene Farbe' }]
+          : tool === 'highlighter'
+            ? HIGHLIGHTER_COLORS
+            : OBJECT_COLORS;
       const current = new Set(ofTool.map((s) => s.color));
-      const row = h('div', { class: 'control-group swatches', role: 'group', 'aria-label': tool === 'pen' ? 'Stiftfarbe' : 'Textmarkerfarbe' });
+      const name = { pen: 'Stift', highlighter: 'Textmarker', object: 'Objekt' }[tool];
+      const row = h('div', { class: `control-group swatches${tool === 'object' ? ' object-swatches' : ''}`, role: 'group', 'aria-label': `Farbe: ${name}` });
       const seen = new Set<string>();
       for (const choice of choices) {
         if (seen.has(choice.value)) continue;
@@ -369,7 +382,7 @@ export class LassoSelection {
           type: 'button',
           class: 'swatch',
           title: choice.label,
-          'aria-label': `${tool === 'pen' ? 'Stift' : 'Textmarker'}: ${choice.label}`,
+          'aria-label': `${name}: ${choice.label}`,
           'aria-pressed': String(current.size === 1 && current.has(choice.value)),
         });
         button.style.setProperty('--swatch', choice.value);

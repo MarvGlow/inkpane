@@ -67,7 +67,7 @@ describe('Strichdaten', () => {
     expect(data.pages).toHaveLength(1);
     const parsed = parseInk(encodeInk(data))!;
     expect([...parsed.keys()]).toEqual([2]);
-    const [first, second] = parsed.get(2)!;
+    const [first, second] = parsed.get(2)! as Stroke[];
     expect(first!.tool).toBe('highlighter');
     expect(first!.spread).toBe(0);
     expect(second!.color).toBe('#1d4ed8');
@@ -93,8 +93,8 @@ describe('Strichdaten', () => {
       }),
     )!;
     expect([...parsed.keys()]).toEqual([2]);
-    expect(parsed.get(2)![0]!.spread).toBe(1);
-    expect(parsed.get(2)![0]!.points[2]).toBe(1);
+    expect((parsed.get(2)![0] as Stroke).spread).toBe(1);
+    expect((parsed.get(2)![0] as Stroke).points[2]).toBe(1);
   });
 });
 
@@ -135,7 +135,7 @@ describe('Erscheinungsbild', () => {
 });
 
 describe('PDF-Kopie', () => {
-  const pages = (strokes: Stroke[]): PageInk[] => [{ pageIndex: 1, toPdf: invertMatrix(viewportTransform(842)), strokes }];
+  const pages = (strokes: Stroke[]): PageInk[] => [{ pageIndex: 1, toPdf: invertMatrix(viewportTransform(842)), elements: strokes }];
 
   it('schreibt Ink-Anmerkungen mit Erscheinungsbild und hängt die Strichdaten an', async () => {
     const base = await blankPdf([[595, 842], [595, 842]]);

@@ -210,7 +210,7 @@ describe('Speichern mit neuer Seitenfolge', () => {
     const strokes = new Map([[0, [stroke(50)]]]);
     const bytes = await writeCopy(
       await labelledPdf(2),
-      [{ pageIndex: 0, toPdf: [1, 0, 0, -1, 0, 300], strokes: strokes.get(0)! }],
+      [{ pageIndex: 0, toPdf: [1, 0, 0, -1, 0, 300], elements: strokes.get(0)! }],
       encodeInk(serializeInk(2, strokes)),
       plan,
     );

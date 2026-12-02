@@ -7,8 +7,8 @@ import type { PageSet } from './pages';
 import { releaseCanvas, renderSourceCanvas } from './render-page';
 import type { RenderJob, RenderScheduler } from './render-scheduler';
 import { drawStroke } from '../ink/draw';
+import { drawComposite, splitLayers } from '../ink/compose';
 import type { InkDocument } from '../ink/ink-document';
-import type { Stroke } from '../ink/stroke';
 import { HIGHLIGHTER_OPACITY } from '../ink/tools';
 
 const THUMB_WIDTH = 112;
@@ -303,8 +303,7 @@ export class ThumbnailStrip {
     }
     const ctx = view.getContext('2d')!;
     ctx.drawImage(base, 0, 0);
-    const strokes = index >= 0 ? this.ink.strokes(index) : [];
-    const highlights = strokes.filter((s) => s.tool === 'highlighter');
+    const { under: highlights, over } = splitLayers(index >= 0 ? this.ink.elements(index) : []);
     if (highlights.length > 0) {
       const layer = document.createElement('canvas');
       layer.width = view.width;
@@ -318,7 +317,8 @@ export class ThumbnailStrip {
       ctx.restore();
       releaseCanvas(layer);
     }
-    for (const stroke of strokes) if (stroke.tool === 'pen') drawStroke(ctx, stroke as Stroke, scale);
+    // Stiftstriche und Objekte in Zeichenreihenfolge (Textmarker über Objekten inklusive)
+    drawComposite(ctx, over, scale);
   }
 
   /** Zeichnungen einer Seite haben sich geändert: Miniatur nach kurzer Ruhe neu zusammensetzen. */

@@ -1,5 +1,6 @@
 import { renderPoints, tangentQuad, type RenderPoint } from '../ink/draw';
 import { POINT_STRIDE, widthAt, type Stroke } from '../ink/stroke';
+import { objectBounds, objectGeometry, objectLineWidth, objectPalette, type PageObject, type PathCmd } from '../ink/objects';
 
 /**
  * Umrechnung der Striche in PDF-Anmerkungen: Geometrie und Inhalt des Erscheinungsbilds
@@ -195,4 +196,85 @@ export function outline(points: readonly RenderPoint[], m: Matrix): string {
     out += 'h\n';
   }
   return out;
+}
+
+/** Ein Standardobjekt als PDF-Anmerkung (Quadrat-Anmerkung mit eigenem Erscheinungsbild). */
+export interface ObjectAnnotationData {
+  /** [x1, y1, x2, y2] in Nutzerkoordinaten */
+  rect: [number, number, number, number];
+  /** Randfarbe bzw. Flächenfarbe (0–1) für /C und /IC */
+  line: [number, number, number];
+  interior: [number, number, number];
+  lineWidth: number;
+  /** Inhalt des Erscheinungsbilds; Schrift (falls nötig) heißt /F1 (Helvetica-Bold) */
+  content: string;
+  hasText: boolean;
+}
+
+/** Pfad eines Objekts für den Inhaltsstrom (Anzeige-Koordinaten → Nutzerkoordinaten). */
+function objectPath(path: readonly PathCmd[], m: Matrix): string {
+  let out = '';
+  const pt = (x: number, y: number): string => {
+    const [px, py] = applyMatrix(m, x, y);
+    return `${num(px)} ${num(py)}`;
+  };
+  for (const cmd of path) {
+    if (cmd.op === 'M') out += `${pt(cmd.x, cmd.y)} m\n`;
+    else if (cmd.op === 'L') out += `${pt(cmd.x, cmd.y)} l\n`;
+    else if (cmd.op === 'C') out += `${pt(cmd.x1, cmd.y1)} ${pt(cmd.x2, cmd.y2)} ${pt(cmd.x, cmd.y)} c\n`;
+    else out += 'h\n';
+  }
+  return out;
+}
+
+/** Text für einen PDF-String (Klammern und Backslash maskiert, nur WinAnsi-Zeichen). */
+function pdfText(text: string): string {
+  return text.replace(/[\\()]/g, (c) => `\\${c}`).replace(/[^\x20-\x7e]/g, '?');
+}
+
+/**
+ * Baut die Anmerkung für ein Standardobjekt aus derselben Geometrie wie auf dem Bildschirm.
+ * Ränder werden mit runden Ecken gezeichnet; der Kopf der Aufgabe bekommt Text in Helvetica-Bold
+ * (Standardschrift, nicht eingebettet).
+ */
+export function objectToAnnotation(obj: PageObject, toPdf: Matrix): ObjectAnnotationData {
+  const scale = matrixScale(toPdf);
+  const geometry = objectGeometry(obj);
+  let content = '1 J 1 j\n';
+  for (const part of geometry.parts) {
+    const path = objectPath(part.path, toPdf);
+    if (part.fill) content += `${hexToRgb(part.fill).map(num).join(' ')} rg\n`;
+    if (part.stroke) content += `${hexToRgb(part.stroke).map(num).join(' ')} RG\n${num((part.lineWidth ?? 1) * scale)} w\n`;
+    // Fläche und Rand, nur Fläche oder nur Rand
+    const op = part.fill && part.stroke ? 'B' : part.fill ? 'f' : 'S';
+    content += `${path}${op}\n`;
+  }
+  const text = geometry.text;
+  if (text) {
+    // Textrichtung (x nach rechts, Glyphen nach oben) wie auf der angezeigten Seite
+    const [ox, oy] = applyMatrix(toPdf, 0, 0);
+    const [ax, ay] = applyMatrix(toPdf, 1, 0);
+    const [bx, by] = applyMatrix(toPdf, 0, -1);
+    const [ex, ey] = applyMatrix(toPdf, text.x, text.y);
+    const tm = [ax - ox, ay - oy, bx - ox, by - oy, ex, ey].map(num).join(' ');
+    content += `BT\n${hexToRgb(text.color).map(num).join(' ')} rg\n/F1 ${num(text.size)} Tf\n${tm} Tm\n(${pdfText(text.text)}) Tj\nET\n`;
+  }
+  const b = objectBounds(obj);
+  const corners = [
+    applyMatrix(toPdf, b.minX, b.minY),
+    applyMatrix(toPdf, b.maxX, b.minY),
+    applyMatrix(toPdf, b.minX, b.maxY),
+    applyMatrix(toPdf, b.maxX, b.maxY),
+  ];
+  const xs = corners.map((c) => c[0]);
+  const ys = corners.map((c) => c[1]);
+  const palette = objectPalette(obj.color);
+  return {
+    rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    line: hexToRgb(palette.line),
+    interior: hexToRgb(palette.value),
+    lineWidth: objectLineWidth(obj) * scale,
+    content,
+    hasText: text !== null,
+  };
 }

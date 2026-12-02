@@ -58,13 +58,18 @@ export const POINT_STRIDE = 3;
 
 let nextId = 1;
 
+/** Neue, eindeutige ID für ein Element einer Seite (Striche und Objekte teilen sich den Zähler). */
+export function newElementId(): number {
+  return nextId++;
+}
+
 export function createStroke(tool: StrokeTool, color: string, width: number, spread = DEFAULT_SPREAD): Stroke {
   const id = nextId++;
   return { id, z: id, tool, color, width, spread: tool === 'highlighter' ? 0 : spread, points: [] };
 }
 
 /** Sortierung nach Zeichenreihenfolge (z, dann ID). */
-export function compareStrokes(a: Stroke, b: Stroke): number {
+export function compareStrokes(a: Pick<Stroke, 'z' | 'id'>, b: Pick<Stroke, 'z' | 'id'>): number {
   return a.z - b.z || a.id - b.id;
 }
 

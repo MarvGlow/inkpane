@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 8 (Bedienkomfort) · 01.12.2026
+Stand: Etappe 11 (Standardobjekte) · 02.12.2026
 
 ## Überblick
 
@@ -38,6 +38,8 @@ index.html ──► src/main.ts
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
                  │         ├─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
                  │         │    └─ ink/lasso.ts      LassoSelection: Auswahl-Rahmen, Verschieben/Skalieren (Geometrie: ink/selection.ts)
+                 │         ├─ ink/objects.ts         Standardobjekte: Modell, Platzierung, Geometrie (Bildschirm und PDF)
+                 │         ├─ ink/compose.ts         Zeichnen mit Objekten: Ebenen aufteilen, Reihenfolge, Textmarker über Objekten
                  │         ├─ ink/stroke-probe.ts    Stift-Diagnose (Stifttest, ?pendebug=1, ?touchaction=none|pan|auto)
                  │         └─ save/persistence.ts    DocumentPersistence: Kopie speichern, Wiederöffnen, Zwischenspeicher
                  │              └─ save/save-client.ts → save/save-worker.ts (Web Worker, pdf-lib)
@@ -258,6 +260,34 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   hält `pointerdown` von `PenInput` fern. Nach jeder Inhaltsänderung der Seite (z. B. Rückgängig)
   gleicht die Auswahl einmal pro Frame ihre IDs und den Rahmen ab; Seitenoperationen und
   Werkzeugwechsel heben sie auf. Entf/Esc behandelt `Workspace.handleKey`.
+
+### Standardobjekte (Etappe 11, `ink/objects.ts`, `ink/compose.ts`, siehe `decisions/004-objekte.md`)
+
+- `PageObject` (`type: 'object'`, `kind`, Rechteck `x, y, w, h` in PDF-Punkten, Flächenfarbe)
+  ist neben dem `Stroke` die zweite Elementart (`InkElement`). IDs kommen aus demselben Zähler
+  (`newElementId`). `InkDocument` führt je Seite **eine** nach (`z`, ID) sortierte Liste
+  (`elements(page)`); `strokes(page)` und `objects(page)` sind zwischengespeicherte Teillisten
+  (Radierer, Lasso). `addStroke`, `replaceNow`, `commitChange`, `replaceStep` nehmen beide Arten.
+- `objectGeometry` beschreibt jedes Objekt als Pfade (M/L/C/Z) mit Fläche und Rand plus ggf.
+  Text („Aufgabe“); Canvas (`drawObject`) und PDF (`objectToAnnotation`) zeichnen daraus
+  dasselbe. Die Wolke der Gedankenblase wird einmal im Einheitsquadrat berechnet und gestreckt.
+  Randfarbe und Kopf ergeben sich aus der Flächenfarbe (`objectPalette`).
+- **Ebenen:** `splitLayers` legt Textmarker-Striche unter dem untersten Objekt wie bisher auf die
+  Textmarker-Ebene; alles ab dem untersten Objekt zeichnet `drawComposite` in Reihenfolge auf die
+  Stift-Ebene (Objekte decken so ältere Striche ab). Folgen von Textmarker-Strichen dort werden
+  deckend auf eine Hilfsfläche gemalt und mit 40 % `multiply` (dunkle Seiten: `screen`)
+  übertragen. Ohne Objekte bleibt alles wie vorher. Auf Seiten mit Objekten liegt die Live-Ebene
+  des Textmarkers obenauf, und ein fertiger Textmarker-Strich kommt auf die Stift-Ebene.
+  Miniaturen und Präsentationsfenster (bekommt `InkElement[]`) nutzen dieselben Funktionen.
+- Werkzeug `object` (`PenInput`, Geste `object`): Antippen bzw. Aufziehen, `placeObjectRect`
+  (Standardgröße bzw. Rechteck, immer auf der Seite), Vorschau über
+  `InkOverlay.previewObject` (Live-Ebene). Danach wählt `PenInput` das zuletzt benutzte
+  Schreibwerkzeug.
+- Radierer: Objekte werden nie radiert; Striche, die an der Radierstelle von einem Objekt mit
+  höherem `z` verdeckt sind (`coveredByObject`), bleiben stehen.
+- Lasso: Objekte zählen mit Ecken und Mitte für die Schlinge; Antippen trifft die Fläche,
+  `strokesOnObject` nimmt die Striche darauf mit. `transformElement`, `duplicateStrokes` und
+  `recolorStroke` behandeln beide Arten; Objektfarben stehen in einer eigenen Zeile.
 
 ### Zeichenebenen (`ink/ink-overlay.ts`)
 
@@ -528,13 +558,13 @@ neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Fo
    `requestPermission`), sonst `showSaveFilePicker` mit `startIn` = Handle des Originals und
    `suggestedName` = `<Original>_inkpane.pdf`. Wählt man im Dialog das Original, wird
    abgebrochen. Ohne File System Access API wird heruntergeladen.
-2. **Umrechnen:** Für jede Seite mit Strichen liefert PDF.js die Viewport-Matrix bei Maßstab 1;
+2. **Umrechnen:** Für jede Seite mit Strichen bzw. Objekten liefert PDF.js die Viewport-Matrix bei Maßstab 1;
    ihre Umkehrung rechnet Anzeige-Punkte (oben links, Drehung angewandt) in Nutzerkoordinaten
    (CropBox-Versatz und `/Rotate` inklusive).
 3. **Schreiben im Save-Worker** (`save-worker.ts`, pdf-lib): Grundlage sind die Bytes, die
    PDF.js anzeigt (`proxy.getData()`). Vorhandene Inkpane-Anmerkungen und der alte Anhang werden
-   entfernt (samt Erscheinungsbild-Streams, damit nichts verwaist), dann je Strich eine
-   Ink-Anmerkung angelegt und die Strichdaten angehängt. Die Bytes gehen per Transfer hin und
+   entfernt (samt Erscheinungsbild-Streams, damit nichts verwaist), dann in Zeichenreihenfolge je Strich eine
+   Ink- bzw. je Objekt eine Quadrat-Anmerkung angelegt und die Strichdaten angehängt. Die Bytes gehen per Transfer hin und
    zurück.
 4. **Datei schreiben** mit `createWritable()` (Edge schreibt in eine Zwischendatei und ersetzt
    erst beim Schließen). Danach `InkDocument.markSaved(revision)` mit dem Zählerstand vom
@@ -553,16 +583,23 @@ neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Fo
   „Keine“): ein Pfad mit runden Enden (`1 J 1 j`, `S`).
 - Textmarker: ExtGState mit `/BM /Multiply` und 40 % Deckkraft im Erscheinungsbild (nicht als
   `/CA` der Anmerkung, sonst wirkte die Deckkraft in manchen Programmen doppelt).
+- Standardobjekte (seit 0.12.0): `/Subtype /Square` mit `/C` (Rand), `/IC` (Fläche), `/BS /W`
+  und eigenem Erscheinungsbild aus `objectGeometry` (Fläche und Rand je Teil mit `B`/`f`/`S`,
+  runde Ecken). Der Kopf „Aufgabe“ ist Text in `/F1` = Helvetica-Bold (Standardschrift, nicht
+  eingebettet), Textrichtung über `Tm` passend zur Seitendrehung. Alle Anmerkungen einer Seite
+  stehen in Zeichenreihenfolge in `/Annots`.
 
 ### Eingebettete Strichdaten (`ink-data.ts`)
 
 - Anhang `inkpane-strokes.json` im Namensbaum `/Names /EmbeddedFiles` (sortiert eingefügt; bei
   einem Baum mit Unterknoten als eigenes Blatt), Flate-komprimiert, mit Beschreibung.
-- JSON `{ format: 'inkpane-ink', version: 2, pageCount, pages: [{ page, strokes: [{ tool,
-  color, width, spread, z, points, shape? }] }] }` in Anzeige-Koordinaten wie im Strichmodell,
-  Koordinaten auf 0,01 pt gerundet. `shape` (`{ kind, fill }`) gibt es seit Version 2 (Formen,
-  Etappe 9); gelesen werden Version 1 und 2. `parseInk` prüft jeden Strich und verwirft
-  Kaputtes (unbekannte Formen werden gewöhnliche Striche); die Striche bekommen neue IDs, die
+- JSON `{ format: 'inkpane-ink', version: 3, pageCount, pages: [{ page, strokes: [{ tool,
+  color, width, spread, z, points, shape? }], objects?: [{ kind, x, y, w, h, color, z }] }] }` in
+  Anzeige-Koordinaten wie im Strichmodell, Koordinaten auf 0,01 pt gerundet. `shape`
+  (`{ kind, fill }`) gibt es seit Version 2 (Formen, Etappe 9), `objects` seit Version 3
+  (Etappe 11); gelesen werden Version 1 bis 3. `parseInk` prüft jeden Strich und jedes Objekt
+  und verwirft Kaputtes (unbekannte Formen werden gewöhnliche Striche); Striche und Objekte
+  werden über `z` zusammengeführt und bekommen neue IDs und neue, steigende `z` – die
   Reihenfolge bleibt.
 
 ### Wiederöffnen (`PdfDocument.open`)

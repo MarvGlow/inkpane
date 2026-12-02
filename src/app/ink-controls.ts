@@ -24,6 +24,15 @@ import {
   SHAPE_CHOICES,
 } from '../ink/tools';
 import { isClosedShape, type ShapeKind } from '../ink/stroke';
+import { OBJECT_CHOICES, type ObjectKind } from '../ink/objects';
+
+const OBJECT_ICONS: Record<ObjectKind, IconName> = {
+  note: 'objNote',
+  task: 'objTask',
+  field: 'objField',
+  thought: 'objThought',
+  speech: 'objSpeech',
+};
 
 const SHAPE_ICONS: Record<ShapeKind, IconName> = {
   line: 'shapeLine',
@@ -43,7 +52,8 @@ const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'pen', icon: 'pen', label: 'Stift (S)' },
   { tool: 'highlighter', icon: 'highlighter', label: 'Textmarker (T)' },
   { tool: 'shape', icon: 'shape', label: 'Form (G): aufziehen; Umschalt bzw. Seitentaste rastet ein (Kreis, Quadrat, 15°)' },
-  { tool: 'lasso', icon: 'lasso', label: 'Auswahl (E): Schlinge ziehen oder Strich antippen; dann verschieben, an den Ecken skalieren, duplizieren, umfärben, löschen' },
+  { tool: 'object', icon: 'object', label: 'Objekt (O): Notizzettel, Aufgabe, Schreibfeld, Gedanken- oder Sprechblase – antippen oder aufziehen; danach schreibt der Stift darauf' },
+  { tool: 'lasso', icon: 'lasso', label: 'Auswahl (E): Schlinge ziehen oder Strich bzw. Objekt antippen; dann verschieben, an den Ecken skalieren, duplizieren, umfärben, löschen' },
   { tool: 'eraser', icon: 'eraser', label: 'Radierer (R)' },
   { tool: 'laser', icon: 'laser', label: 'Laserpointer (L) – auch beim Schweben des Stifts' },
 ];
@@ -101,6 +111,8 @@ export class InkControls {
   private readonly shapeGroup: HTMLDivElement;
   private readonly shapeButtons = new Map<ShapeKind, HTMLButtonElement>();
   private readonly fillButton: HTMLButtonElement;
+  private readonly objectGroup: HTMLDivElement;
+  private readonly objectButtons = new Map<ObjectKind, HTMLButtonElement>();
   private position: InkbarPosition = 'top';
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
@@ -173,6 +185,15 @@ export class InkControls {
     this.fillButton = this.iconButton('fill', 'Füllung (Rechteck, Ellipse, Dreieck)', () => tools.update({ shapeFill: !this.tools.settings.shapeFill }));
     this.shapeGroup.append(this.fillButton);
 
+    // Werkzeug „Objekt“: welches Standardobjekt eingefügt wird
+    this.objectGroup = h('div', { class: 'control-group object-group', role: 'group', 'aria-label': 'Objekt' });
+    for (const choice of OBJECT_CHOICES) {
+      const button = h('button', { type: 'button', class: 'icon-btn', title: choice.label, 'aria-label': choice.label }, icon(OBJECT_ICONS[choice.kind]));
+      button.addEventListener('click', () => tools.update({ objectKind: choice.kind }));
+      this.objectButtons.set(choice.kind, button);
+      this.objectGroup.append(button);
+    }
+
     this.undoButton = this.iconButton('undo', 'Rückgängig (Strg+Z)', handlers.undo);
     this.redoButton = this.iconButton('redo', 'Wiederholen (Strg+Y)', handlers.redo);
 
@@ -184,6 +205,7 @@ export class InkControls {
       presetGroup,
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
       this.shapeGroup,
+      this.objectGroup,
       this.penSwatches,
       this.highlighterSwatches,
       this.sizeGroup,
@@ -256,6 +278,8 @@ export class InkControls {
     for (const [kind, button] of this.shapeButtons) button.setAttribute('aria-pressed', String(kind === settings.shapeKind));
     this.fillButton.setAttribute('aria-pressed', String(settings.shapeFill));
     this.fillButton.disabled = !isClosedShape(settings.shapeKind);
+    this.objectGroup.hidden = settings.tool !== 'object';
+    for (const [kind, button] of this.objectButtons) button.setAttribute('aria-pressed', String(kind === settings.objectKind));
     this.highlighterSwatches.hidden = settings.tool !== 'highlighter';
     this.sizeGroup.hidden = !drawTool;
     this.eraserGroup.hidden = settings.tool !== 'eraser';

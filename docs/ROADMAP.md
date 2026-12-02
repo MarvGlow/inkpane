@@ -15,8 +15,8 @@ Stand: 02.12.2026
 | 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserungen 0.9.1/0.9.2 |
 | 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), Prüfung auf dem Surface steht aus |
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
-| 11 | Standardobjekte | ⏳ als Nächstes (SPEC 3.12) |
-| 12 | Bilder aus der Zwischenablage | geplant (SPEC 3.12) |
+| 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), Prüfung auf dem Surface steht aus |
+| 12 | Bilder aus der Zwischenablage | ⏳ als Nächstes (SPEC 3.12) |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -368,14 +368,38 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   (182 Tests); im Browser (Produktionsbuild) geprüft: Schlinge um zwei Striche, Verschieben mit
   der Maus, Umfärben, Verkleinern an der Ecke, Duplizieren, Entf, dreimal Rückgängig
 
+## Etappe 11 – Standardobjekte (abgeschlossen, 0.12.0)
+
+- **Werkzeug „Objekt“** (Taste O) mit fünf Arten in der Zeichenleiste: Notizzettel (mit
+  Eselsohr), Aufgabe (Kopf „Aufgabe“), Schreibfeld (umrandete Fläche), Gedankenblase (Wolke mit
+  zwei Bläschen), Sprechblase (Spitze unten links). Antippen setzt das Objekt in Standardgröße
+  mittig an die Stelle, Aufziehen bestimmt Lage und Größe (Vorschau beim Ziehen). Danach ist
+  wieder Stift bzw. Textmarker gewählt – man schreibt gleich darauf
+- Objekte sind eine eigene Elementart (`PageObject`, `ink/objects.ts`) mit gemeinsamer
+  Zeichenreihenfolge: Ein neues Objekt deckt ältere Striche ab (auch Textmarker), neue Striche
+  liegen auf ihm. Der Radierer lässt Objekte stehen und radiert nichts, was ein Objekt verdeckt
+- Lasso: Objekte mit der Schlinge wählen (Ecken und Mitte überwiegend darin) oder antippen –
+  Antippen wählt das Objekt **samt der Schrift darauf**; verschieben, skalieren, duplizieren,
+  löschen und in fünf Farben umfärben (Gelb, Grün, Blau, Rosa, Weiß)
+- Darstellung in Zeichenebene, Miniaturen, Präsentationsfenster und auf dunklen Seiten in
+  derselben Reihenfolge (`ink/compose.ts`)
+- Speichern: Quadrat-Anmerkung mit eigenem Erscheinungsbild je Objekt, in Zeichenreihenfolge
+  zwischen den Strichen; Text „Aufgabe“ in Helvetica-Bold. Datenformat Version 3 (Liste
+  `objects` je Seite); Version 1 und 2 bleiben lesbar
+- Tests für Platzierung, Geometrie, Reihenfolge, Verlauf, Seiten kopieren, Lasso, Datenformat
+  und PDF (195 Tests); im Browser (Produktionsbuild) geprüft: alle fünf Arten antippen bzw.
+  aufziehen, darauf schreiben, Antippen mit dem Lasso (Objekt samt Schrift), Verschieben über
+  ein anderes Objekt, Umfärben, Radierer auf Objekt und auf einer Abdeckung, Textmarker auf
+  einem Objekt, Rückgängig, dunkle Seiten
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
-2. **Prüfung von 0.10.0 auf dem Surface** (0.11.0 geprüft) (siehe „Noch zu prüfen“)
+2. **Prüfung von 0.10.0 und 0.12.0 auf dem Surface** (0.11.0 geprüft) (siehe „Noch zu prüfen“)
 3. ~~Etappe 10 – Lasso-Auswahl~~ erledigt (0.11.0)
-4. **Etappe 11 – Standardobjekte:** Notizzettel, Aufgabe, Schreibfeld, Gedanken- und
-   Sprechblase; Objekte als eigene Elementart (Datenformat 3, siehe 004)
-5. **Etappe 12 – Bilder aus der Zwischenablage** einfügen (baut auf Lasso und Objekten auf)
+4. ~~Etappe 11 – Standardobjekte~~ erledigt (0.12.0)
+5. **Etappe 12 – Bilder aus der Zwischenablage** einfügen (baut auf Lasso und Objekten auf;
+   Bilder werden eine weitere Objektart, Bilddaten getrennt von der Elementliste, siehe 004)
 6. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
 
 ## Bekannte Grenzen / später
@@ -384,6 +408,13 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   eine erkannte Form lässt sich bis zum Loslassen nicht mehr anpassen (Größe/Lage danach mit dem
   Lasso). Die Formerkennung kennt keine Pfeile und keine Vielecke mit mehr als vier
   Ecken. Die Vorlagen-Koordinatensysteme haben keine Zahlen an den Achsen
+
+- Objekte: Verschieben ändert die Zeichenreihenfolge nicht (kein „Nach vorne/hinten“) – wer etwas
+  abdecken will, setzt ein **neues** Objekt darüber. Die Spitze der Sprechblase zeigt immer nach
+  unten links, die Bläschen der Gedankenblase ebenso. Der Radierer entfernt keine Objekte
+  (dafür Lasso → Löschen). Ein Textmarker-Strich über einem Objekt, der neben das Objekt auf die
+  Seite ragt, mischt sich dort nicht ganz so wie sonst mit dem Text (etwas heller). Kein
+  getippter Text in Objekten
 
 - Lasso: Die Auswahl gilt nur auf einer Seite (nicht über Seitengrenzen, kein Verschieben auf
   eine andere Seite); Finger verschieben die Auswahl nur mit „Mit Finger zeichnen“; kein Drehen,
@@ -432,6 +463,18 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Noch zu prüfen
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+
+**0.12.0 (Etappe 11) auf dem Surface**
+
+- [ ] Werkzeug „Objekt“: alle fünf Arten mit dem Stift antippen bzw. aufziehen; passen
+      Standardgrößen und Aussehen (Farben, Rand, Kopf „Aufgabe“) auf Surface und Smartboard?
+- [ ] Nach dem Einfügen ist der Stift gewählt – gewünscht, oder lieber beim Werkzeug „Objekt“
+      bleiben?
+- [ ] Auf Objekten schreiben und radieren; Abdeckung: neues Objekt über eine Lösung legen,
+      darauf radieren, später mit Lasso → Löschen wieder aufdecken
+- [ ] Lasso: Objekt antippen (mit Schrift), verschieben, skalieren, umfärben, duplizieren
+- [ ] Präsentationsfenster und Miniaturen zeigen Objekte; Kopie speichern, in Edge/Acrobat
+      öffnen (Objekte sichtbar, Reihenfolge stimmt) und in Inkpane wieder öffnen
 
 **0.11.0 (Etappe 10) auf dem Surface** – geprüft 02.12.2026, alles wie geplant
 

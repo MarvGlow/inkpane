@@ -1,4 +1,5 @@
 import type { Stroke } from '../ink/stroke';
+import type { InkElement } from '../ink/objects';
 import type { PageSource } from '../pdf/page-source';
 import type { BlackKeyAction } from '../app/app-settings';
 
@@ -70,7 +71,7 @@ export type ToPresentation =
   | { type: 'doc'; id: string; name: string; file: File }
   | { type: 'forget'; id: string }
   | { type: 'show'; view: ShownView | null }
-  | { type: 'ink'; docId: string; pageId: number; strokes: Stroke[] }
+  | { type: 'ink'; docId: string; pageId: number; strokes: InkElement[] }
   | { type: 'live'; docId: string; pageId: number; stroke: Stroke | null }
   /** Laserpointer: neue Punkte in PDF-Punkten der Seite (ältester zuerst) oder `null` (ausblenden) */
   | { type: 'laser'; docId: string; pageId: number; points: { x: number; y: number }[] | null; color: string }

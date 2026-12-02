@@ -1,6 +1,6 @@
 # 004 – Formen und Objekte im Datenmodell
 
-Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0, Lasso-Auswahl in 0.11.0; Objekte und Bilder folgen)
+Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0, Lasso-Auswahl in 0.11.0, Standardobjekte in 0.12.0; Bilder folgen)
 
 ## Kontext
 
@@ -50,6 +50,24 @@ Kopie vorkommen, ohne alles, was für Striche schon funktioniert, doppelt zu bau
    Liste `objects` je Seite erweitert (Version 3); Details legt die jeweilige Etappe fest.
 7. **Getippter Text ist vorerst nicht vorgesehen** (Entscheidung 02.12.2026: Handschrift auf
    den Objekten reicht). Textfelder stehen als optionales Vorhaben in der ROADMAP.
+
+## Festlegungen in Etappe 11 (0.12.0)
+
+Ergänzt Punkt 6, ändert ihn nicht:
+
+- `PageObject = { type: 'object', id, z, kind, x, y, w, h, color }` (PDF-Punkte der Seite, wie
+  die Striche). IDs kommen aus demselben Zähler wie die Strich-IDs. Im `InkDocument` stehen
+  Striche und Objekte einer Seite in **einer** nach (`z`, ID) sortierten Liste; `strokes(page)`
+  bzw. `objects(page)` liefern zwischengespeicherte Teillisten.
+- Datenformat Version 3: je Seite `objects: [{ kind, x, y, w, h, color, z }]` neben
+  `strokes`. Beim Lesen werden beide Listen über `z` zusammengeführt und bekommen neue,
+  steigende `z`. Gelesen werden die Versionen 1 bis 3.
+- Im PDF ist ein Objekt eine `/Square`-Anmerkung mit eigenem Erscheinungsbild (Geometrie wie auf
+  dem Bildschirm, `objectGeometry`), `/C` Rand- und `/IC` Flächenfarbe; der Kopf „Aufgabe“
+  nutzt die Standardschrift Helvetica-Bold (nicht eingebettet). Die Anmerkungen stehen in
+  Zeichenreihenfolge, damit Objekte auch in anderen Programmen ältere Striche abdecken.
+- Der Radierer entfernt keine Objekte und lässt Striche stehen, die an der Radierstelle von
+  einem Objekt darüber verdeckt sind (Abdeckung). Objekte löscht man mit dem Lasso.
 
 ## Folgen
 

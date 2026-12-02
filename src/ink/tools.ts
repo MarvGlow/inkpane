@@ -1,6 +1,7 @@
 import { SHAPE_KINDS, type ShapeKind, type StrokeTool } from './stroke';
+import { OBJECT_KINDS, type ObjectKind } from './objects';
 
-export type Tool = 'hand' | StrokeTool | 'shape' | 'lasso' | 'eraser' | 'laser';
+export type Tool = 'hand' | StrokeTool | 'shape' | 'object' | 'lasso' | 'eraser' | 'laser';
 
 /** Formen in der Reihenfolge der Zeichenleiste */
 export const SHAPE_CHOICES: readonly { kind: ShapeKind; label: string }[] = [
@@ -82,6 +83,8 @@ export interface ToolSettings {
   /** Werkzeug „Form“: welche Form aufgezogen wird und ob geschlossene Formen gefüllt sind */
   shapeKind: ShapeKind;
   shapeFill: boolean;
+  /** Werkzeug „Objekt“: welches Standardobjekt eingefügt wird */
+  objectKind: ObjectKind;
 }
 
 /** Ein Stift-Speicherplatz: Werkzeug, Farbe, Stärke (PDF-Punkte) und Druckstufe */
@@ -114,6 +117,7 @@ export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   presets: DEFAULT_PRESETS.map((p) => ({ ...p })),
   shapeKind: 'line',
   shapeFill: false,
+  objectKind: 'note',
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -130,7 +134,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     Array.isArray(v) && v.length === QUICK_SIZE_COUNT && v.every((n) => choices.includes(n as number))
       ? [...(v as number[])]
       : [...fallback];
-  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'shape', 'lasso', 'eraser', 'laser'];
+  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'shape', 'object', 'lasso', 'eraser', 'laser'];
   return {
     tool: tools.includes(r.tool as Tool) ? (r.tool as Tool) : d.tool,
     penColor: color(r.penColor, d.penColor),
@@ -144,6 +148,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     customColor: color(r.customColor, d.customColor),
     shapeKind: SHAPE_KINDS.includes(r.shapeKind as ShapeKind) ? (r.shapeKind as ShapeKind) : d.shapeKind,
     shapeFill: r.shapeFill === true,
+    objectKind: OBJECT_KINDS.includes(r.objectKind as ObjectKind) ? (r.objectKind as ObjectKind) : d.objectKind,
     presets: Array.from({ length: PRESET_COUNT }, (_, i) => parsePreset(Array.isArray(r.presets) ? r.presets[i] : undefined) ?? { ...DEFAULT_PRESETS[i]! }),
   };
 }

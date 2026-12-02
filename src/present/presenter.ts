@@ -2,7 +2,7 @@ import type { PdfDocument } from '../pdf/document';
 import type { DocumentViewer } from '../pdf/viewer';
 import type { InkDocument } from '../ink/ink-document';
 import type { InkOverlay } from '../ink/ink-overlay';
-import type { Stroke } from '../ink/stroke';
+import type { InkElement } from '../ink/objects';
 import { sourceKey } from '../pdf/page-source';
 import {
   channelName,
@@ -61,7 +61,7 @@ const START_TIMEOUT_MS = 10000;
 interface Snapshot {
   doc: { id: string; name: string; file: File } | null;
   view: ShownView | null;
-  strokes: Stroke[];
+  strokes: InkElement[];
 }
 
 /**
@@ -419,7 +419,7 @@ export class Presenter {
       this.lastView = view;
     }
     if (tab && view && this.inkDirty) {
-      this.post({ type: 'ink', docId: view.docId, pageId: view.pageId, strokes: [...tab.ink.strokes(view.page)] });
+      this.post({ type: 'ink', docId: view.docId, pageId: view.pageId, strokes: [...tab.ink.elements(view.page)] });
     }
     if (tab && view && this.liveDirty) {
       this.post({ type: 'live', docId: view.docId, pageId: view.pageId, stroke: tab.overlay.liveStroke(view.page) ?? null });
@@ -463,7 +463,7 @@ export class Presenter {
     return {
       doc: { id: tab.doc.id, name: tab.doc.name, file: tab.doc.displayFile },
       view,
-      strokes: [...tab.ink.strokes(view.page)],
+      strokes: [...tab.ink.elements(view.page)],
     };
   }
 

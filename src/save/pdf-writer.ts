@@ -15,7 +15,8 @@ import {
   type PDFContext,
   type PDFObject,
 } from 'pdf-lib';
-import { strokeToAnnotation, type Matrix } from './appearance';
+import { objectToAnnotation, strokeToAnnotation, type Matrix } from './appearance';
+import { isPageObject, type InkElement, type PageObject } from '../ink/objects';
 import { INK_ATTACHMENT_NAME } from './ink-data';
 import { SHAPE_FILL_OPACITY, type Stroke } from '../ink/stroke';
 import { PATTERN_STYLES, isIdentityPlan, patternLines, type PageSource } from '../pdf/page-source';
@@ -30,7 +31,8 @@ export interface PageInk {
   pageIndex: number;
   /** Anzeige-Koordinaten (PDF-Punkte, oben links) → Nutzerkoordinaten der Seite */
   toPdf: Matrix;
-  strokes: Stroke[];
+  /** Striche und Objekte in Zeichenreihenfolge (so werden die Anmerkungen angelegt) */
+  elements: InkElement[];
 }
 
 /** Wird beim Laden geschützter PDFs geworfen (pdf-lib kann sie nicht schreiben). */
@@ -81,11 +83,14 @@ export async function writeCopy(
   removeInkAttachment(doc);
   const now = new Date();
   const allPages = plan ? applyPagePlan(doc, plan) : doc.getPages();
-  for (const { pageIndex, toPdf, strokes } of pages) {
+  for (const { pageIndex, toPdf, elements } of pages) {
     const page = allPages[pageIndex];
     if (!page) continue;
-    for (const stroke of strokes) {
-      const ref = createInkAnnotation(doc.context, page.ref, stroke, toPdf, now);
+    // Reihenfolge der Anmerkungen = Zeichenreihenfolge: Objekte decken ältere Striche ab
+    for (const element of elements) {
+      const ref = isPageObject(element)
+        ? createObjectAnnotation(doc.context, page.ref, element, toPdf, now)
+        : createInkAnnotation(doc.context, page.ref, element, toPdf, now);
       if (ref) page.node.addAnnot(ref);
     }
   }
@@ -241,6 +246,39 @@ function createInkAnnotation(context: PDFContext, pageRef: PDFRef, stroke: Strok
   annot.set(PDFName.of('NM'), PDFString.of(`${NM_PREFIX}${stroke.id}-${now.getTime().toString(36)}`));
   annot.set(PDFName.of('M'), PDFString.fromDate(now));
   // Bewusst kein /Contents: Edge zeigt sonst an jedem Strich ein Kommentar-Symbol
+  annot.set(KEY_MARK, PDFBool.True);
+  return context.register(annot);
+}
+
+/**
+ * Standardobjekt als Quadrat-Anmerkung mit eigenem Erscheinungsbild (Fläche, Rand, ggf. Text).
+ * /C und /IC tragen Rand- und Flächenfarbe für Programme, die das Erscheinungsbild neu aufbauen.
+ */
+function createObjectAnnotation(context: PDFContext, pageRef: PDFRef, obj: PageObject, toPdf: Matrix, now: Date): PDFRef {
+  const data = objectToAnnotation(obj, toPdf);
+  const resources = data.hasText
+    ? context.obj({ Font: { F1: { Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica-Bold', Encoding: 'WinAnsiEncoding' } } } as never)
+    : context.obj({});
+  const appearance = context.flateStream(data.content, {
+    Type: 'XObject',
+    Subtype: 'Form',
+    BBox: data.rect,
+    Resources: resources,
+  });
+  const apRef = context.register(appearance);
+  const annot = context.obj({
+    Type: 'Annot',
+    Subtype: 'Square',
+    Rect: data.rect,
+    C: data.line,
+    IC: data.interior,
+    BS: { Type: 'Border', W: Math.round(data.lineWidth * 100) / 100, S: 'S' },
+    F: 4,
+    P: pageRef,
+    AP: { N: apRef },
+  });
+  annot.set(PDFName.of('NM'), PDFString.of(`${NM_PREFIX}obj-${obj.id}-${now.getTime().toString(36)}`));
+  annot.set(PDFName.of('M'), PDFString.fromDate(now));
   annot.set(KEY_MARK, PDFBool.True);
   return context.register(annot);
 }

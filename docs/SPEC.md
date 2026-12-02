@@ -302,15 +302,27 @@ jede für sich auf dem Surface geprüft werden kann.
   Werkzeugwechsel oder eine Seitenoperation heben sie auf. Präsentationsfenster und Miniaturen
   zeigen Verschieben und Skalieren live mit, den Rahmen nicht
 - Formen bleiben beim Verschieben und Skalieren Formen; das Datenformat ändert sich nicht.
-  Objekte (Etappe 11) und Bilder (Etappe 12) kommen zur Auswahl dazu, wenn es sie gibt
+  Objekte (seit Etappe 11) gehören zur Auswahl; Bilder (Etappe 12) kommen dazu
 
-**Etappe 11 – Standardobjekte (geplant)**
+**Etappe 11 – Standardobjekte (umgesetzt in 0.12.0)**
 
-- Zum Einfügen auf jeder Seite: Notizzettel, Aufgabe-Zettel (mit Kopf „Aufgabe“), Schreibfeld
-  (umrandete Fläche zum Hineinschreiben), Gedankenblase, Sprechblase. Schlicht und farblich
-  abgestimmt; mit dem Lasso verschieb- und skalierbar; der Stift schreibt darauf (Handschrift,
-  kein getippter Text). Ein Objekt kann auch als Abdeckung dienen (vorschieben, später
-  entfernen). Datenformat Version 3 (Objekte als eigene Elementart, siehe 004)
+- Zum Einfügen auf jeder Seite: Notizzettel (mit Eselsohr), Aufgabe-Zettel (mit Kopf
+  „Aufgabe“), Schreibfeld (umrandete Fläche zum Hineinschreiben), Gedankenblase, Sprechblase.
+  Schlicht und farblich abgestimmt (Standard: Notizzettel gelb, Aufgabe blau, sonst weiß)
+- Werkzeug **„Objekt“** (Taste O), Art in der Zeichenleiste wählen. **Antippen** setzt das Objekt
+  in Standardgröße mittig an die Stelle (auf kleinen Seiten höchstens 80 % der Seite),
+  **Aufziehen** bestimmt Lage und Größe (mindestens ca. 7 mm). Danach ist wieder Stift bzw.
+  Textmarker gewählt; der Stift schreibt darauf (Handschrift, kein getippter Text)
+- Objekte teilen sich mit den Strichen die Zeichenreihenfolge: Ein neues Objekt deckt ältere
+  Striche ab (auch Textmarker), spätere Striche liegen darauf. So dient ein Objekt auch als
+  **Abdeckung** (darüberlegen, später mit dem Lasso löschen). Der Radierer entfernt keine
+  Objekte und radiert nichts, was ein Objekt verdeckt
+- **Lasso:** Objekte werden gewählt, wenn Ecken und Mitte überwiegend in der Schlinge liegen;
+  **Antippen** wählt das oberste Objekt samt der Striche darauf. Verschieben, gleichmäßig
+  skalieren, duplizieren, löschen und umfärben (Gelb, Grün, Blau, Rosa, Weiß; Rand und Kopf
+  passen sich an). Verschieben ändert die Zeichenreihenfolge nicht
+- Gespeichert als Quadrat-Anmerkung mit eigenem Erscheinungsbild, in Zeichenreihenfolge
+  zwischen den Strichen; Datenformat Version 3 (Liste `objects` je Seite, siehe 004)
 
 **Etappe 12 – Bilder aus der Zwischenablage (geplant)**
 
@@ -344,7 +356,7 @@ oder als eigenes Textfeld; nur bei Bedarf
 | 8 | Bedienkomfort | Zuletzt geöffnet, Hinweis auf Kopie, Stift-Speicherplätze, Präsentationsvorschau, Schwarz-/Weißbild, Lage der Zeichenleiste, dunkle Seitendarstellung |
 | 9 | Formen und Vorlagen | Form-Werkzeug, Formerkennung, Füllung, Lineaturen, Millimeterpapier, Koordinatensysteme, Datenformat 2 |
 | 10 | Lasso-Auswahl | Auswählen, verschieben, skalieren, löschen, duplizieren, umfärben (0.11.0) |
-| 11 | Standardobjekte | Notizzettel, Aufgabe, Schreibfeld, Gedanken- und Sprechblase; Objekte im Datenmodell |
+| 11 | Standardobjekte | Notizzettel, Aufgabe, Schreibfeld, Gedanken- und Sprechblase; Objekte im Datenmodell (0.12.0) |
 | 12 | Bilder | Bilder aus der Zwischenablage einfügen |
 | – | Textfelder (optional) | Getippter Text, nur bei Bedarf |
 

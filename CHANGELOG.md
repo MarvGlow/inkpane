@@ -3,6 +3,25 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.12.0] – 02.12.2026 – Etappe 11: Standardobjekte
+
+### Hinzugefügt
+
+- **Werkzeug „Objekt“** (Taste O): Notizzettel, Aufgabe (mit Kopf „Aufgabe“), Schreibfeld,
+  Gedankenblase und Sprechblase auf der Seite einfügen – antippen (Standardgröße) oder
+  aufziehen. Danach ist wieder der Stift gewählt, man schreibt direkt darauf
+- Objekte decken ältere Striche ab und lassen sich so als **Abdeckung** nutzen; der Radierer
+  lässt Objekte und alles, was sie verdecken, stehen
+- **Lasso:** Objekte wählen (Antippen wählt das Objekt samt der Schrift darauf), verschieben,
+  vergrößern/verkleinern, duplizieren, löschen und umfärben (Gelb, Grün, Blau, Rosa, Weiß)
+- Objekte erscheinen im Präsentationsfenster, in den Miniaturen, auf dunklen Seiten und in der
+  gespeicherten Kopie (als Anmerkung, auch in anderen PDF-Programmen sichtbar)
+
+### Geändert
+
+- Gespeicherte Strichdaten haben das Format Version 3 (Objekte); Kopien aus älteren Versionen
+  lassen sich weiter öffnen
+
 ## [0.11.0] – 02.12.2026 – Etappe 10: Lasso-Auswahl
 
 ### Hinzugefügt

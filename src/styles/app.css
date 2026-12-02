@@ -953,7 +953,8 @@ body {
 
 .viewer[data-tool='pen'] .page,
 .viewer[data-tool='highlighter'] .page,
-.viewer[data-tool='shape'] .page {
+.viewer[data-tool='shape'] .page,
+.viewer[data-tool='object'] .page {
   cursor: crosshair;
 }
 

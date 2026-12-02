@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDict, PDFDocument, PDFName, PDFStream } from 'pdf-lib';
 import { createShapeStroke, dragShapePoints, ellipsePoints, recognizeShape, shapeLargeEnough } from './shapes';
-import { createStroke, hitsStroke, splitStroke, POINT_STRIDE } from './stroke';
+import { createStroke, hitsStroke, splitStroke, POINT_STRIDE, type Stroke } from './stroke';
 import { renderPoints } from './draw';
 import { InkDocument } from './ink-document';
 import { DEFAULT_TOOL_SETTINGS, parseToolSettings } from './tools';
@@ -224,18 +224,18 @@ describe('Formen als Striche', () => {
     expect(ink.strokes(1)[0]!.shape).toEqual({ kind: 'rect', fill: true });
   });
 
-  it('werden im Datenformat 2 gespeichert und gelesen; Version 1 bleibt lesbar', () => {
+  it('werden im Datenformat gespeichert und gelesen; Version 1 bleibt lesbar', () => {
     const s = rect(true);
     const data = serializeInk(1, new Map([[0, [s]]]));
-    expect(data.version).toBe(2);
+    expect(data.version).toBe(3);
     const parsed = parseInk(encodeInk(data))!;
-    expect(parsed.get(0)![0]!.shape).toEqual({ kind: 'rect', fill: true });
+    expect((parsed.get(0)![0] as Stroke).shape).toEqual({ kind: 'rect', fill: true });
     const v1 = JSON.stringify({ format: 'inkpane-ink', version: 1, pageCount: 1, pages: [{ page: 0, strokes: [{ tool: 'pen', color: '#000000', width: 1, spread: 0.6, z: 1, points: [1, 1, 0.5, 2, 2, 0.5] }] }] });
-    expect(parseInk(v1)!.get(0)![0]!.shape).toBeUndefined();
+    expect((parseInk(v1)!.get(0)![0] as Stroke).shape).toBeUndefined();
     // unbekannte Form wird ignoriert, eine Linie kann nicht gefüllt sein
     const odd = JSON.stringify({ ...data, pages: [{ page: 0, strokes: [{ ...data.pages[0]!.strokes[0]!, shape: { kind: 'line', fill: true } }] }] });
-    expect(parseInk(odd)!.get(0)![0]!.shape).toEqual({ kind: 'line', fill: false });
-    expect(parseInk(JSON.stringify({ ...data, version: 3 }))).toBeNull();
+    expect((parseInk(odd)!.get(0)![0] as Stroke).shape).toEqual({ kind: 'line', fill: false });
+    expect(parseInk(JSON.stringify({ ...data, version: 4 }))).toBeNull();
   });
 
   it('bekommen im PDF eine halbtransparente Füllung', async () => {
@@ -250,7 +250,7 @@ describe('Formen als Striche', () => {
       doc.addPage([595, 842]);
       return doc.save();
     })();
-    const out = await writeCopy(base, [{ pageIndex: 0, toPdf, strokes: [rect(true)] }], encodeInk(serializeInk(1, new Map([[0, [rect(true)]]]))));
+    const out = await writeCopy(base, [{ pageIndex: 0, toPdf, elements: [rect(true)] }], encodeInk(serializeInk(1, new Map([[0, [rect(true)]]]))));
     const doc = await PDFDocument.load(out);
     const annot = doc.context.lookup(doc.getPage(0).node.Annots()!.get(0)) as PDFDict;
     const ap = annot.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N')) as PDFStream;

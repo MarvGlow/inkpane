@@ -82,7 +82,7 @@ describe('Seiten kopieren und einfügen (Etappe 8)', () => {
   it('lehnt ungültige Bereiche ab', () => {
     const ink = new InkDocument(2);
     expect(ink.copyPages(5, 7)).toBeNull();
-    expect(ink.insertPages(9, { pages: [{ source: { kind: 'pdf', index: 0 }, strokes: [] }] })).toBe(false);
+    expect(ink.insertPages(9, { pages: [{ source: { kind: 'pdf', index: 0 }, items: [] }] })).toBe(false);
     expect(ink.insertPages(0, { pages: [] })).toBe(false);
   });
 });

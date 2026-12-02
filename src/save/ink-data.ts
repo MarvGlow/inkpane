@@ -1,4 +1,5 @@
-import { createStroke, DEFAULT_SPREAD, isClosedShape, POINT_STRIDE, SHAPE_KINDS, type ShapeInfo, type ShapeKind, type Stroke } from '../ink/stroke';
+import { createStroke, newElementId, DEFAULT_SPREAD, isClosedShape, POINT_STRIDE, SHAPE_KINDS, type ShapeInfo, type ShapeKind, type Stroke } from '../ink/stroke';
+import { createObject, isPageObject, OBJECT_KINDS, type InkElement, type ObjectKind, type PageObject } from '../ink/objects';
 
 /**
  * Strichdaten, wie Inkpane sie in die gespeicherte Kopie einbettet und lokal zwischenspeichert.
@@ -6,7 +7,9 @@ import { createStroke, DEFAULT_SPREAD, isClosedShape, POINT_STRIDE, SHAPE_KINDS,
  * Seite. So bleiben sie beim Wiederöffnen unverändert bearbeitbar.
  *
  * Version 2 (Etappe 9, siehe decisions/004-objekte.md): Striche können eine Form sein
- * (`shape`). Version 1 wird weiter gelesen; geschrieben wird immer Version 2.
+ * (`shape`). Version 3 (Etappe 11): je Seite zusätzlich eine Liste `objects` (Notizzettel,
+ * Sprechblase …), die sich mit den Strichen die Zeichenreihenfolge `z` teilt. Gelesen werden die
+ * Versionen 1 bis 3; geschrieben wird immer Version 3.
  */
 export interface InkData {
   format: 'inkpane-ink';
@@ -20,6 +23,18 @@ export interface InkDataPage {
   /** 0-basiert */
   page: number;
   strokes: InkDataStroke[];
+  /** Standardobjekte (ab Version 3; fehlt, wenn die Seite keine hat) */
+  objects?: InkDataObject[];
+}
+
+export interface InkDataObject {
+  kind: ObjectKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  z: number;
 }
 
 export interface InkDataStroke {
@@ -34,7 +49,7 @@ export interface InkDataStroke {
 }
 
 /** Version des Datenformats, die geschrieben wird */
-export const INK_DATA_VERSION = 2;
+export const INK_DATA_VERSION = 3;
 
 /** Name des eingebetteten Anhangs in der Kopie */
 export const INK_ATTACHMENT_NAME = 'inkpane-strokes.json';
@@ -46,12 +61,17 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-export function serializeInk(pageCount: number, pages: ReadonlyMap<number, readonly Stroke[]>): InkData {
+export function serializeInk(pageCount: number, pages: ReadonlyMap<number, readonly InkElement[]>): InkData {
   const out: InkDataPage[] = [];
-  for (const [page, strokes] of [...pages.entries()].sort((a, b) => a[0] - b[0])) {
-    if (strokes.length === 0) continue;
+  for (const [page, elements] of [...pages.entries()].sort((a, b) => a[0] - b[0])) {
+    if (elements.length === 0) continue;
+    const strokes = elements.filter((e): e is Stroke => !isPageObject(e));
+    const objects = elements.filter(isPageObject);
     out.push({
       page,
+      ...(objects.length > 0
+        ? { objects: objects.map((o) => ({ kind: o.kind, x: round(o.x), y: round(o.y), w: round(o.w), h: round(o.h), color: o.color, z: o.z })) }
+        : {}),
       strokes: strokes.map((s) => ({
         tool: s.tool,
         color: s.color,
@@ -75,29 +95,39 @@ export function encodeInk(data: InkData): Uint8Array {
  * werden übersprungen; `null`, wenn es gar keine Inkpane-Daten sind. Die Striche bekommen neue
  * IDs, ihre Zeichenreihenfolge bleibt erhalten.
  */
-export function parseInk(input: string | Uint8Array): Map<number, Stroke[]> | null {
+export function parseInk(input: string | Uint8Array): Map<number, InkElement[]> | null {
   let raw: unknown;
   try {
     raw = JSON.parse(typeof input === 'string' ? input : new TextDecoder().decode(input));
   } catch {
     return null;
   }
-  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || (raw.version !== 1 && raw.version !== 2) || !Array.isArray(raw.pages)) return null;
+  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || (raw.version !== 1 && raw.version !== 2 && raw.version !== 3) || !Array.isArray(raw.pages)) return null;
 
-  const pages = new Map<number, Stroke[]>();
+  const pages = new Map<number, InkElement[]>();
   for (const entry of raw.pages) {
     if (!isRecord(entry) || !Number.isInteger(entry.page) || (entry.page as number) < 0 || !Array.isArray(entry.strokes)) continue;
-    const strokes: { stroke: Stroke; z: number }[] = [];
+    const strokes: { stroke: InkElement; z: number }[] = [];
     for (const s of entry.strokes) {
       const stroke = parseStroke(s);
       if (stroke) strokes.push(stroke);
     }
+    if (Array.isArray(entry.objects)) {
+      for (const o of entry.objects) {
+        const object = parseObject(o);
+        if (object) strokes.push(object);
+      }
+    }
     if (strokes.length === 0) continue;
-    // Reihenfolge über die alten z-Werte, dann neue, eindeutige z (= ID, wie beim Zeichnen)
+    // Reihenfolge über die alten z-Werte (stabil), dann neue, eindeutige und steigende z – auch
+    // über Striche und Objekte hinweg, die in getrennten Listen stehen
     strokes.sort((a, b) => a.z - b.z);
     pages.set(
       entry.page as number,
-      strokes.map(({ stroke }) => stroke),
+      strokes.map(({ stroke }) => {
+        stroke.z = newElementId();
+        return stroke;
+      }),
     );
   }
   return pages;
@@ -116,6 +146,16 @@ function parseStroke(value: unknown): { stroke: Stroke; z: number } | null {
   const shape = parseShape(value.shape);
   if (shape) stroke.shape = shape;
   return { stroke, z: isFiniteNumber(z) ? z : 0 };
+}
+
+function parseObject(value: unknown): { stroke: PageObject; z: number } | null {
+  if (!isRecord(value) || !OBJECT_KINDS.includes(value.kind as ObjectKind)) return null;
+  const { x, y, w, h, color, z } = value;
+  if (![x, y, w, h].every(isFiniteNumber)) return null;
+  if ((w as number) <= 0 || (h as number) <= 0 || (w as number) > 20000 || (h as number) > 20000) return null;
+  if (typeof color !== 'string' || !COLOR.test(color)) return null;
+  const object = createObject(value.kind as ObjectKind, { x: x as number, y: y as number, w: w as number, h: h as number }, color.toLowerCase());
+  return { stroke: object, z: isFiniteNumber(z) ? z : 0 };
 }
 
 function parseShape(value: unknown): ShapeInfo | null {

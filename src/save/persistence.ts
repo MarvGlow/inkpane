@@ -1,6 +1,7 @@
 import type { PdfDocument } from '../pdf/document';
 import type { InkDocument } from '../ink/ink-document';
 import { invertMatrix, type Matrix } from './appearance';
+import { isPageObject } from '../ink/objects';
 import { encodeInk, parseInk, serializeInk } from './ink-data';
 import type { PageInk } from './pdf-writer';
 import { deleteRecovery, getRecovery, putRecovery } from './recovery';
@@ -209,7 +210,7 @@ export class DocumentPersistence {
   private async buildCopy(): Promise<Uint8Array> {
     const plan = this.ink.pagePlan();
     const pages: PageInk[] = [];
-    for (const [pageIndex, strokes] of this.ink.allPages()) {
+    for (const [pageIndex, elements] of this.ink.allPages()) {
       const source = plan[pageIndex];
       if (!source) continue;
       let toPdf: Matrix;
@@ -221,7 +222,8 @@ export class DocumentPersistence {
         // Leere Seite: Ursprung unten links, keine Drehung
         toPdf = [1, 0, 0, -1, 0, source.height];
       }
-      pages.push({ pageIndex, toPdf, strokes: strokes.map((s) => ({ ...s, points: [...s.points] })) });
+      // Kopien: An den Worker geht ein fester Stand, auch wenn währenddessen weitergezeichnet wird
+      pages.push({ pageIndex, toPdf, elements: elements.map((e) => (isPageObject(e) ? { ...e } : { ...e, points: [...e.points] })) });
     }
     const data = serializeInk(plan.length, this.ink.allPages());
     const base = await this.doc.proxy.getData();

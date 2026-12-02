@@ -41,6 +41,12 @@ const PATHS = {
   shapeTriangle: 'M12 4.5L21 19.5H3z',
   lasso: 'M7.5 15.5C4.5 14.5 3 12.6 3 10.5C3 6.9 7 4 12 4s9 2.9 9 6.5S17 17 12 17c-1.2 0-2.4-.2-3.4-.5 M7.5 15.5a2 2 0 1 0 1.1 1 M8 18c-.5 1.3-1.5 2-3 2.5',
   fill:'M4 6h16v12H4z M4 10l4-4 M4 14l8-8 M4 18l12-12 M8 18l12-12 M12 18l8-8 M16 18l4-4',
+  object: 'M4 4h16v11l-5 5H4z M20 15h-5v5 M8 9h8 M8 13h5',
+  objNote: 'M4 4h16v11l-5 5H4z M20 15h-5v5',
+  objTask: 'M4 5h16v14H4z M4 9.5h16 M7 7.25h5',
+  objField: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+  objThought: 'M7 15.5a3.5 3.5 0 0 1-1-6.8A4 4 0 0 1 12 5.6a4 4 0 0 1 6.4 2.6A3.5 3.5 0 0 1 17.5 15.5z M6.3 18.6a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0z M3.8 21a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0-1.6 0z',
+  objSpeech: 'M6 4h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7l-5 4 1-4H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
