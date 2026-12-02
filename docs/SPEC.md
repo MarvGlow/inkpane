@@ -97,6 +97,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   wird nicht gespeichert und ist kein Schritt für Rückgängig; im Präsentationsfenster an
   derselben Stelle der Seite sichtbar (auch im Modus „Ausschnitt“ und auf der eingefrorenen
   Seite). Farbe Rot, Grün oder Magenta (Einstellungen)
+- **Form** (Taste G) und **Formerkennung**: siehe 3.12
 - **Zoom:** Zwei-Finger-Zoom in der Bedienansicht; im Präsentationsfenster über den
   Einpassmodus „Ausschnitt“ (siehe 3.2)
 - **Seitentaste des Stifts:** belegbar in den Einstellungen – Radierer (Standard),
@@ -138,7 +139,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 - **Seite duplizieren:** gleiche Maße, Inhalt und Zeichnungen, direkt hinter der aktuellen Seite
 - **Leere Seite einfügen:** übernimmt Format und Ausrichtung der aktuellen Seite
   (z. B. A4 hochkant, 16:9-Folie), direkt dahinter; Hintergrund weiß, kariert (5 mm) oder
-  liniert (8 mm), Muster in hellem Blaugrau
+  liniert (8 mm), Muster in hellem Blaugrau; dazu die Vorlagen aus 3.12 (Lineaturen,
+  Millimeterpapier, Koordinatensysteme)
 - Seiten löschen und verschieben über die Miniaturen: **Ziehen** verschiebt (Stift und Maus
   sofort, Finger nach langem Drücken), **Rechtsklick bzw. langes Drücken** (Stift oder Finger)
   öffnet das Seitenmenü (Duplizieren, leere Seite, nach vorne/hinten, löschen). Dasselbe Menü
@@ -187,10 +189,10 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 
 - Dialog „Einstellungen“ (Zahnrad rechts oben, F1): Design (Wie Windows / Hell / Dunkel),
   Seiten (Hell / Dunkel / Wie Design), Lage der Zeichenleiste, Rückgängig-Schritte (10–50),
-  Seitentaste, Laserfarbe, „Mit Finger zeichnen“, Vorschau der Präsentation und eine Übersicht
-  der Tastenkürzel; lokal gemerkt
-- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, R Radierer, L Laserpointer,
-  H Hand; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
+  Seitentaste, Laserfarbe, „Mit Finger zeichnen“, Formerkennung (ein/aus), Vorschau der
+  Präsentation und eine Übersicht der Tastenkürzel; lokal gemerkt
+- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, G Form, R Radierer, L Laserpointer,
+  H Hand; Umschalt beim Aufziehen einer Form rastet ein; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
   F5 Präsentieren; F Einfrieren/Freigeben; B, „.“ Schwarzbild; W Weißbild; A Einpassen wechseln; F1 Übersicht.
   Einbuchstabige Kürzel wirken nicht in Eingabefeldern
 
@@ -250,26 +252,59 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Das Präsentationsfenster hat eine eigene Wahl im Popover (Normal/Dunkel, Standard: Normal).
   Gespeichert wird immer das normale Erscheinungsbild
 
-### 3.12 Formen, Auswahl, Vorlagen und Objekte (Etappe 9)
+### 3.12 Formen, Auswahl, Vorlagen und Objekte (Etappen 9–12)
 
-- **Formen:** Linie, Pfeil, Rechteck, Ellipse/Kreis, Dreieck. Zwei Wege: eigenes Werkzeug
-  „Form“ (aufziehen) und **Formerkennung** – Stift am Ende eines Strichs kurz stillhalten
-  (ca. 0,5 s), dann wird der Strich zur erkannten Form (gerade Linie, Kreis, Rechteck …).
-  Umschalt bzw. Seitentaste beim Aufziehen: Kreis statt Ellipse, Quadrat, 15°-Schritte.
-  Formen haben Farbe und Stärke des aktuellen Stifts, optional eine Füllung
-- **Lasso-Auswahl:** eigenes Werkzeug; markierte Striche, Formen und Objekte lassen sich
-  verschieben, vergrößern/verkleinern, löschen, duplizieren und umfärben. Jede Aktion ist ein
-  Schritt für Rückgängig
-- **Vorlagen für leere Seiten** (ergänzt 3.7): Lineatur (Klasse 1–2 mit Hilfslinien,
-  Klasse 3–4), Millimeterpapier, Koordinatensystem nur positiv (I. Quadrant) und mit positiven
-  und negativen Achsen (vier Quadranten), jeweils mit Achsen, Pfeilen und Skalenstrichen
-- **Standardobjekte** zum Einfügen auf jeder Seite: Notizzettel, Aufgabe-Zettel (mit Kopf
-  „Aufgabe“), Schreibfeld (umrandete Fläche zum Hineinschreiben), Gedankenblase, Sprechblase.
-  Schlicht und farblich abgestimmt; mit dem Lasso verschieb- und skalierbar; der Stift schreibt
-  darauf. Ein Objekt kann auch als Abdeckung dienen (vorschieben, später entfernen)
-- Formen und Objekte werden wie Striche als PDF-Anmerkungen mit Erscheinungsbild gespeichert und
-  in den eingebetteten Inkpane-Daten bearbeitbar gehalten (Datenformat Version 2; ältere Kopien
+Datenmodell siehe `decisions/004-objekte.md`. Aufgeteilt in vier Etappen (02.12.2026), damit
+jede für sich auf dem Surface geprüft werden kann.
+
+**Etappe 9 – Formen und Vorlagen (umgesetzt in 0.10.0)**
+
+- **Formen:** Linie, Pfeil, Rechteck, Ellipse/Kreis, Dreieck. Zwei Wege:
+  - Werkzeug **„Form“** (Taste G): Form in der Zeichenleiste wählen und auf der Seite
+    aufziehen. Umschalt bzw. Seitentaste (während des Aufziehens gedrückt): Kreis statt
+    Ellipse, Quadrat, gleichseitiges Dreieck, Linie und Pfeil in 15°-Schritten. Ein Antippen
+    ohne Ziehen erzeugt keine Form
+  - **Formerkennung:** Stift am Ende eines Strichs ca. 0,5 s stillhalten, dann wird der Strich
+    zur erkannten Form: gerade Linie, Ellipse bzw. Kreis (fast runde Ellipsen werden Kreise),
+    Rechteck (auch gedreht), Dreieck. Fast waagerechte/senkrechte Linien und Rechtecke werden
+    ausgerichtet. Kleine Striche (Buchstabengröße, unter ca. 6 mm bzw. Linien unter 8 mm)
+    bleiben Schrift. Gilt für Stift und Textmarker; in den Einstellungen abschaltbar
+- Formen haben Farbe und Stärke des Stifts (gleichbleibende Breite, scharfe Ecken). Geschlossene
+  Formen des Werkzeugs „Form“ können **gefüllt** sein (Strichfarbe, 25 % deckend; Knopf
+  „Füllung“). Der Radierer entfernt gefüllte Formen auch beim Berühren der Fläche; teilweise
+  radiert werden sie zu gewöhnlichen Strichen ohne Füllung
+- **Vorlagen für leere Seiten** (ergänzt 3.7): Lineatur Kl. 1–2 (Ober-, Mittel-, Grund- und
+  Unterlinie je 4 mm, Grundlinie kräftiger, 6 mm Abstand zwischen den Zeilen), Lineatur
+  Kl. 3–4 (Grundlinien alle 10 mm mit feiner Mittellinie 4 mm darüber), Millimeterpapier
+  (1 mm fein, 5 mm mittel, 1 cm kräftig), Koordinatensystem I. Quadrant und vier Quadranten auf
+  feinem 5-mm-Gitter, jeweils mit dunklen Achsen, Pfeilspitzen und Skalenstrichen alle 1 cm
+  (ohne Zahlen)
+- Formen werden wie Striche als PDF-Anmerkungen mit Erscheinungsbild gespeichert und in den
+  eingebetteten Inkpane-Daten bearbeitbar gehalten (Datenformat Version 2; Kopien mit Version 1
   lassen sich weiter öffnen)
+
+**Etappe 10 – Lasso-Auswahl (geplant)**
+
+- Eigenes Werkzeug; markierte Striche, Formen und Objekte lassen sich verschieben,
+  vergrößern/verkleinern, löschen, duplizieren und umfärben. Jede Aktion ist ein Schritt für
+  Rückgängig
+
+**Etappe 11 – Standardobjekte (geplant)**
+
+- Zum Einfügen auf jeder Seite: Notizzettel, Aufgabe-Zettel (mit Kopf „Aufgabe“), Schreibfeld
+  (umrandete Fläche zum Hineinschreiben), Gedankenblase, Sprechblase. Schlicht und farblich
+  abgestimmt; mit dem Lasso verschieb- und skalierbar; der Stift schreibt darauf (Handschrift,
+  kein getippter Text). Ein Objekt kann auch als Abdeckung dienen (vorschieben, später
+  entfernen). Datenformat Version 3 (Objekte als eigene Elementart, siehe 004)
+
+**Etappe 12 – Bilder aus der Zwischenablage (geplant)**
+
+- Strg+V bzw. „Einfügen“ fügt ein Bild aus der Zwischenablage auf der aktuellen Seite ein
+  (verkleinert auf eine sinnvolle Auflösung); mit dem Lasso verschieb- und skalierbar; im
+  Präsentationsfenster sichtbar, beim Speichern als Bild im PDF
+
+**Optional (nicht geplant): Textfelder** – getippter Text (Bildschirmtastatur) in Objekten
+oder als eigenes Textfeld; nur bei Bedarf
 
 ## 4. Nicht-funktionale Anforderungen
 
@@ -292,7 +327,11 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 | 6 | Extras | Laserpointer, Präsentations-Zoom, Einstellungen, Tastenkürzel |
 | 7 | Feinschliff | Leistung bei großen PDFs, Design, Installation über „Öffnen mit“ |
 | 8 | Bedienkomfort | Zuletzt geöffnet, Hinweis auf Kopie, Stift-Speicherplätze, Präsentationsvorschau, Schwarz-/Weißbild, Lage der Zeichenleiste, dunkle Seitendarstellung |
-| 9 | Formen und Objekte | Formen und Formerkennung, Lasso-Auswahl, weitere Vorlagen, Standardobjekte |
+| 9 | Formen und Vorlagen | Form-Werkzeug, Formerkennung, Füllung, Lineaturen, Millimeterpapier, Koordinatensysteme, Datenformat 2 |
+| 10 | Lasso-Auswahl | Auswählen, verschieben, skalieren, löschen, duplizieren, umfärben |
+| 11 | Standardobjekte | Notizzettel, Aufgabe, Schreibfeld, Gedanken- und Sprechblase; Objekte im Datenmodell |
+| 12 | Bilder | Bilder aus der Zwischenablage einfügen |
+| – | Textfelder (optional) | Getippter Text, nur bei Bedarf |
 
 Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
 
@@ -309,7 +348,9 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
   umstellbar
 - ~~Seiten zwischen zwei geöffneten PDFs kopieren?~~ Entschieden (01.12.2026): nicht nötig,
   nicht geplant
-- Standardobjekte: Reicht Handschrift auf den Objekten, oder wird auch getippter Text gebraucht
-  (Bildschirmtastatur)? Klären zu Beginn von Etappe 9
-- Etappe 9 ändert das Datenmodell (Objekte neben Strichen): dazu zu Beginn eine
-  Entscheidungsnotiz `decisions/004-objekte.md`
+- ~~Standardobjekte: Handschrift oder getippter Text?~~ Entschieden (02.12.2026): Handschrift
+  reicht; Textfelder sind als optionales Vorhaben vermerkt (siehe 3.12)
+- ~~Datenmodell für Objekte neben Strichen?~~ Entschieden (02.12.2026), siehe
+  `decisions/004-objekte.md`: Formen sind Striche mit Formangabe, Objekte und Bilder werden eine
+  eigene Elementart
+- ~~Bilder aus der Zwischenablage?~~ Aufgenommen (02.12.2026) als Etappe 12

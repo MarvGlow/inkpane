@@ -1,13 +1,16 @@
-import { createStroke, DEFAULT_SPREAD, POINT_STRIDE, type Stroke } from '../ink/stroke';
+import { createStroke, DEFAULT_SPREAD, isClosedShape, POINT_STRIDE, SHAPE_KINDS, type ShapeInfo, type ShapeKind, type Stroke } from '../ink/stroke';
 
 /**
  * Strichdaten, wie Inkpane sie in die gespeicherte Kopie einbettet und lokal zwischenspeichert.
  * Koordinaten wie im Strichmodell: PDF-Punkte relativ zur linken oberen Ecke der angezeigten
  * Seite. So bleiben sie beim Wiederöffnen unverändert bearbeitbar.
+ *
+ * Version 2 (Etappe 9, siehe decisions/004-objekte.md): Striche können eine Form sein
+ * (`shape`). Version 1 wird weiter gelesen; geschrieben wird immer Version 2.
  */
 export interface InkData {
   format: 'inkpane-ink';
-  version: 1;
+  version: typeof INK_DATA_VERSION;
   /** Seitenzahl des Dokuments beim Speichern (zur Plausibilitätsprüfung) */
   pageCount: number;
   pages: InkDataPage[];
@@ -26,7 +29,12 @@ export interface InkDataStroke {
   spread: number;
   z: number;
   points: number[];
+  /** nur bei Formen (ab Version 2) */
+  shape?: ShapeInfo;
 }
+
+/** Version des Datenformats, die geschrieben wird */
+export const INK_DATA_VERSION = 2;
 
 /** Name des eingebetteten Anhangs in der Kopie */
 export const INK_ATTACHMENT_NAME = 'inkpane-strokes.json';
@@ -51,10 +59,11 @@ export function serializeInk(pageCount: number, pages: ReadonlyMap<number, reado
         spread: s.spread,
         z: s.z,
         points: s.points.map((v, i) => (i % POINT_STRIDE === 2 ? Math.round(v * 1000) / 1000 : round(v))),
+        ...(s.shape ? { shape: { kind: s.shape.kind, fill: s.shape.fill } } : {}),
       })),
     });
   }
-  return { format: 'inkpane-ink', version: 1, pageCount, pages: out };
+  return { format: 'inkpane-ink', version: INK_DATA_VERSION, pageCount, pages: out };
 }
 
 export function encodeInk(data: InkData): Uint8Array {
@@ -73,7 +82,7 @@ export function parseInk(input: string | Uint8Array): Map<number, Stroke[]> | nu
   } catch {
     return null;
   }
-  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || raw.version !== 1 || !Array.isArray(raw.pages)) return null;
+  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || (raw.version !== 1 && raw.version !== 2) || !Array.isArray(raw.pages)) return null;
 
   const pages = new Map<number, Stroke[]>();
   for (const entry of raw.pages) {
@@ -104,7 +113,15 @@ function parseStroke(value: unknown): { stroke: Stroke; z: number } | null {
   if (!points.every(isFiniteNumber)) return null;
   const stroke = createStroke(tool, color.toLowerCase(), width, isFiniteNumber(spread) ? Math.min(1, Math.max(0, spread)) : DEFAULT_SPREAD);
   stroke.points = points.map((v, i) => (i % POINT_STRIDE === 2 ? Math.min(1, Math.max(0, v)) : v));
+  const shape = parseShape(value.shape);
+  if (shape) stroke.shape = shape;
   return { stroke, z: isFiniteNumber(z) ? z : 0 };
+}
+
+function parseShape(value: unknown): ShapeInfo | null {
+  if (!isRecord(value) || !SHAPE_KINDS.includes(value.kind as ShapeKind)) return null;
+  const kind = value.kind as ShapeKind;
+  return { kind, fill: value.fill === true && isClosedShape(kind) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

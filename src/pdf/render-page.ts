@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { PATTERN_COLOR, PATTERN_WIDTH, patternLines, type PageSource } from './page-source';
+import { PATTERN_STYLES, PATTERN_WEIGHTS, PATTERN_WIDTH, patternLines, type PageSource, type PatternLine, type PatternWeight } from './page-source';
 
 /**
  * Obergrenze für die Pixelzahl eines Seiten-Canvas (16 MP ≈ 64 MB). Bei sehr hohem Zoom wird
@@ -96,8 +96,8 @@ export function snapLine(position: number, lineWidth: number): number {
 }
 
 /** Linienbreite der Muster in ganzen Geräte-Pixeln */
-export function patternLineWidth(scale: number): number {
-  return Math.max(1, Math.round(PATTERN_WIDTH * scale));
+export function patternLineWidth(scale: number, width = PATTERN_WIDTH): number {
+  return Math.max(1, Math.round(width * scale));
 }
 
 /**
@@ -108,9 +108,18 @@ function drawBlank(ctx: CanvasRenderingContext2D, source: BlankSource, scale: nu
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const lines = patternLines(source.width, source.height, source.background);
-  if (lines.length === 0) return;
-  const [r, g, b] = PATTERN_COLOR.map((c) => Math.round(c * 255));
-  const width = patternLineWidth(scale);
+  // Nach Gewicht gruppiert: feine Linien zuerst, Achsen obenauf
+  for (const weight of PATTERN_WEIGHTS) {
+    const group = lines.filter((l) => (l.weight ?? 'normal') === weight);
+    if (group.length > 0) drawPatternLines(ctx, group, weight, scale, left, top);
+  }
+}
+
+function drawPatternLines(ctx: CanvasRenderingContext2D, lines: readonly PatternLine[], weight: PatternWeight, scale: number, left: number, top: number): void {
+  const style = PATTERN_STYLES[weight];
+  const [r, g, b] = style.color.map((c) => Math.round(c * 255));
+  const width = patternLineWidth(scale, style.width);
+  ctx.lineCap = weight === 'axis' ? 'round' : 'butt';
   ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
   ctx.lineWidth = width;
   ctx.beginPath();

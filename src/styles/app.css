@@ -952,7 +952,8 @@ body {
 }
 
 .viewer[data-tool='pen'] .page,
-.viewer[data-tool='highlighter'] .page {
+.viewer[data-tool='highlighter'] .page,
+.viewer[data-tool='shape'] .page {
   cursor: crosshair;
 }
 
@@ -1625,7 +1626,20 @@ body {
 
 .blank-options {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* Segmente der Vorlagen in zwei Spalten: Trennlinien wie in einer Tabelle */
+.blank-options .segment + .segment {
+  border-left: 0;
+}
+
+.blank-options .segment:nth-child(even) {
+  border-left: 1px solid var(--border);
+}
+
+.blank-options .segment:nth-child(n + 3) {
+  border-top: 1px solid var(--border);
 }
 
 .blank-options .segment {

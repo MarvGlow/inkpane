@@ -1,6 +1,15 @@
-import type { StrokeTool } from './stroke';
+import { SHAPE_KINDS, type ShapeKind, type StrokeTool } from './stroke';
 
-export type Tool = 'hand' | StrokeTool | 'eraser' | 'laser';
+export type Tool = 'hand' | StrokeTool | 'shape' | 'eraser' | 'laser';
+
+/** Formen in der Reihenfolge der Zeichenleiste */
+export const SHAPE_CHOICES: readonly { kind: ShapeKind; label: string }[] = [
+  { kind: 'line', label: 'Linie' },
+  { kind: 'arrow', label: 'Pfeil' },
+  { kind: 'rect', label: 'Rechteck' },
+  { kind: 'ellipse', label: 'Ellipse' },
+  { kind: 'triangle', label: 'Dreieck' },
+];
 
 export interface ColorChoice {
   value: string;
@@ -70,6 +79,9 @@ export interface ToolSettings {
   customColor: string;
   /** Stift-Speicherplätze in der Zeichenleiste (immer `PRESET_COUNT` Stück) */
   presets: PenPreset[];
+  /** Werkzeug „Form“: welche Form aufgezogen wird und ob geschlossene Formen gefüllt sind */
+  shapeKind: ShapeKind;
+  shapeFill: boolean;
 }
 
 /** Ein Stift-Speicherplatz: Werkzeug, Farbe, Stärke (PDF-Punkte) und Druckstufe */
@@ -100,6 +112,8 @@ export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   pressure: 'medium',
   customColor: '#7c3aed',
   presets: DEFAULT_PRESETS.map((p) => ({ ...p })),
+  shapeKind: 'line',
+  shapeFill: false,
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -116,7 +130,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     Array.isArray(v) && v.length === QUICK_SIZE_COUNT && v.every((n) => choices.includes(n as number))
       ? [...(v as number[])]
       : [...fallback];
-  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'eraser', 'laser'];
+  const tools: Tool[] = ['hand', 'pen', 'highlighter', 'shape', 'eraser', 'laser'];
   return {
     tool: tools.includes(r.tool as Tool) ? (r.tool as Tool) : d.tool,
     penColor: color(r.penColor, d.penColor),
@@ -128,6 +142,8 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     eraserMode: r.eraserMode === 'partial' ? 'partial' : 'stroke',
     pressure: PRESSURE_LEVELS.some((l) => l.level === r.pressure) ? (r.pressure as PressureLevel) : d.pressure,
     customColor: color(r.customColor, d.customColor),
+    shapeKind: SHAPE_KINDS.includes(r.shapeKind as ShapeKind) ? (r.shapeKind as ShapeKind) : d.shapeKind,
+    shapeFill: r.shapeFill === true,
     presets: Array.from({ length: PRESET_COUNT }, (_, i) => parsePreset(Array.isArray(r.presets) ? r.presets[i] : undefined) ?? { ...DEFAULT_PRESETS[i]! }),
   };
 }

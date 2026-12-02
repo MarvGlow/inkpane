@@ -21,7 +21,17 @@ import {
   type EraserMode,
   type Tool,
   type ToolSettings,
+  SHAPE_CHOICES,
 } from '../ink/tools';
+import { isClosedShape, type ShapeKind } from '../ink/stroke';
+
+const SHAPE_ICONS: Record<ShapeKind, IconName> = {
+  line: 'shapeLine',
+  arrow: 'shapeArrow',
+  rect: 'shapeRect',
+  ellipse: 'shapeEllipse',
+  triangle: 'shapeTriangle',
+};
 
 export interface InkControlHandlers {
   undo(): void;
@@ -32,6 +42,7 @@ const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'hand', icon: 'hand', label: 'Ansehen und verschieben, nicht zeichnen (H)' },
   { tool: 'pen', icon: 'pen', label: 'Stift (S)' },
   { tool: 'highlighter', icon: 'highlighter', label: 'Textmarker (T)' },
+  { tool: 'shape', icon: 'shape', label: 'Form (G): aufziehen; Umschalt bzw. Seitentaste rastet ein (Kreis, Quadrat, 15°)' },
   { tool: 'eraser', icon: 'eraser', label: 'Radierer (R)' },
   { tool: 'laser', icon: 'laser', label: 'Laserpointer (L) – auch beim Schweben des Stifts' },
 ];
@@ -86,6 +97,9 @@ export class InkControls {
   private readonly eraserGroup: HTMLDivElement;
   private readonly eraserButtons = new Map<EraserMode, HTMLButtonElement>();
   private readonly presetButtons: HTMLButtonElement[];
+  private readonly shapeGroup: HTMLDivElement;
+  private readonly shapeButtons = new Map<ShapeKind, HTMLButtonElement>();
+  private readonly fillButton: HTMLButtonElement;
   private position: InkbarPosition = 'top';
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
@@ -147,6 +161,17 @@ export class InkControls {
       this.eraserGroup.append(button);
     }
 
+    // Werkzeug „Form“: welche Form, Füllung ein/aus (Farbe und Stärke wie der Stift)
+    this.shapeGroup = h('div', { class: 'control-group shape-group', role: 'group', 'aria-label': 'Form' });
+    for (const choice of SHAPE_CHOICES) {
+      const button = h('button', { type: 'button', class: 'icon-btn', title: choice.label, 'aria-label': choice.label }, icon(SHAPE_ICONS[choice.kind]));
+      button.addEventListener('click', () => tools.update({ shapeKind: choice.kind }));
+      this.shapeButtons.set(choice.kind, button);
+      this.shapeGroup.append(button);
+    }
+    this.fillButton = this.iconButton('fill', 'Füllung (Rechteck, Ellipse, Dreieck)', () => tools.update({ shapeFill: !this.tools.settings.shapeFill }));
+    this.shapeGroup.append(this.fillButton);
+
     this.undoButton = this.iconButton('undo', 'Rückgängig (Strg+Z)', handlers.undo);
     this.redoButton = this.iconButton('redo', 'Wiederholen (Strg+Y)', handlers.redo);
 
@@ -157,6 +182,7 @@ export class InkControls {
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
       presetGroup,
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
+      this.shapeGroup,
       this.penSwatches,
       this.highlighterSwatches,
       this.sizeGroup,
@@ -222,8 +248,13 @@ export class InkControls {
   private render(settings: ToolSettings): void {
     this.renderPresets(settings);
     for (const [tool, button] of this.toolButtons) button.setAttribute('aria-pressed', String(tool === settings.tool));
-    const drawTool = settings.tool === 'pen' || settings.tool === 'highlighter' ? settings.tool : null;
-    this.penSwatches.hidden = settings.tool !== 'pen';
+    // Die Form zeichnet mit Farbe und Stärke des Stifts
+    const drawTool = settings.tool === 'highlighter' ? 'highlighter' : settings.tool === 'pen' || settings.tool === 'shape' ? 'pen' : null;
+    this.penSwatches.hidden = drawTool !== 'pen';
+    this.shapeGroup.hidden = settings.tool !== 'shape';
+    for (const [kind, button] of this.shapeButtons) button.setAttribute('aria-pressed', String(kind === settings.shapeKind));
+    this.fillButton.setAttribute('aria-pressed', String(settings.shapeFill));
+    this.fillButton.disabled = !isClosedShape(settings.shapeKind);
     this.highlighterSwatches.hidden = settings.tool !== 'highlighter';
     this.sizeGroup.hidden = !drawTool;
     this.eraserGroup.hidden = settings.tool !== 'eraser';
@@ -246,7 +277,7 @@ export class InkControls {
         const size = sizes[index] ?? 1;
         const isCurrent = index === current;
         button.setAttribute('aria-pressed', String(isCurrent));
-        const label = `Stärke ${formatSize(size)}${isCurrent ? (drawTool === 'pen' ? ' – nochmal tippen: Stärke und Druck ändern' : ' – nochmal tippen zum Ändern') : ''}`;
+        const label = `Stärke ${formatSize(size)}${isCurrent ? (settings.tool === 'pen' ? ' – nochmal tippen: Stärke und Druck ändern' : ' – nochmal tippen zum Ändern') : ''}`;
         button.title = label;
         button.setAttribute('aria-label', label);
         const dot = button.firstElementChild as HTMLElement;
@@ -308,7 +339,7 @@ export class InkControls {
       grid,
       h('p', { class: 'popover-hint' }, 'pt = Punkt auf der Seite (≈ 0,35 mm), unabhängig vom Zoom'),
     );
-    if (!highlighter) popover.append(...this.pressureSection());
+    if (settings.tool === 'pen') popover.append(...this.pressureSection());
     document.body.append(popover);
     const place = placeBesideAnchor(
       anchor.getBoundingClientRect(),

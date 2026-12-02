@@ -37,7 +37,9 @@ let nextPageId = 1;
 
 /** Kopie eines Strichs mit neuer ID (Seite duplizieren); die Zeichenreihenfolge bleibt. */
 function cloneStroke(stroke: Stroke): Stroke {
-  return { ...createStroke(stroke.tool, stroke.color, stroke.width, stroke.spread), z: stroke.z, points: [...stroke.points] };
+  const copy: Stroke = { ...createStroke(stroke.tool, stroke.color, stroke.width, stroke.spread), z: stroke.z, points: [...stroke.points] };
+  if (stroke.shape) copy.shape = { ...stroke.shape };
+  return copy;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { POINT_STRIDE, widthAt, type Stroke } from './stroke';
+import { POINT_STRIDE, SHAPE_FILL_OPACITY, widthAt, type Stroke } from './stroke';
 
 /** Ein Punkt der geglätteten Mittellinie in Geräte-Pixeln; `r` = halbe Strichbreite */
 export interface RenderPoint {
@@ -28,6 +28,14 @@ export const MAX_SMOOTH_SHIFT_PT = 0.4;
 export function renderPoints(stroke: Stroke, scale: number): RenderPoint[] {
   const pts = stroke.points;
   const n = pts.length / POINT_STRIDE;
+  if (stroke.shape) {
+    // Formen: Ecken und Stützpunkte genau so, wie sie sind (keine Glättung)
+    const out: RenderPoint[] = [];
+    for (let i = 0; i < n; i++) {
+      out.push({ x: pts[i * POINT_STRIDE]! * scale, y: pts[i * POINT_STRIDE + 1]! * scale, r: Math.max(MIN_RADIUS_PX, (stroke.width * scale) / 2) });
+    }
+    return out;
+  }
   const xs = new Float64Array(n);
   const ys = new Float64Array(n);
   const rs = new Float64Array(n);
@@ -180,6 +188,18 @@ export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, scale:
   const points = renderPoints(stroke, scale);
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
+
+  if (stroke.shape?.fill && points.length > 2) {
+    // Fläche unter der Kontur, halbtransparent in der Strichfarbe
+    ctx.save();
+    ctx.globalAlpha *= SHAPE_FILL_OPACITY;
+    ctx.beginPath();
+    ctx.moveTo(points[0]!.x, points[0]!.y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i]!.x, points[i]!.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
 
   const constantWidth = stroke.tool === 'highlighter' || stroke.spread === 0;
   if (constantWidth && points.length > 1) {

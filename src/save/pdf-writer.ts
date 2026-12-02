@@ -3,6 +3,7 @@ import {
   PDFPage,
   PDFPageLeaf,
   rgb,
+  LineCapStyle,
   PDFBool,
   PDFDict,
   PDFDocument,
@@ -16,8 +17,8 @@ import {
 } from 'pdf-lib';
 import { strokeToAnnotation, type Matrix } from './appearance';
 import { INK_ATTACHMENT_NAME } from './ink-data';
-import type { Stroke } from '../ink/stroke';
-import { PATTERN_COLOR, PATTERN_WIDTH, isIdentityPlan, patternLines, type PageSource } from '../pdf/page-source';
+import { SHAPE_FILL_OPACITY, type Stroke } from '../ink/stroke';
+import { PATTERN_STYLES, isIdentityPlan, patternLines, type PageSource } from '../pdf/page-source';
 
 /**
  * Schreibt und entfernt Inkpane-Anmerkungen mit pdf-lib. Läuft im Save-Worker, damit das
@@ -162,17 +163,19 @@ function clonePage(doc: PDFDocument, page: PDFPage): PDFPage {
   return PDFPage.of(node as PDFPageLeaf, ref, doc);
 }
 
-/** Leere Seite, weiß oder mit Muster (kariert, liniert) als Vektorlinien. */
+/** Leere Seite, weiß oder mit Muster (kariert, liniert, Lineatur, Koordinaten …) als Vektorlinien. */
 function createBlankPage(doc: PDFDocument, source: Extract<PageSource, { kind: 'blank' }>): PDFPage {
   const page = PDFPage.create(doc);
   page.setSize(source.width, source.height);
-  const [r, g, b] = PATTERN_COLOR;
   for (const line of patternLines(source.width, source.height, source.background)) {
+    const style = PATTERN_STYLES[line.weight ?? 'normal'];
+    const [r, g, b] = style.color;
     page.drawLine({
       start: { x: line.x1, y: source.height - line.y1 },
       end: { x: line.x2, y: source.height - line.y2 },
-      thickness: PATTERN_WIDTH,
+      thickness: style.width,
       color: rgb(r, g, b),
+      lineCap: line.weight === 'axis' ? LineCapStyle.Round : undefined,
     });
   }
   return page;
@@ -212,9 +215,10 @@ function createInkAnnotation(context: PDFContext, pageRef: PDFRef, stroke: Strok
   const data = strokeToAnnotation(stroke, toPdf);
   if (!data) return null;
   const highlighter = data.tool === 'highlighter';
-  const resources = highlighter
-    ? context.obj({ ExtGState: { GS0: { Type: 'ExtGState', BM: 'Multiply', ca: 0.4, CA: 0.4 } } })
-    : context.obj({});
+  const states: Record<string, unknown> = {};
+  if (highlighter) states.GS0 = { Type: 'ExtGState', BM: 'Multiply', ca: 0.4, CA: 0.4 };
+  if (data.fill) states.GS1 = { Type: 'ExtGState', ca: SHAPE_FILL_OPACITY };
+  const resources = Object.keys(states).length > 0 ? context.obj({ ExtGState: states } as never) : context.obj({});
   const appearance = context.flateStream(data.content, {
     Type: 'XObject',
     Subtype: 'Form',

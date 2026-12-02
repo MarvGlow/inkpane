@@ -4,7 +4,7 @@
  * Präsentationsfenster und Save-Worker dieselbe Beschreibung nutzen.
  */
 
-export type BlankBackground = 'plain' | 'grid' | 'lined';
+export type BlankBackground = 'plain' | 'grid' | 'lined' | 'school12' | 'school34' | 'mm' | 'coord1' | 'coord4';
 
 export type PageSource =
   | { kind: 'pdf'; /** 0-basiert, Seite im geöffneten PDF */ index: number }
@@ -20,6 +20,11 @@ export const BLANK_BACKGROUNDS: readonly { value: BlankBackground; label: string
   { value: 'plain', label: 'Weiß' },
   { value: 'grid', label: 'Kariert' },
   { value: 'lined', label: 'Liniert' },
+  { value: 'school12', label: 'Lineatur Kl. 1–2' },
+  { value: 'school34', label: 'Lineatur Kl. 3–4' },
+  { value: 'mm', label: 'Millimeterpapier' },
+  { value: 'coord1', label: 'Koordinaten I' },
+  { value: 'coord4', label: 'Koordinaten ±' },
 ];
 
 /** Gleiche Darstellung ⇒ gleicher Schlüssel (für Render-Caches). */
@@ -44,16 +49,48 @@ export const PATTERN_COLOR: readonly [number, number, number] = [0.72, 0.78, 0.8
 /** Linienbreite der Muster in PDF-Punkten */
 export const PATTERN_WIDTH = 0.5;
 
+/**
+ * Gewicht einer Musterlinie: fein (Hilfslinien, Millimeter), normal, kräftig (Grundlinie,
+ * Zentimeter) und Achse (Koordinatensystem, dunkler).
+ */
+export type PatternWeight = 'fine' | 'normal' | 'strong' | 'axis';
+
+/** Breite (PDF-Punkte) und Farbe (0–1) je Gewicht */
+export const PATTERN_STYLES: Readonly<Record<PatternWeight, { width: number; color: readonly [number, number, number] }>> = {
+  fine: { width: 0.3, color: [0.8, 0.85, 0.91] },
+  normal: { width: PATTERN_WIDTH, color: PATTERN_COLOR },
+  strong: { width: 0.8, color: [0.6, 0.67, 0.77] },
+  axis: { width: 1, color: [0.22, 0.25, 0.3] },
+};
+
+/** Gewichte in Zeichenreihenfolge (Achsen obenauf) */
+export const PATTERN_WEIGHTS: readonly PatternWeight[] = ['fine', 'normal', 'strong', 'axis'];
+
 export interface PatternLine {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
+  /** fehlt = normal */
+  weight?: PatternWeight;
 }
+
+/** Lineatur Klasse 1–2: Ober-, Mittel-, Grund- und Unterlinie je 4 mm, 6 mm Abstand zum nächsten System */
+const SCHOOL12_BAND = 4 * MM;
+const SCHOOL12_GAP = 6 * MM;
+/** Lineatur Klasse 3–4: Grundlinien alle 10 mm, feine Mittellinie 4 mm darüber */
+const SCHOOL34_STEP = 10 * MM;
+const SCHOOL34_BAND = 4 * MM;
+/** Koordinatensystem: Skalenstrich alle 1 cm, 2 mm lang; Pfeilspitze 3 mm lang */
+const TICK_STEP = 10 * MM;
+const TICK_HALF = 1 * MM;
+const ARROW_LENGTH = 3 * MM;
+const ARROW_HALF_WIDTH = 1.3 * MM;
 
 /**
  * Linien des Hintergrundmusters in PDF-Punkten, Ursprung oben links (wie das Strichmodell).
  * Kariert: Gitter mit 5 mm, mittig, mit Rand. Liniert: waagerechte Linien alle 8 mm.
+ * Lineaturen, Millimeterpapier und Koordinatensysteme siehe SPEC 3.12.
  * Die Größe der Seite bestimmt die Anzahl der Linien; bei sehr kleinen Seiten gibt es keine.
  */
 export function patternLines(width: number, height: number, background: BlankBackground): PatternLine[] {
@@ -63,22 +100,101 @@ export function patternLines(width: number, height: number, background: BlankBac
   const left = margin;
   const right = width - margin;
   if (right - left <= 0) return lines;
-
-  if (background === 'grid') {
-    const cols = Math.floor((right - left) / GRID_STEP);
-    const rows = Math.floor((height - 2 * margin) / GRID_STEP);
-    if (cols < 1 || rows < 1) return lines;
-    const x0 = (width - cols * GRID_STEP) / 2;
-    const y0 = (height - rows * GRID_STEP) / 2;
-    const x1 = x0 + cols * GRID_STEP;
-    const y1 = y0 + rows * GRID_STEP;
-    for (let c = 0; c <= cols; c++) lines.push({ x1: x0 + c * GRID_STEP, y1: y0, x2: x0 + c * GRID_STEP, y2: y1 });
-    for (let r = 0; r <= rows; r++) lines.push({ x1: x0, y1: y0 + r * GRID_STEP, x2: x1, y2: y0 + r * GRID_STEP });
-    return lines;
-  }
-
   const top = Math.min(LINED_TOP, height / 5);
-  for (let y = top; y <= height - margin + 0.01; y += LINE_STEP) lines.push({ x1: left, y1: y, x2: right, y2: y });
+
+  switch (background) {
+    case 'grid': {
+      const frame = gridFrame(width, height, margin, GRID_STEP);
+      if (frame) gridLines(lines, frame, GRID_STEP, () => 'normal');
+      return lines;
+    }
+    case 'mm': {
+      // Ganze Zentimeter, damit kräftige Linien den Rand bilden
+      const frame = gridFrame(width, height, margin, 10 * MM);
+      if (frame) gridLines(lines, { ...frame, cols: frame.cols * 10, rows: frame.rows * 10 }, MM, (i) => (i % 10 === 0 ? 'strong' : i % 5 === 0 ? 'normal' : 'fine'));
+      return lines;
+    }
+    case 'coord1':
+    case 'coord4':
+      return coordinateLines(width, height, margin, background === 'coord4');
+    case 'school12': {
+      const weights: PatternWeight[] = ['fine', 'normal', 'strong', 'fine'];
+      for (let y = top; y + 3 * SCHOOL12_BAND <= height - margin + 0.01; y += 3 * SCHOOL12_BAND + SCHOOL12_GAP) {
+        weights.forEach((weight, k) => lines.push({ x1: left, y1: y + k * SCHOOL12_BAND, x2: right, y2: y + k * SCHOOL12_BAND, weight }));
+      }
+      return lines;
+    }
+    case 'school34':
+      for (let y = top + SCHOOL34_BAND; y <= height - margin + 0.01; y += SCHOOL34_STEP) {
+        lines.push({ x1: left, y1: y - SCHOOL34_BAND, x2: right, y2: y - SCHOOL34_BAND, weight: 'fine' });
+        lines.push({ x1: left, y1: y, x2: right, y2: y, weight: 'normal' });
+      }
+      return lines;
+    case 'lined':
+      for (let y = top; y <= height - margin + 0.01; y += LINE_STEP) lines.push({ x1: left, y1: y, x2: right, y2: y });
+      return lines;
+  }
+}
+
+interface GridFrame {
+  x0: number;
+  y0: number;
+  cols: number;
+  rows: number;
+}
+
+/** Größtes Gitter mit Schrittweite `step` innerhalb des Rands, mittig auf der Seite. */
+function gridFrame(width: number, height: number, margin: number, step: number): GridFrame | null {
+  const cols = Math.floor((width - 2 * margin) / step);
+  const rows = Math.floor((height - 2 * margin) / step);
+  if (cols < 1 || rows < 1) return null;
+  return { x0: (width - cols * step) / 2, y0: (height - rows * step) / 2, cols, rows };
+}
+
+/** Gitterlinien; `weight(i)` bestimmt das Gewicht der i-ten Linie (von links bzw. oben). */
+function gridLines(lines: PatternLine[], f: GridFrame, step: number, weight: (index: number) => PatternWeight): void {
+  const x1 = f.x0 + f.cols * step;
+  const y1 = f.y0 + f.rows * step;
+  for (let c = 0; c <= f.cols; c++) lines.push({ x1: f.x0 + c * step, y1: f.y0, x2: f.x0 + c * step, y2: y1, weight: weight(c) });
+  for (let r = 0; r <= f.rows; r++) lines.push({ x1: f.x0, y1: f.y0 + r * step, x2: x1, y2: f.y0 + r * step, weight: weight(r) });
+}
+
+/**
+ * Koordinatensystem auf feinem 5-mm-Gitter: Achsen mit Pfeilspitzen und Skalenstrichen alle 1 cm.
+ * I. Quadrant: Ursprung 1 cm über bzw. neben der linken unteren Ecke des Gitters. Vier
+ * Quadranten: Ursprung auf einem Zentimeter-Gitterpunkt nahe der Mitte.
+ */
+function coordinateLines(width: number, height: number, margin: number, allQuadrants: boolean): PatternLine[] {
+  const lines: PatternLine[] = [];
+  const frame = gridFrame(width, height, margin, GRID_STEP);
+  if (!frame || frame.cols < 4 || frame.rows < 4) return lines;
+  gridLines(lines, frame, GRID_STEP, () => 'fine');
+  const left = frame.x0;
+  const top = frame.y0;
+  const right = frame.x0 + frame.cols * GRID_STEP;
+  const bottom = frame.y0 + frame.rows * GRID_STEP;
+  const ox = left + (allQuadrants ? Math.round(frame.cols / 4) * 2 : 2) * GRID_STEP;
+  const oy = bottom - (allQuadrants ? Math.round(frame.rows / 4) * 2 : 2) * GRID_STEP;
+  const axisLeft = allQuadrants ? left : ox;
+  const axisBottom = allQuadrants ? bottom : oy;
+  const axis = (x1: number, y1: number, x2: number, y2: number): void => {
+    lines.push({ x1, y1, x2, y2, weight: 'axis' });
+  };
+
+  // x-Achse nach rechts, y-Achse nach oben, je mit Pfeilspitze
+  axis(axisLeft, oy, right, oy);
+  axis(right, oy, right - ARROW_LENGTH, oy - ARROW_HALF_WIDTH);
+  axis(right, oy, right - ARROW_LENGTH, oy + ARROW_HALF_WIDTH);
+  axis(ox, axisBottom, ox, top);
+  axis(ox, top, ox - ARROW_HALF_WIDTH, top + ARROW_LENGTH);
+  axis(ox, top, ox + ARROW_HALF_WIDTH, top + ARROW_LENGTH);
+
+  // Skalenstriche alle 1 cm, nicht am Ursprung und nicht unter den Pfeilspitzen
+  const clear = ARROW_LENGTH + 0.5 * MM;
+  for (let x = ox + TICK_STEP; x <= right - clear; x += TICK_STEP) axis(x, oy - TICK_HALF, x, oy + TICK_HALF);
+  for (let x = ox - TICK_STEP; x >= axisLeft - 0.01; x -= TICK_STEP) axis(x, oy - TICK_HALF, x, oy + TICK_HALF);
+  for (let y = oy - TICK_STEP; y >= top + clear; y -= TICK_STEP) axis(ox - TICK_HALF, y, ox + TICK_HALF, y);
+  for (let y = oy + TICK_STEP; y <= axisBottom + 0.01; y += TICK_STEP) axis(ox - TICK_HALF, y, ox + TICK_HALF, y);
   return lines;
 }
 

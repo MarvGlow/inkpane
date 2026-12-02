@@ -33,6 +33,13 @@ const PATHS = {
   settings: 'M4 7h9 M17 7h3 M15 5v4 M4 12h3 M11 12h9 M9 10v4 M4 17h11 M19 17h1 M17 15v4',
   copy: 'M9 9h11v11H9z M15 9V4H4v11h5',
   paste: 'M8 3h8v3H8z M6 4.5H5V21h14V4.5h-1 M12 10v7 M9 14l3 3 3-3',
+  shape: 'M4 20L11 5 M14 4h6v6h-6z M16.5 20a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7z',
+  shapeLine: 'M5 19L19 5',
+  shapeArrow: 'M5 19L19 5 M11 5h8v8',
+  shapeRect: 'M4 6h16v12H4z',
+  shapeEllipse: 'M3 12a9 6.5 0 1 0 18 0a9 6.5 0 1 0-18 0z',
+  shapeTriangle: 'M12 4.5L21 19.5H3z',
+  fill: 'M4 6h16v12H4z M4 10l4-4 M4 14l8-8 M4 18l12-12 M8 18l12-12 M12 18l8-8 M16 18l4-4',
 } as const;
 
 export type IconName = keyof typeof PATHS;

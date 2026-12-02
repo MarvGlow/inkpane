@@ -140,7 +140,10 @@ PDF.js-Dokument freigegeben.
 
 - Jede angezeigte Seite hat eine **Herkunft** (`PageSource`): eine Seite des geöffneten PDFs
   (`{ kind: 'pdf', index }`, bei Duplikaten mehrfach) oder eine leere Seite
-  (`{ kind: 'blank', width, height, background }` mit `plain` | `grid` | `lined`).
+  (`{ kind: 'blank', width, height, background }` mit `plain` | `grid` | `lined` und seit
+  Etappe 9 `school12` | `school34` | `mm` | `coord1` | `coord4`). `patternLines` liefert die
+  Linien mit Gewicht (`fine`, `normal`, `strong`, `axis`; Breite und Farbe in `PATTERN_STYLES`),
+  Bildschirm und Save-Worker zeichnen daraus dasselbe.
 - `InkDocument` hält die Seitenfolge als Liste von Einträgen `{ id, source, strokes }`. Nach außen
   werden Seiten über ihre **Position** angesprochen (wie bisher); die Striche hängen am Eintrag,
   wandern also beim Einfügen, Löschen und Verschieben mit. Verlaufsschritte merken sich die
@@ -209,6 +212,27 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
 - Teilradieren (`splitStroke`): Strecken in Kreisnähe werden auf ¼ Radius unterteilt; Punkte im
   Kreis (Radius + halbe Strichbreite) fallen weg, die verbleibenden Folgen werden neue Striche;
   einzelne Restpunkte werden verworfen.
+
+### Formen (Etappe 9, `ink/shapes.ts`, siehe `decisions/004-objekte.md`)
+
+- Eine Form ist ein Strich mit `shape: { kind, fill }` (`line`, `arrow`, `rect`, `ellipse`,
+  `triangle`). `points` enthält die Ecken bzw. 72 Stützpunkte der Ellipse, geschlossene Formen
+  enden am Anfangspunkt; Druck 0,5, `spread` 0. `renderPoints` glättet Formen nicht (scharfe
+  Ecken), `drawStroke` und das Erscheinungsbild im PDF zeichnen zuerst die Füllung (25 %), dann
+  die Kontur. `hitsStroke` trifft gefüllte Formen auch in der Fläche; `splitStroke` macht aus
+  Teilstücken gewöhnliche Striche.
+- Werkzeug „Form“ (`PenInput`, Geste `shape`): Bei jeder Bewegung berechnet
+  `dragShapePoints(kind, from, to, constrain)` die Punkte neu (Umschalt bzw. `buttons & 2`
+  rastet ein) und die Live-Ebene zeichnet die Form; beim Loslassen wird sie übernommen, wenn
+  sie mindestens 4 CSS-Pixel groß ist.
+- Formerkennung: Während eines Strichs merkt sich die Geste, wo der Stift verweilt; bewegt er
+  sich 500 ms nicht weiter als 3 CSS-Pixel, prüft `recognizeShape` den Strich. Offene Striche:
+  gerade Linie, wenn die Abweichung von der Sehne höchstens 7 % beträgt. Geschlossene Striche
+  (Enden näher als 30 % der Länge): Ellipse über Schwerpunkt und Hauptachsen (mittlere
+  Abweichung ≤ 9 %), sonst Douglas-Peucker in zwei Hälften mit anschließendem Zusammenfassen
+  kurzer Kanten und gerader Ecken – drei Ecken ergeben ein Dreieck, vier fast rechte Winkel ein
+  Rechteck (Ausrichtung aus dem Mittel der Kantenrichtungen modulo 90°). Danach bleibt der Strich
+  bis zum Loslassen unverändert.
 
 ### Zeichenebenen (`ink/ink-overlay.ts`)
 
@@ -509,10 +533,12 @@ neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Fo
 
 - Anhang `inkpane-strokes.json` im Namensbaum `/Names /EmbeddedFiles` (sortiert eingefügt; bei
   einem Baum mit Unterknoten als eigenes Blatt), Flate-komprimiert, mit Beschreibung.
-- JSON `{ format: 'inkpane-ink', version: 1, pageCount, pages: [{ page, strokes: [{ tool,
-  color, width, spread, z, points }] }] }` in Anzeige-Koordinaten wie im Strichmodell,
-  Koordinaten auf 0,01 pt gerundet. `parseInk` prüft jeden Strich und verwirft Kaputtes; die
-  Striche bekommen neue IDs, die Reihenfolge bleibt.
+- JSON `{ format: 'inkpane-ink', version: 2, pageCount, pages: [{ page, strokes: [{ tool,
+  color, width, spread, z, points, shape? }] }] }` in Anzeige-Koordinaten wie im Strichmodell,
+  Koordinaten auf 0,01 pt gerundet. `shape` (`{ kind, fill }`) gibt es seit Version 2 (Formen,
+  Etappe 9); gelesen werden Version 1 und 2. `parseInk` prüft jeden Strich und verwirft
+  Kaputtes (unbekannte Formen werden gewöhnliche Striche); die Striche bekommen neue IDs, die
+  Reihenfolge bleibt.
 
 ### Wiederöffnen (`PdfDocument.open`)
 

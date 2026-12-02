@@ -6,6 +6,29 @@
 
 export type StrokeTool = 'pen' | 'highlighter';
 
+/** Formen (Etappe 9): Werkzeug „Form“ oder Formerkennung */
+export type ShapeKind = 'line' | 'arrow' | 'rect' | 'ellipse' | 'triangle';
+
+export const SHAPE_KINDS: readonly ShapeKind[] = ['line', 'arrow', 'rect', 'ellipse', 'triangle'];
+
+/**
+ * Ein Strich, der eine Form ist. Die Geometrie steckt wie bei jedem Strich in `points` (Ecken
+ * bzw. Stützpunkte, geschlossene Formen enden wieder am Anfang); sie wird ohne Glättung mit
+ * gleichbleibender Breite gezeichnet. `fill`: Fläche in der Strichfarbe, halbtransparent.
+ */
+export interface ShapeInfo {
+  kind: ShapeKind;
+  fill: boolean;
+}
+
+/** Deckkraft der Füllung einer Form */
+export const SHAPE_FILL_OPACITY = 0.25;
+
+/** Geschlossene Form (Rechteck, Ellipse, Dreieck)? Nur diese können gefüllt sein. */
+export function isClosedShape(kind: ShapeKind): boolean {
+  return kind === 'rect' || kind === 'ellipse' || kind === 'triangle';
+}
+
 export interface Stroke {
   id: number;
   /**
@@ -26,6 +49,8 @@ export interface Stroke {
   spread: number;
   /** Flach gespeichert: x, y, Druck (0–1), x, y, Druck, … */
   points: number[];
+  /** Nur bei Formen (siehe `ShapeInfo`) */
+  shape?: ShapeInfo;
 }
 
 /** Werte pro Punkt in `Stroke.points` */
@@ -137,12 +162,28 @@ export function hitsStroke(stroke: Stroke, x: number, y: number, radius: number)
   if (pts.length === POINT_STRIDE) {
     return Math.hypot(x - pts[0]!, y - pts[1]!) <= radius + widthAt(stroke, pts[2]!) / 2;
   }
+  // Gefüllte Form: auch die Fläche zählt
+  if (stroke.shape?.fill && pointInPolygon(pts, x, y)) return true;
   for (let i = POINT_STRIDE; i < pts.length; i += POINT_STRIDE) {
     const half = widthAt(stroke, Math.max(pts[i - 1]!, pts[i + 2]!)) / 2;
     const d = distanceToSegment(x, y, pts[i - 3]!, pts[i - 2]!, pts[i]!, pts[i + 1]!);
     if (d <= radius + half) return true;
   }
   return false;
+}
+
+/** Liegt (x, y) in dem Vieleck aus den Punkten (Strichformat, gerade-ungerade-Regel)? */
+export function pointInPolygon(pts: readonly number[], x: number, y: number): boolean {
+  let inside = false;
+  const n = pts.length / POINT_STRIDE;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = pts[i * POINT_STRIDE]!;
+    const yi = pts[i * POINT_STRIDE + 1]!;
+    const xj = pts[j * POINT_STRIDE]!;
+    const yj = pts[j * POINT_STRIDE + 1]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 /**

@@ -8,7 +8,8 @@ export const SHORTCUTS: readonly [string, string][] = [
   ['Strg+O', 'PDF öffnen'],
   ['Strg+S', 'Kopie speichern'],
   ['Strg+Z / Strg+Y', 'Rückgängig / Wiederholen'],
-  ['S · T · R · L · H', 'Stift · Textmarker · Radierer · Laserpointer · Hand'],
+  ['S · T · G · R · L · H', 'Stift · Textmarker · Form · Radierer · Laserpointer · Hand'],
+  ['Umschalt (beim Aufziehen)', 'Form einrasten: Kreis, Quadrat, 15°-Schritte (auch Seitentaste)'],
   ['Bild ↑/↓, ← →', 'Blättern (auch Presenter-Fernbedienung)'],
   ['Strg+G', 'Zu Seite springen (Seitenzahl eintippen, Eingabe)'],
   ['Pos1 / Ende', 'Erste / letzte Seite'],
@@ -33,6 +34,7 @@ export class SettingsDialog {
   private readonly dialog: HTMLDialogElement;
   private readonly history: HTMLSelectElement;
   private readonly finger: HTMLInputElement;
+  private readonly shapes: HTMLInputElement;
   private readonly barrelButtons: HTMLButtonElement[];
   private readonly laserButtons: HTMLButtonElement[];
   private readonly themeButtons: HTMLButtonElement[];
@@ -49,6 +51,8 @@ export class SettingsDialog {
 
     this.finger = h('input', { type: 'checkbox', id: 'setting-finger' });
     this.finger.addEventListener('change', () => store.update({ fingerDraw: this.finger.checked }));
+    this.shapes = h('input', { type: 'checkbox', id: 'setting-shapes' });
+    this.shapes.addEventListener('change', () => store.update({ shapeRecognition: this.shapes.checked }));
 
     this.barrelButtons = BARREL.map(({ value, label }) => {
       const button = h('button', { type: 'button', class: 'segment', 'data-value': value }, label);
@@ -120,6 +124,13 @@ export class SettingsDialog {
           this.finger,
           h('span', { class: 'hint' }, 'Notfall ohne Stift: Ein Finger zeichnet, zwei Finger verschieben und zoomen.'),
         ),
+        h('label', { for: 'setting-shapes' }, 'Formerkennung'),
+        h(
+          'div',
+          { class: 'setting-check' },
+          this.shapes,
+          h('span', { class: 'hint' }, 'Stift am Ende eines Strichs kurz stillhalten: Linie, Kreis, Ellipse, Rechteck oder Dreieck werden sauber.'),
+        ),
         h('span', {}, 'Tasten B und „.“'),
         h(
           'div',
@@ -152,6 +163,7 @@ export class SettingsDialog {
   private render(settings: AppSettings): void {
     this.history.value = String(Math.round(settings.historyLimit / 10) * 10);
     this.finger.checked = settings.fingerDraw;
+    this.shapes.checked = settings.shapeRecognition;
     for (const b of this.barrelButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.barrel));
     for (const b of this.laserButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.laserColor));
     for (const b of this.themeButtons) b.setAttribute('aria-pressed', String(b.dataset.value === settings.theme));

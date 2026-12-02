@@ -37,7 +37,7 @@ import { LaserLayer } from '../ink/laser';
 import type { Tool } from '../ink/tools';
 
 /** Einbuchstabige Tastenkürzel für die Werkzeuge (deutsch: Stift, Textmarker, Radierer, Laser, Hand) */
-const TOOL_KEYS: Record<string, Tool> = { s: 'pen', t: 'highlighter', r: 'eraser', l: 'laser', h: 'hand' };
+const TOOL_KEYS: Record<string, Tool> = { s: 'pen', t: 'highlighter', g: 'shape', r: 'eraser', l: 'laser', h: 'hand' };
 
 interface OpenTab {
   id: string;

@@ -1,7 +1,8 @@
 import { h } from '../app/dom';
 import type { InkDocument } from './ink-document';
 import type { InkOverlay, PageHost } from './ink-overlay';
-import { appendPoint, createStroke, hitsStroke, pointCount, splitStroke, type Stroke } from './stroke';
+import { appendPoint, createStroke, hitsStroke, pointCount, splitStroke, type ShapeKind, type Stroke } from './stroke';
+import { createShapeStroke, dragShapePoints, recognizeShape, setShapePoints, shapeLargeEnough } from './shapes';
 import type { ToolState } from './tool-state';
 import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
 import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
@@ -22,6 +23,15 @@ export interface LaserSink {
  */
 const PEN_IDLE_MS = 500;
 const PEN_LEAVE_MS = 150;
+
+/**
+ * Formerkennung: Bleibt der Stift während eines Strichs so lange (ms) innerhalb von
+ * HOLD_TOLERANCE_PX (CSS-Pixel), wird der Strich zur erkannten Form.
+ */
+const SHAPE_HOLD_MS = 500;
+const HOLD_TOLERANCE_PX = 3;
+/** Kleinere aufgezogene Formen (CSS-Pixel) gelten als Antippen und werden verworfen */
+const MIN_SHAPE_PX = 4;
 
 /** Pointer-Tasten (`PointerEvent.buttons`) */
 const BUTTON_BARREL = 2;
@@ -53,6 +63,19 @@ interface DrawGesture extends PageGesture {
   stroke: Stroke;
   /** Punktzahl beim letzten Zeichnen */
   drawn: number;
+  /** Formerkennung: Stelle, an der der Stift gerade verweilt, und der Zeitgeber dazu */
+  hold: { x: number; y: number } | null;
+  holdTimer: number;
+  /** Der Strich wurde zur Form; weitere Bewegungen ändern ihn nicht mehr */
+  shaped: boolean;
+}
+
+/** Werkzeug „Form“: Form von `from` bis zur aktuellen Stelle aufziehen */
+interface ShapeGesture extends PageGesture {
+  kind: 'shape';
+  shapeKind: ShapeKind;
+  from: { x: number; y: number };
+  stroke: Stroke;
 }
 
 interface EraseGesture extends PageGesture {
@@ -75,7 +98,7 @@ interface PanGesture {
   scrollTop: number;
 }
 
-type Gesture = DrawGesture | EraseGesture | PanGesture;
+type Gesture = DrawGesture | ShapeGesture | EraseGesture | PanGesture;
 
 /**
  * Stift- und Mauseingabe auf der Seitenansicht. Finger (`pointerType === 'touch'`) werden
@@ -308,10 +331,17 @@ export class PenInput {
 
     if (erasing) {
       this.gesture = { ...base, kind: 'erase', mode: settings.eraserMode, removed: new Map(), added: new Map(), last: null };
+    } else if (settings.tool === 'shape') {
+      const style = strokeStyle(settings, 'pen');
+      const from = { x: (event.clientX - base.left) * base.ptPerCss, y: (event.clientY - base.top) * base.ptPerCss };
+      const stroke = createShapeStroke(settings.shapeKind, [from, from], { color: style.color, width: style.width, fill: settings.shapeFill });
+      this.gesture = { ...base, kind: 'shape', shapeKind: settings.shapeKind, from, stroke };
+      this.updateEraserCursor(event);
+      return;
     } else {
       const strokeTool = settings.tool === 'highlighter' ? 'highlighter' : 'pen';
       const style = strokeStyle(settings, strokeTool);
-      this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0 };
+      this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0, hold: null, holdTimer: 0, shaped: false };
       if (touchActionBefore !== null) this.probe?.probe.down(event, touchActionBefore);
     }
     this.updateEraserCursor(event);
@@ -402,7 +432,8 @@ export class PenInput {
   /** Bricht die laufende Geste ab: Ein entstehender Strich verschwindet, Radiertes bleibt radiert. */
   private cancel(): void {
     const gesture = this.gesture;
-    if (gesture?.kind === 'draw') {
+    if (gesture?.kind === 'draw' || gesture?.kind === 'shape') {
+      if (gesture.kind === 'draw') clearTimeout(gesture.holdTimer);
       this.gesture = null;
       this.touchGesture = false;
       this.overlay.cancelLive(gesture.page);
@@ -420,7 +451,16 @@ export class PenInput {
       case 'pan':
         this.surface.element.classList.remove('panning');
         break;
+      case 'shape':
+        if (shapeLargeEnough(pairs(gesture.stroke.points), MIN_SHAPE_PX * gesture.ptPerCss)) {
+          this.overlay.endLive(gesture.page);
+          this.ink.addStroke(gesture.page, gesture.stroke, true);
+        } else {
+          this.overlay.cancelLive(gesture.page);
+        }
+        break;
       case 'draw':
+        clearTimeout(gesture.holdTimer);
         // Der Strich ist schon gezeichnet; nur noch ins Dokument übernehmen
         this.overlay.endLive(gesture.page);
         if (gesture.stroke.points.length > 0) this.ink.addStroke(gesture.page, gesture.stroke, true);
@@ -438,10 +478,41 @@ export class PenInput {
   private addPoints(events: PointerEvent[]): void {
     const g = this.gesture;
     if (g?.kind === 'draw') this.addStrokePoints(g, events);
+    else if (g?.kind === 'shape') this.dragShape(g, events);
     else if (g?.kind === 'erase') this.erase(g, events);
   }
 
+  /** Form aufziehen; Umschalt bzw. Seitentaste rasten ein (Kreis, Quadrat, 15°). */
+  private dragShape(g: ShapeGesture, events: PointerEvent[]): void {
+    const e = events[events.length - 1];
+    if (!e) return;
+    const to = { x: (e.clientX - g.left) * g.ptPerCss, y: (e.clientY - g.top) * g.ptPerCss };
+    const constrain = e.shiftKey || isBarrelButton(e);
+    setShapePoints(g.stroke, dragShapePoints(g.shapeKind, g.from, to, constrain, g.stroke.width));
+    this.overlay.drawLive(g.page, g.stroke);
+  }
+
+  /** Formerkennung: merkt sich, wo der Stift verweilt; nach SHAPE_HOLD_MS wird erkannt. */
+  private trackHold(g: DrawGesture, x: number, y: number): void {
+    if (g.hold && Math.hypot(x - g.hold.x, y - g.hold.y) <= HOLD_TOLERANCE_PX * g.ptPerCss) return;
+    g.hold = { x, y };
+    clearTimeout(g.holdTimer);
+    g.holdTimer = window.setTimeout(() => this.recognizeHeld(g), SHAPE_HOLD_MS);
+  }
+
+  private recognizeHeld(g: DrawGesture): void {
+    if (this.gesture !== g || g.shaped) return;
+    const result = recognizeShape(g.stroke.points);
+    if (!result) return;
+    setShapePoints(g.stroke, result.points);
+    g.stroke.spread = 0;
+    g.stroke.shape = { kind: result.kind, fill: false };
+    g.shaped = true;
+    this.overlay.drawLive(g.page, g.stroke);
+  }
+
   private addStrokePoints(g: DrawGesture, events: PointerEvent[]): void {
+    if (g.shaped) return;
     const minDistance = MIN_POINT_DISTANCE_PX * g.ptPerCss;
     for (const e of events) {
       const pressure = e.pointerType === 'pen' ? e.pressure : 0.5;
@@ -451,6 +522,10 @@ export class PenInput {
     if (count > g.drawn) {
       this.overlay.drawLive(g.page, g.stroke);
       g.drawn = count;
+    }
+    const last = events[events.length - 1];
+    if (last && this.app.settings.shapeRecognition) {
+      this.trackHold(g, (last.clientX - g.left) * g.ptPerCss, (last.clientY - g.top) * g.ptPerCss);
     }
   }
 
@@ -482,6 +557,13 @@ export class PenInput {
       g.last = { x, y };
     }
   }
+}
+
+/** Strichpunkte (x, y, Druck, …) als Punktliste */
+function pairs(points: readonly number[]): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i + 1 < points.length; i += 3) out.push({ x: points[i]!, y: points[i + 1]! });
+  return out;
 }
 
 /** Prüfpunkte auf der Strecke von `from` nach `to` (ohne `from`, mit `to`) im Abstand ≤ `step`. */

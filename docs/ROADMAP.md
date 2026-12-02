@@ -1,6 +1,6 @@
 # Inkpane – Roadmap
 
-Stand: 01.12.2026
+Stand: 02.12.2026
 
 | # | Etappe | Status |
 |---|--------|--------|
@@ -13,7 +13,11 @@ Stand: 01.12.2026
 | 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserungen 0.9.1/0.9.2 |
-| 9 | Formen und Objekte | ⏳ als Nächstes (Inhalt siehe SPEC 3.12) |
+| 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), Prüfung auf dem Surface steht aus |
+| 10 | Lasso-Auswahl | ⏳ als Nächstes (SPEC 3.12) |
+| 11 | Standardobjekte | geplant (SPEC 3.12) |
+| 12 | Bilder aus der Zwischenablage | geplant (SPEC 3.12) |
+| – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
 
@@ -326,14 +330,47 @@ Stand: 01.12.2026
   Spalte, 48 px breit. Im Browser mit 1368 × 912 geprüft: links und rechts, Stift und Radierer,
   passt ohne Scrollen
 
+## Etappe 9 – Formen und Vorlagen (abgeschlossen, 0.10.0)
+
+Die ursprüngliche Etappe 9 „Formen und Objekte“ wurde am 02.12.2026 in vier Etappen geteilt
+(9 Formen und Vorlagen, 10 Lasso, 11 Standardobjekte, 12 Bilder aus der Zwischenablage), damit
+jede für sich auf dem Surface geprüft werden kann. Textfelder (getippter Text) sind als
+optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
+
+- Entscheidungsnotiz `decisions/004-objekte.md`: Formen sind Striche mit Formangabe
+  (`shape`), Objekte und Bilder werden später eine eigene Elementart
+- **Werkzeug „Form“** (Taste G): Linie, Pfeil, Rechteck, Ellipse, Dreieck aufziehen; Umschalt
+  bzw. Seitentaste rasten ein (Kreis, Quadrat, gleichseitiges Dreieck, 15°-Schritte); Füllung
+  ein/aus für geschlossene Formen; Farbe und Stärke wie der Stift
+- **Formerkennung:** Stift am Strichende 0,5 s stillhalten → Linie, Kreis/Ellipse, Rechteck
+  (auch gedreht), Dreieck; kleine Striche bleiben Schrift; abschaltbar in den Einstellungen
+- Formen ohne Glättung (scharfe Ecken); gefüllte Formen radiert man auch über die Fläche
+- **Neue Vorlagen** im Seitenmenü: Lineatur Kl. 1–2 und Kl. 3–4, Millimeterpapier,
+  Koordinatensystem I. Quadrant und vier Quadranten (zweispaltige Auswahl)
+- Speichern: Formen als Ink-Anmerkung mit Erscheinungsbild (Füllung über `/GS1`),
+  Datenformat Version 2 (Version 1 bleibt lesbar); Vorlagenlinien als Vektoren
+- Tests für Erkennung, Aufziehen, Datenformat, Füllung im PDF und Vorlagen (163 Tests);
+  im Browser geprüft: Formen aufziehen (gefüllt und ungefüllt), Erkennung eines wackligen
+  Kreises und Dreiecks beim Stillhalten, ohne Stillhalten bleibt der Strich Freihand, alle
+  Vorlagen einfügen
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
-2. **Etappe 9 – Formen und Objekte** (SPEC 3.12): Formen und Formerkennung, Lasso, Vorlagen
-   (Lineatur, Millimeterpapier, Koordinatensysteme), Standardobjekte (Notizzettel,
-   Aufgabe-Zettel, Schreibfeld, Gedanken- und Sprechblase); vorher Entscheidungsnotiz 004
+2. **Prüfung von 0.10.0 auf dem Surface** (siehe „Noch zu prüfen“)
+3. **Etappe 10 – Lasso-Auswahl** (SPEC 3.12): auswählen, verschieben, skalieren, löschen,
+   duplizieren, umfärben; jede Aktion ein Schritt für Rückgängig
+4. **Etappe 11 – Standardobjekte:** Notizzettel, Aufgabe, Schreibfeld, Gedanken- und
+   Sprechblase; Objekte als eigene Elementart (Datenformat 3, siehe 004)
+5. **Etappe 12 – Bilder aus der Zwischenablage** einfügen (baut auf Lasso und Objekten auf)
+6. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
 
 ## Bekannte Grenzen / später
+
+- Formen: Teilweise radiert werden sie gewöhnliche Striche (eine Füllung verschwindet dann ganz);
+  eine erkannte Form lässt sich bis zum Loslassen nicht mehr anpassen (Größe/Lage ändern kommt
+  mit dem Lasso). Die Formerkennung kennt keine Pfeile und keine Vielecke mit mehr als vier
+  Ecken. Die Vorlagen-Koordinatensysteme haben keine Zahlen an den Achsen
 
 - Bei sehr hohem Zoom hat das Grundbild einer Seite weniger Auflösung; scharf wird der
   sichtbare Ausschnitt erst ca. 0,15 s nach dem Scrollen (beim schnellen Scrollen kurz weicher).
@@ -378,6 +415,18 @@ Stand: 01.12.2026
 ## Noch zu prüfen
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+
+**0.10.0 (Etappe 9) auf dem Surface**
+
+- [ ] Werkzeug „Form“ mit dem Stift: alle fünf Formen aufziehen, Füllung, Einrasten mit der
+      Seitentaste (während des Aufziehens drücken)
+- [ ] Formerkennung beim Schreiben: Löst sie beim normalen Schreiben ungewollt aus (Pausen mit
+      aufgesetztem Stift)? Sind 0,5 s und 3 px passend?
+- [ ] Erkennung von Linie, Kreis, Ellipse, Rechteck, Dreieck aus freier Hand
+- [ ] Vorlagen (Lineaturen, Millimeterpapier, Koordinatensysteme) auf dem Surface und auf dem
+      Smartboard: Sind die feinen Hilfslinien kräftig genug?
+- [ ] Kopie speichern und in Edge/Acrobat öffnen: Formen und Füllungen sichtbar, Vorlagen scharf
+- [ ] Zeichenleiste oben mit Werkzeug „Form“ (ca. 1220 px breit): hochkant scrollt sie
 
 **0.9.0/0.9.1 (Etappe 8) auf dem Surface**
 

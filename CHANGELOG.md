@@ -3,6 +3,30 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.10.0] – 02.12.2026 – Etappe 9: Formen und Vorlagen
+
+### Hinzugefügt
+
+- **Werkzeug „Form“** (Taste G): Linie, Pfeil, Rechteck, Ellipse und Dreieck auf der Seite
+  aufziehen, in Farbe und Stärke des Stifts. Umschalt bzw. Seitentaste beim Aufziehen rasten ein:
+  Kreis, Quadrat, gleichseitiges Dreieck, Linien in 15°-Schritten. Rechteck, Ellipse und Dreieck
+  lassen sich **füllen** (Strichfarbe, 25 % deckend)
+- **Formerkennung:** Stift am Ende eines Strichs kurz (0,5 s) stillhalten – aus dem Strich wird
+  eine saubere Linie, ein Kreis bzw. eine Ellipse, ein Rechteck oder ein Dreieck. Fast gerade
+  Linien und Rechtecke werden ausgerichtet; kleine Striche bleiben Schrift. Abschaltbar in den
+  Einstellungen
+- **Neue Vorlagen für leere Seiten:** Lineatur Klasse 1–2 (mit Hilfslinien) und Klasse 3–4,
+  Millimeterpapier, Koordinatensystem im I. Quadranten und mit vier Quadranten (Achsen, Pfeile,
+  Skalenstriche alle 1 cm)
+- Entscheidungsnotiz `decisions/004-objekte.md` (Formen und Objekte im Datenmodell)
+
+### Geändert
+
+- Gespeicherte Strichdaten haben das Format Version 2 (Formen); Kopien aus älteren Versionen
+  lassen sich weiter öffnen
+- Etappe 9 ist neu gegliedert: 9 Formen und Vorlagen, 10 Lasso-Auswahl, 11 Standardobjekte,
+  12 Bilder aus der Zwischenablage; Textfelder optional
+
 ## [0.9.2] – 02.12.2026
 
 ### Geändert

@@ -38,6 +38,8 @@ export interface InkAnnotationData {
   inkList: number[];
   /** Inhalt des Erscheinungsbilds (Koordinaten = Nutzerkoordinaten) */
   content: string;
+  /** Gefüllte Form: Das Erscheinungsbild braucht den Grafikzustand /GS1 (Deckkraft der Füllung) */
+  fill: boolean;
 }
 
 /** Feinheit der geglätteten Mittellinie: Punktabstand höchstens 2 / OVERSAMPLE PDF-Punkte */
@@ -116,8 +118,20 @@ export function strokeToAnnotation(stroke: Stroke, toPdf: Matrix): InkAnnotation
     inkList.push(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
   }
 
+  // Gefüllte Form: Fläche halbtransparent (/GS1) unter der Kontur
+  const fill = stroke.shape?.fill === true && points.length > 2;
+  if (fill) {
+    const area = points
+      .map((p, i) => {
+        const [x, y] = applyMatrix(toPdf, p.x, p.y);
+        return `${num(x)} ${num(y)} ${i === 0 ? 'm' : 'l'}`;
+      })
+      .join('\n');
+    body = `q /GS1 gs\n${color} rg\n${area}\nh f\nQ\n${body}`;
+  }
+
   const content = stroke.tool === 'highlighter' ? `/GS0 gs\n${body}` : body;
-  return { tool: stroke.tool, rgb, width: widthAt(stroke, 0.5) * scale, rect, inkList, content };
+  return { tool: stroke.tool, rgb, width: widthAt(stroke, 0.5) * scale, rect, inkList, content, fill };
 }
 
 /** Kreis als Pfad (Anzeige-Koordinaten → Nutzerkoordinaten), im Umlaufsinn von `arc` auf dem Bildschirm. */

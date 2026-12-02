@@ -58,6 +58,8 @@ export interface AppSettings {
   pageTheme: PageTheme;
   /** Tasten B und „.“: Schwarzbild (Standard) oder Einfrieren */
   blackKey: BlackKeyAction;
+  /** Formerkennung: Stift am Ende eines Strichs kurz stillhalten macht daraus eine Form */
+  shapeRecognition: boolean;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -70,6 +72,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   inkbarPosition: 'top',
   pageTheme: 'light',
   blackKey: 'black',
+  shapeRecognition: true,
 };
 
 /** Liest gespeicherte Einstellungen tolerant ein; Unbekanntes fällt auf den Standard zurück. */
@@ -87,6 +90,7 @@ export function parseAppSettings(raw: unknown): AppSettings {
     inkbarPosition: INKBAR_POSITIONS.some((p) => p.value === r.inkbarPosition) ? (r.inkbarPosition as InkbarPosition) : d.inkbarPosition,
     pageTheme: PAGE_THEMES.some((p) => p.value === r.pageTheme) ? (r.pageTheme as PageTheme) : d.pageTheme,
     blackKey: r.blackKey === 'freeze' ? 'freeze' : 'black',
+    shapeRecognition: r.shapeRecognition !== false,
   };
 }
 
