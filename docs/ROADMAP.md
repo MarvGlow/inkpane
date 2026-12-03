@@ -1,6 +1,6 @@
 # Inkpane – Roadmap
 
-Stand: 02.12.2026
+Stand: 03.12.2026
 
 | # | Etappe | Status |
 |---|--------|--------|
@@ -13,9 +13,9 @@ Stand: 02.12.2026
 | 6 | Extras | ✅ abgeschlossen (01.12.2026), auf dem Surface geprüft (Restpunkte siehe unten) |
 | 7 | Feinschliff | ✅ abgeschlossen (01.12.2026), Prüfung auf dem Surface steht aus |
 | 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserungen 0.9.1/0.9.2 |
-| 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), Prüfung auf dem Surface steht aus |
+| 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), auf dem Surface geprüft (03.12.2026) |
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
-| 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), Prüfung auf dem Surface steht aus |
+| 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026, ein Restpunkt) |
 | 12 | Bilder aus der Zwischenablage | ⏳ als Nächstes (SPEC 3.12) |
 | – | Textfelder | optional, nur bei Bedarf |
 
@@ -395,12 +395,24 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
-2. **Prüfung von 0.10.0 und 0.12.0 auf dem Surface** (0.11.0 geprüft) (siehe „Noch zu prüfen“)
+2. ~~Prüfung von 0.10.0, 0.11.0 und 0.12.0 auf dem Surface~~ erledigt (03.12.2026); offen nur
+   Schreiben/Radieren auf Objekten und Abdecken (siehe „Noch zu prüfen“)
 3. ~~Etappe 10 – Lasso-Auswahl~~ erledigt (0.11.0)
 4. ~~Etappe 11 – Standardobjekte~~ erledigt (0.12.0)
 5. **Etappe 12 – Bilder aus der Zwischenablage** einfügen (baut auf Lasso und Objekten auf;
    Bilder werden eine weitere Objektart, Bilddaten getrennt von der Elementliste, siehe 004)
 6. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
+
+**Wünsche aus der Prüfrunde vom 03.12.2026** (noch nicht umgesetzt)
+
+- **Vorlage „Koordinatensystem I. Quadrant“:** zwei getrennte Koordinatensysteme
+  übereinander auf einer Seite statt eines mit sehr langer y-Achse. Achsen samt Pfeilspitzen
+  enden mindestens zwei Kästchen (1 cm) vor dem Seitenrand, damit Platz für die Beschriftung
+  bleibt
+- **Ebenen-Reihenfolge mit dem Lasso:** Auswahl „Nach vorne“ bzw. „Nach hinten“ schicken
+  (Objekte und Striche). Es genügt, nur die Elemente zu berücksichtigen, die die Auswahl
+  überschneiden, und die Auswahl direkt vor bzw. hinter diese zu legen; ein Schritt für
+  Rückgängig
 
 ## Bekannte Grenzen / später
 
@@ -464,17 +476,20 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-**0.12.0 (Etappe 11) auf dem Surface**
+**0.12.0 (Etappe 11) auf dem Surface** – geprüft 03.12.2026
 
-- [ ] Werkzeug „Objekt“: alle fünf Arten mit dem Stift antippen bzw. aufziehen; passen
+- [x] Werkzeug „Objekt“: alle fünf Arten mit dem Stift antippen bzw. aufziehen; passen
       Standardgrößen und Aussehen (Farben, Rand, Kopf „Aufgabe“) auf Surface und Smartboard?
-- [ ] Nach dem Einfügen ist der Stift gewählt – gewünscht, oder lieber beim Werkzeug „Objekt“
-      bleiben?
+      Erfüllen die Erwartungen
+- [x] Nach dem Einfügen ist der Stift gewählt – **so gewünscht**
+- [x] Beliebige Kombinationen von Erzeugen, Verschieben und Kopieren: bisher keine Fehler
 - [ ] Auf Objekten schreiben und radieren; Abdeckung: neues Objekt über eine Lösung legen,
       darauf radieren, später mit Lasso → Löschen wieder aufdecken
-- [ ] Lasso: Objekt antippen (mit Schrift), verschieben, skalieren, umfärben, duplizieren
-- [ ] Präsentationsfenster und Miniaturen zeigen Objekte; Kopie speichern, in Edge/Acrobat
-      öffnen (Objekte sichtbar, Reihenfolge stimmt) und in Inkpane wieder öffnen
+- [x] Lasso: Objekt antippen (mit Schrift), verschieben, skalieren, umfärben, duplizieren –
+      klappt wunderbar
+- [x] Präsentationsfenster und Miniaturen zeigen Objekte; Kopie speichern, in Edge/Acrobat
+      öffnen (Objekte sichtbar, Reihenfolge stimmt) und in Inkpane wieder öffnen; auch in anderen
+      Programmen bearbeitete PDFs öffnen einwandfrei
 
 **0.11.0 (Etappe 10) auf dem Surface** – geprüft 02.12.2026, alles wie geplant
 
@@ -484,17 +499,17 @@ Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung
       Seitenrand
 - [x] Rückgängig nach jeder Aktion; Kopie speichern und wieder öffnen
 
-**0.10.0 (Etappe 9) auf dem Surface**
+**0.10.0 (Etappe 9) auf dem Surface** – geprüft 03.12.2026
 
-- [ ] Werkzeug „Form“ mit dem Stift: alle fünf Formen aufziehen, Füllung, Einrasten mit der
-      Seitentaste (während des Aufziehens drücken)
-- [ ] Formerkennung beim Schreiben: Löst sie beim normalen Schreiben ungewollt aus (Pausen mit
-      aufgesetztem Stift)? Sind 0,5 s und 3 px passend?
-- [ ] Erkennung von Linie, Kreis, Ellipse, Rechteck, Dreieck aus freier Hand
-- [ ] Vorlagen (Lineaturen, Millimeterpapier, Koordinatensysteme) auf dem Surface und auf dem
-      Smartboard: Sind die feinen Hilfslinien kräftig genug?
-- [ ] Kopie speichern und in Edge/Acrobat öffnen: Formen und Füllungen sichtbar, Vorlagen scharf
-- [ ] Zeichenleiste oben mit Werkzeug „Form“ (ca. 1220 px breit): hochkant scrollt sie
+- [x] Werkzeug „Form“ mit dem Stift: alle fünf Formen aufziehen, Füllung, Einrasten mit der
+      Seitentaste (während des Aufziehens drücken) – problemfrei
+- [x] Formerkennung beim Schreiben: bisher keine Schrift ungewollt zur Form geworden; 0,5 s
+      Wartezeit reicht
+- [x] Erkennung von Linie, Kreis, Ellipse, Rechteck, Dreieck aus freier Hand: gut
+- [x] Vorlagen (Lineaturen, Millimeterpapier, Koordinatensysteme): Hilfslinien kräftig genug
+      (Wunsch zum Koordinatensystem siehe „Nächste Schritte“)
+- [x] Kopie speichern und öffnen: Vorlagen scharf
+- [x] Zeichenleiste oben mit Werkzeug „Form“ (ca. 1220 px breit): hochkant scrollt sie gut
 
 **0.9.0/0.9.1 (Etappe 8) auf dem Surface**
 
