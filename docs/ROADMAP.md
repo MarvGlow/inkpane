@@ -15,8 +15,9 @@ Stand: 03.12.2026
 | 8 | Bedienkomfort | ✅ abgeschlossen (01.12.2026, 0.9.0), auf dem Surface geprüft, Nachbesserungen 0.9.1/0.9.2 |
 | 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), auf dem Surface geprüft (03.12.2026) |
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
-| 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026, ein Restpunkt) |
+| 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ⏳ als Nächstes (SPEC 3.12) |
+| 13 | Ebenen und Koordinatensystem | geplant (SPEC 3.12, Wünsche aus der Prüfrunde 03.12.2026) |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -395,24 +396,22 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
-2. ~~Prüfung von 0.10.0, 0.11.0 und 0.12.0 auf dem Surface~~ erledigt (03.12.2026); offen nur
-   Schreiben/Radieren auf Objekten und Abdecken (siehe „Noch zu prüfen“)
+2. ~~Prüfung von 0.10.0, 0.11.0 und 0.12.0 auf dem Surface~~ erledigt (03.12.2026)
 3. ~~Etappe 10 – Lasso-Auswahl~~ erledigt (0.11.0)
 4. ~~Etappe 11 – Standardobjekte~~ erledigt (0.12.0)
 5. **Etappe 12 – Bilder aus der Zwischenablage** einfügen (baut auf Lasso und Objekten auf;
    Bilder werden eine weitere Objektart, Bilddaten getrennt von der Elementliste, siehe 004)
-6. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
-
-**Wünsche aus der Prüfrunde vom 03.12.2026** (noch nicht umgesetzt)
-
-- **Vorlage „Koordinatensystem I. Quadrant“:** zwei getrennte Koordinatensysteme
-  übereinander auf einer Seite statt eines mit sehr langer y-Achse. Achsen samt Pfeilspitzen
-  enden mindestens zwei Kästchen (1 cm) vor dem Seitenrand, damit Platz für die Beschriftung
-  bleibt
-- **Ebenen-Reihenfolge mit dem Lasso:** Auswahl „Nach vorne“ bzw. „Nach hinten“ schicken
-  (Objekte und Striche). Es genügt, nur die Elemente zu berücksichtigen, die die Auswahl
-  überschneiden, und die Auswahl direkt vor bzw. hinter diese zu legen; ein Schritt für
-  Rückgängig
+6. **Etappe 13 – Ebenen und Koordinatensystem** (Wünsche aus der Prüfrunde vom 03.12.2026,
+   SPEC 3.12):
+   - **Ebenen-Reihenfolge mit dem Lasso:** Auswahl „Nach vorne“ bzw. „Nach hinten“ schicken
+     (Objekte und Striche). Es genügt, nur die Elemente zu berücksichtigen, die die Auswahl
+     überschneiden, und die Auswahl direkt vor bzw. hinter diese zu legen; ein Schritt für
+     Rückgängig
+   - **Vorlage „Koordinatensystem I. Quadrant“:** zwei getrennte Koordinatensysteme
+     übereinander auf einer Seite statt eines mit sehr langer y-Achse. Achsen samt Pfeilspitzen
+     enden mindestens zwei Kästchen (1 cm) vor dem Seitenrand, damit Platz für die Beschriftung
+     bleibt
+7. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
 
 ## Bekannte Grenzen / später
 
@@ -421,7 +420,7 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Lasso). Die Formerkennung kennt keine Pfeile und keine Vielecke mit mehr als vier
   Ecken. Die Vorlagen-Koordinatensysteme haben keine Zahlen an den Achsen
 
-- Objekte: Verschieben ändert die Zeichenreihenfolge nicht (kein „Nach vorne/hinten“) – wer etwas
+- Objekte: Verschieben ändert die Zeichenreihenfolge nicht (kein „Nach vorne/hinten“, kommt mit Etappe 13) – wer etwas
   abdecken will, setzt ein **neues** Objekt darüber. Die Spitze der Sprechblase zeigt immer nach
   unten links, die Bläschen der Gedankenblase ebenso. Der Radierer entfernt keine Objekte
   (dafür Lasso → Löschen). Ein Textmarker-Strich über einem Objekt, der neben das Objekt auf die
@@ -483,7 +482,7 @@ Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung
       Erfüllen die Erwartungen
 - [x] Nach dem Einfügen ist der Stift gewählt – **so gewünscht**
 - [x] Beliebige Kombinationen von Erzeugen, Verschieben und Kopieren: bisher keine Fehler
-- [ ] Auf Objekten schreiben und radieren; Abdeckung: neues Objekt über eine Lösung legen,
+- [x] Auf Objekten schreiben und radieren; Abdeckung: neues Objekt über eine Lösung legen,
       darauf radieren, später mit Lasso → Löschen wieder aufdecken
 - [x] Lasso: Objekt antippen (mit Schrift), verschieben, skalieren, umfärben, duplizieren –
       klappt wunderbar

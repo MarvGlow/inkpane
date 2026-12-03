@@ -254,7 +254,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Das Präsentationsfenster hat eine eigene Wahl im Popover (Normal/Dunkel, Standard: Normal).
   Gespeichert wird immer das normale Erscheinungsbild
 
-### 3.12 Formen, Auswahl, Vorlagen und Objekte (Etappen 9–12)
+### 3.12 Formen, Auswahl, Vorlagen und Objekte (Etappen 9–13)
 
 Datenmodell siehe `decisions/004-objekte.md`. Aufgeteilt in vier Etappen (02.12.2026), damit
 jede für sich auf dem Surface geprüft werden kann.
@@ -330,6 +330,18 @@ jede für sich auf dem Surface geprüft werden kann.
   (verkleinert auf eine sinnvolle Auflösung); mit dem Lasso verschieb- und skalierbar; im
   Präsentationsfenster sichtbar, beim Speichern als Bild im PDF
 
+**Etappe 13 – Ebenen und Koordinatensystem (geplant; Wünsche aus der Prüfrunde vom 03.12.2026)**
+
+- **Nach vorne / Nach hinten** in der Leiste der Lasso-Auswahl: legt die Auswahl (Striche,
+  Formen, Objekte) in der Zeichenreihenfolge direkt vor das oberste bzw. hinter das unterste
+  Element, das sie überschneidet; die Reihenfolge innerhalb der Auswahl bleibt. Überschneidet
+  nichts, ändert sich nichts. Ein Schritt für Rückgängig; Präsentation, Miniaturen und
+  gespeicherte Kopie zeigen die neue Reihenfolge
+- **Vorlage „Koordinatensystem I. Quadrant“:** zwei getrennte Koordinatensysteme übereinander
+  auf einer Seite. Achsen samt Pfeilspitzen enden mindestens zwei Kästchen (1 cm) vor dem
+  Seitenrand bzw. vor dem anderen System, damit Platz für die Beschriftung bleibt; Gitter,
+  Achsen und Skalenstriche wie bisher
+
 **Optional (nicht geplant): Textfelder** – getippter Text (Bildschirmtastatur) in Objekten
 oder als eigenes Textfeld; nur bei Bedarf
 
@@ -358,6 +370,7 @@ oder als eigenes Textfeld; nur bei Bedarf
 | 10 | Lasso-Auswahl | Auswählen, verschieben, skalieren, löschen, duplizieren, umfärben (0.11.0) |
 | 11 | Standardobjekte | Notizzettel, Aufgabe, Schreibfeld, Gedanken- und Sprechblase; Objekte im Datenmodell (0.12.0) |
 | 12 | Bilder | Bilder aus der Zwischenablage einfügen |
+| 13 | Ebenen und Koordinatensystem | Nach vorne/hinten schicken, zwei Koordinatensysteme I. Quadrant je Seite |
 | – | Textfelder (optional) | Getippter Text, nur bei Bedarf |
 
 Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
