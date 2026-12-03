@@ -8,6 +8,7 @@ export const SHORTCUTS: readonly [string, string][] = [
   ['Strg+O', 'PDF öffnen'],
   ['Strg+S', 'Kopie speichern'],
   ['Strg+Z / Strg+Y', 'Rückgängig / Wiederholen'],
+  ['Strg+V', 'Bild aus der Zwischenablage auf der aktuellen Seite einfügen'],
   ['S · T · G · O · E · R · L · H', 'Stift · Textmarker · Form · Objekt · Auswahl (Lasso) · Radierer · Laserpointer · Hand'],
   ['Umschalt (beim Aufziehen)', 'Form einrasten: Kreis, Quadrat, 15°-Schritte (auch Seitentaste)'],
   ['Entf · Esc', 'Auswahl löschen · Auswahl aufheben'],

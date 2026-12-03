@@ -227,7 +227,7 @@ describe('Formen als Striche', () => {
   it('werden im Datenformat gespeichert und gelesen; Version 1 bleibt lesbar', () => {
     const s = rect(true);
     const data = serializeInk(1, new Map([[0, [s]]]));
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     const parsed = parseInk(encodeInk(data))!;
     expect((parsed.get(0)![0] as Stroke).shape).toEqual({ kind: 'rect', fill: true });
     const v1 = JSON.stringify({ format: 'inkpane-ink', version: 1, pageCount: 1, pages: [{ page: 0, strokes: [{ tool: 'pen', color: '#000000', width: 1, spread: 0.6, z: 1, points: [1, 1, 0.5, 2, 2, 0.5] }] }] });
@@ -235,7 +235,7 @@ describe('Formen als Striche', () => {
     // unbekannte Form wird ignoriert, eine Linie kann nicht gefüllt sein
     const odd = JSON.stringify({ ...data, pages: [{ page: 0, strokes: [{ ...data.pages[0]!.strokes[0]!, shape: { kind: 'line', fill: true } }] }] });
     expect((parseInk(odd)!.get(0)![0] as Stroke).shape).toEqual({ kind: 'line', fill: false });
-    expect(parseInk(JSON.stringify({ ...data, version: 4 }))).toBeNull();
+    expect(parseInk(JSON.stringify({ ...data, version: 5 }))).toBeNull();
   });
 
   it('bekommen im PDF eine halbtransparente Füllung', async () => {

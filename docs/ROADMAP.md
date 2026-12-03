@@ -16,8 +16,8 @@ Stand: 03.12.2026
 | 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), auf dem Surface geprüft (03.12.2026) |
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
-| 12 | Bilder aus der Zwischenablage | ⏳ als Nächstes (SPEC 3.12) |
-| 13 | Ebenen und Koordinatensystem | geplant (SPEC 3.12, Wünsche aus der Prüfrunde 03.12.2026) |
+| 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), Prüfung auf dem Surface steht aus |
+| 13 | Ebenen und Koordinatensystem | ⏳ als Nächstes (SPEC 3.12, Wünsche aus der Prüfrunde 03.12.2026) |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -393,14 +393,38 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   ein anderes Objekt, Umfärben, Radierer auf Objekt und auf einer Abdeckung, Textmarker auf
   einem Objekt, Rückgängig, dunkle Seiten
 
+## Etappe 12 – Bilder aus der Zwischenablage (abgeschlossen, 0.13.0)
+
+- **Einfügen** mit Strg+V (`paste`-Ereignis, ohne Erlaubnis) oder dem Knopf „Bild einfügen“ in
+  der Leiste des Werkzeugs „Objekt“ (Zwischenablage-API, Edge fragt einmal). Das Bild kommt
+  mittig in den sichtbaren Teil der aktuellen Seite (96 dpi, höchstens 70 % der Seite) und ist
+  danach mit dem Lasso gewählt; ohne Bild in der Zwischenablage erscheint ein Hinweis
+- Aufbereitung: höchstens 2048 px an der längsten Kante, neu als PNG; große Bilder ohne
+  Transparenz als JPEG, wenn kleiner
+- Bilder sind Objekte der Art `image` mit Verweis auf ihre Bilddaten (`ink/images.ts`,
+  Kennung = Hash der Daten, einmal je Fenster); Lasso, Rückgängig, Abdeckung, Seiten
+  duplizieren, Miniaturen und dunkle Seiten funktionieren wie bei den Objekten. Keine Farbwahl
+  für Bilder
+- Präsentationsfenster: neue Nachricht `images` – jedes Bild wird nur einmal übertragen
+- Speichern: Stempel-Anmerkung mit dem Bild als Erscheinungsbild (je Bild einmal in der Datei);
+  beim erneuten Speichern werden die alten Bilder mit entfernt. Datenformat Version 4 (Bilddaten
+  Base64 in `images`); der Zwischenspeicher sichert die Bilder als Blob
+- Tests für Platzierung, Kennung, Base64, Lasso, Datenformat, Erscheinungsbild (auch gedrehte
+  Seiten) und PDF (Stempel, ein Bild für zwei Anmerkungen, kein Wachsen beim erneuten
+  Speichern, Bereinigen) – 209 Tests. Im Browser (Produktionsbuild) geprüft: Strg+V (simuliertes
+  Einfügen-Ereignis) mit einem 640 × 400-Bild, Auswahl ohne Farbknopf, Verschieben, Skalieren
+  samt Schrift darauf, Stift auf dem Bild, Antippen mit dem Lasso, Zwischenspeicher (Seite neu
+  geladen, Bild wiederhergestellt), dunkle Seiten, Hinweis ohne Bild; Präsentationsfenster mit
+  nachgestellten Nachrichten (`images` + `ink`) zeigt das Bild
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
 2. ~~Prüfung von 0.10.0, 0.11.0 und 0.12.0 auf dem Surface~~ erledigt (03.12.2026)
 3. ~~Etappe 10 – Lasso-Auswahl~~ erledigt (0.11.0)
 4. ~~Etappe 11 – Standardobjekte~~ erledigt (0.12.0)
-5. **Etappe 12 – Bilder aus der Zwischenablage** einfügen (baut auf Lasso und Objekten auf;
-   Bilder werden eine weitere Objektart, Bilddaten getrennt von der Elementliste, siehe 004)
+5. ~~Etappe 12 – Bilder aus der Zwischenablage~~ erledigt (0.13.0); **Prüfung auf dem Surface**
+   steht aus (siehe „Noch zu prüfen“)
 6. **Etappe 13 – Ebenen und Koordinatensystem** (Wünsche aus der Prüfrunde vom 03.12.2026,
    SPEC 3.12):
    - **Ebenen-Reihenfolge mit dem Lasso:** Auswahl „Nach vorne“ bzw. „Nach hinten“ schicken
@@ -429,7 +453,14 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 - Lasso: Die Auswahl gilt nur auf einer Seite (nicht über Seitengrenzen, kein Verschieben auf
   eine andere Seite); Finger verschieben die Auswahl nur mit „Mit Finger zeichnen“; kein Drehen,
-  kein Kopieren/Einfügen zwischen Seiten (kommt ggf. mit Etappe 12)
+  kein Kopieren/Einfügen der Auswahl zwischen Seiten (Strg+V fügt nur Bilder aus der
+  Zwischenablage ein)
+
+- Bilder: Nur aus der Zwischenablage (kein Ziehen einer Bilddatei ins Fenster, kein
+  Dateidialog). Kein Drehen und kein Zuschneiden; skaliert wird nur gleichmäßig. In der Kopie
+  steht jedes Bild zweimal (als Bild im PDF und in den Inkpane-Daten zum Wiederöffnen). Der
+  Bildspeicher eines Fensters gibt Bilder bis zum Schließen nicht frei (Rückgängig). Der Knopf
+  „Bild einfügen“ braucht die Erlaubnis für die Zwischenablage; Strg+V nicht
 
 - Bei sehr hohem Zoom hat das Grundbild einer Seite weniger Auflösung; scharf wird der
   sichtbare Ausschnitt erst ca. 0,15 s nach dem Scrollen (beim schnellen Scrollen kurz weicher).
@@ -474,6 +505,18 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Noch zu prüfen
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+
+**0.13.0 (Etappe 12) auf dem Surface**
+
+- [ ] Bildschirmfoto (Win+Umschalt+S) bzw. „Bild kopieren“ im Browser, dann Strg+V in Inkpane:
+      Lage, Größe und Schärfe passend? Auch auf dem Smartboard
+- [ ] Knopf „Bild einfügen“ (Werkzeug „Objekt“): Erlaubnisabfrage von Edge, danach ohne Abfrage
+- [ ] Mit dem Lasso verschieben, skalieren, duplizieren, löschen; mit dem Stift auf dem Bild
+      schreiben; Rückgängig
+- [ ] Präsentationsfenster zeigt das Bild (auch eingefroren und nach Neuladen des Fensters)
+- [ ] Kopie speichern: Bild in Edge/Acrobat sichtbar, Datei nicht unnötig groß; Kopie in
+      Inkpane wieder öffnen und erneut speichern (Bild bleibt bearbeitbar, Datei wächst nicht)
+- [ ] Inkpane mit eingefügtem Bild schließen ohne Speichern, neu öffnen: Bild wiederhergestellt
 
 **0.12.0 (Etappe 11) auf dem Surface** – geprüft 03.12.2026
 

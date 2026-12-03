@@ -278,3 +278,27 @@ export function objectToAnnotation(obj: PageObject, toPdf: Matrix): ObjectAnnota
     hasText: text !== null,
   };
 }
+
+/** Ein eingefügtes Bild als Anmerkung: Rechteck und Inhalt des Erscheinungsbilds (Bild `/Im0`). */
+export interface ImageAnnotationData {
+  rect: [number, number, number, number];
+  content: string;
+}
+
+/**
+ * Erscheinungsbild eines eingefügten Bilds: Das Bild (Einheitsquadrat, Ursprung unten links)
+ * wird auf sein Rechteck der angezeigten Seite abgebildet – auch auf gedrehten Seiten.
+ */
+export function imageToAnnotation(obj: PageObject, toPdf: Matrix): ImageAnnotationData {
+  const [a, b, c, d, e, f] = toPdf;
+  const { x, y, w, h } = obj;
+  // (u, v) → Anzeige (x + u·w, y + h − v·h) → PDF
+  const cm = [a * w, b * w, -c * h, -d * h, a * x + c * (y + h) + e, b * x + d * (y + h) + f];
+  const corners = [applyMatrix(toPdf, x, y), applyMatrix(toPdf, x + w, y), applyMatrix(toPdf, x, y + h), applyMatrix(toPdf, x + w, y + h)];
+  const xs = corners.map((p) => p[0]);
+  const ys = corners.map((p) => p[1]);
+  return {
+    rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    content: `q\n${cm.map(num).join(' ')} cm\n/Im0 Do\nQ\n`,
+  };
+}

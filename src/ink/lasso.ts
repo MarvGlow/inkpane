@@ -63,9 +63,10 @@ interface EditDrag {
 
 type Drag = LassoDrag | EditDrag;
 
-/** Wofür eine Farbe gilt: Stift (auch Formen), Textmarker oder Objekt */
-function kindOf(element: InkElement): StrokeTool | 'object' {
-  return isPageObject(element) ? 'object' : element.tool;
+/** Wofür eine Farbe gilt: Stift (auch Formen), Textmarker oder Objekt; Bilder haben keine Farbe */
+function kindOf(element: InkElement): StrokeTool | 'object' | 'image' {
+  if (isPageObject(element)) return element.kind === 'image' ? 'image' : 'object';
+  return element.tool;
 }
 
 /**
@@ -289,6 +290,12 @@ export class LassoSelection {
     if (ids.length > 0) this.select(d.page, ids);
   }
 
+  /** Wählt Elemente der Seite `page` (z. B. ein gerade eingefügtes Bild). */
+  selectElements(page: number, ids: number[]): void {
+    this.clear();
+    if (ids.length > 0) this.select(page, ids);
+  }
+
   private select(page: number, ids: number[]): void {
     this.page = page;
     this.ids = new Set(ids);
@@ -338,7 +345,11 @@ export class LassoSelection {
   }
 
   private renderColorButton(strokes: readonly InkElement[]): void {
-    const colors = new Set(strokes.map((s) => s.color));
+    const colorable = strokes.filter((s) => kindOf(s) !== 'image');
+    // Nur Bilder gewählt: nichts umzufärben
+    this.colorButton.hidden = colorable.length === 0;
+    if (colorable.length === 0) this.closeColors();
+    const colors = new Set(colorable.map((s) => s.color));
     const dot = this.colorButton.firstElementChild as HTMLElement;
     dot.style.background = colors.size === 1 ? [...colors][0]! : 'conic-gradient(#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ef4444)';
   }

@@ -15,8 +15,9 @@ import {
   type PDFContext,
   type PDFObject,
 } from 'pdf-lib';
-import { objectToAnnotation, strokeToAnnotation, type Matrix } from './appearance';
-import { isPageObject, type InkElement, type PageObject } from '../ink/objects';
+import { imageToAnnotation, objectToAnnotation, strokeToAnnotation, type Matrix } from './appearance';
+import { isImageObject, isPageObject, type InkElement, type PageObject } from '../ink/objects';
+import type { ImageType } from '../ink/images';
 import { INK_ATTACHMENT_NAME } from './ink-data';
 import { SHAPE_FILL_OPACITY, type Stroke } from '../ink/stroke';
 import { PATTERN_STYLES, isIdentityPlan, patternLines, type PageSource } from '../pdf/page-source';
@@ -33,6 +34,13 @@ export interface PageInk {
   toPdf: Matrix;
   /** Striche und Objekte in Zeichenreihenfolge (so werden die Anmerkungen angelegt) */
   elements: InkElement[];
+}
+
+/** Bilddaten eines eingefügten Bilds für die Kopie */
+export interface ImagePayload {
+  id: string;
+  type: ImageType;
+  bytes: Uint8Array;
 }
 
 /** Wird beim Laden geschützter PDFs geworfen (pdf-lib kann sie nicht schreiben). */
@@ -77,20 +85,36 @@ export async function writeCopy(
   pages: readonly PageInk[],
   inkJson: Uint8Array,
   plan: readonly PageSource[] | null = null,
+  images: readonly ImagePayload[] = [],
 ): Promise<Uint8Array> {
   const doc = await load(base);
   removeInkpaneAnnotations(doc);
   removeInkAttachment(doc);
   const now = new Date();
   const allPages = plan ? applyPagePlan(doc, plan) : doc.getPages();
+  // Jedes Bild nur einmal in die Datei, auch wenn es mehrfach vorkommt
+  const imageRefs = new Map<string, PDFRef>();
+  for (const image of images) {
+    if (imageRefs.has(image.id)) continue;
+    try {
+      // Kopie im eigenen Realm (pdf-lib prüft mit instanceof)
+      const bytes = new Uint8Array(image.bytes);
+      const embedded = image.type === 'image/jpeg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+      imageRefs.set(image.id, embedded.ref);
+    } catch (error) {
+      console.warn('Bild nicht eingebettet', error);
+    }
+  }
   for (const { pageIndex, toPdf, elements } of pages) {
     const page = allPages[pageIndex];
     if (!page) continue;
     // Reihenfolge der Anmerkungen = Zeichenreihenfolge: Objekte decken ältere Striche ab
     for (const element of elements) {
-      const ref = isPageObject(element)
-        ? createObjectAnnotation(doc.context, page.ref, element, toPdf, now)
-        : createInkAnnotation(doc.context, page.ref, element, toPdf, now);
+      const ref = isImageObject(element)
+        ? createImageAnnotation(doc.context, page.ref, element, imageRefs.get(element.image), toPdf, now)
+        : isPageObject(element)
+          ? createObjectAnnotation(doc.context, page.ref, element, toPdf, now)
+          : createInkAnnotation(doc.context, page.ref, element, toPdf, now);
       if (ref) page.node.addAnnot(ref);
     }
   }
@@ -283,6 +307,34 @@ function createObjectAnnotation(context: PDFContext, pageRef: PDFRef, obj: PageO
   return context.register(annot);
 }
 
+/**
+ * Eingefügtes Bild als Stempel-Anmerkung, deren Erscheinungsbild das Bild zeigt (so erscheint es
+ * in Edge, Acrobat usw. an seiner Stelle und in Zeichenreihenfolge zwischen den Strichen).
+ */
+function createImageAnnotation(context: PDFContext, pageRef: PDFRef, obj: PageObject, imageRef: PDFRef | undefined, toPdf: Matrix, now: Date): PDFRef | null {
+  if (!imageRef) return null;
+  const data = imageToAnnotation(obj, toPdf);
+  const appearance = context.flateStream(data.content, {
+    Type: 'XObject',
+    Subtype: 'Form',
+    BBox: data.rect,
+    Resources: { XObject: { Im0: imageRef } },
+  });
+  const apRef = context.register(appearance);
+  const annot = context.obj({
+    Type: 'Annot',
+    Subtype: 'Stamp',
+    Rect: data.rect,
+    F: 4,
+    P: pageRef,
+    AP: { N: apRef },
+  });
+  annot.set(PDFName.of('NM'), PDFString.of(`${NM_PREFIX}img-${obj.id}-${now.getTime().toString(36)}`));
+  annot.set(PDFName.of('M'), PDFString.fromDate(now));
+  annot.set(KEY_MARK, PDFBool.True);
+  return context.register(annot);
+}
+
 /** Inkpane-Anmerkung? Erkannt am eigenen Schlüssel oder an der Kennung (NM). */
 function isInkpaneAnnot(dict: PDFDict): boolean {
   if (dict.has(KEY_MARK)) return true;
@@ -319,10 +371,29 @@ function deleteAppearance(context: PDFContext, annot: PDFDict): void {
     if (raw instanceof PDFRef) {
       const target = context.lookup(raw);
       if (target instanceof PDFDict) deleteRefs(context, target);
+      if (target instanceof PDFStream) deleteImages(context, target.dict);
       context.delete(raw);
     } else if (raw instanceof PDFDict) {
       deleteRefs(context, raw);
     }
+  }
+}
+
+/**
+ * Bilder im Erscheinungsbild einer Inkpane-Anmerkung (eingefügte Bilder) samt Transparenzmaske
+ * löschen – sie gehören nur zu Inkpane-Anmerkungen und kämen beim nächsten Speichern neu hinzu.
+ */
+function deleteImages(context: PDFContext, form: PDFDict): void {
+  const resources = form.lookup(PDFName.of('Resources'));
+  const xobjects = resources instanceof PDFDict ? resources.lookup(PDFName.of('XObject')) : undefined;
+  if (!(xobjects instanceof PDFDict)) return;
+  for (const [, value] of xobjects.entries()) {
+    if (!(value instanceof PDFRef)) continue;
+    const image = context.lookup(value);
+    if (!(image instanceof PDFStream) || image.dict.lookup(PDFName.of('Subtype')) !== PDFName.of('Image')) continue;
+    const mask = image.dict.get(PDFName.of('SMask'));
+    if (mask instanceof PDFRef) context.delete(mask);
+    context.delete(value);
   }
 }
 

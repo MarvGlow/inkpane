@@ -1,5 +1,6 @@
 import type { Stroke } from '../ink/stroke';
 import type { InkElement } from '../ink/objects';
+import type { StoredImage } from '../ink/images';
 import type { PageSource } from '../pdf/page-source';
 import type { BlackKeyAction } from '../app/app-settings';
 
@@ -71,6 +72,8 @@ export type ToPresentation =
   | { type: 'doc'; id: string; name: string; file: File }
   | { type: 'forget'; id: string }
   | { type: 'show'; view: ShownView | null }
+  /** Bilddaten eingefügter Bilder; jedes Bild wird nur einmal je Fenster geschickt (vor `ink`) */
+  | { type: 'images'; images: StoredImage[] }
   | { type: 'ink'; docId: string; pageId: number; strokes: InkElement[] }
   | { type: 'live'; docId: string; pageId: number; stroke: Stroke | null }
   /** Laserpointer: neue Punkte in PDF-Punkten der Seite (ältester zuerst) oder `null` (ausblenden) */

@@ -1,4 +1,5 @@
 import type { InkData } from './ink-data';
+import type { StoredImage } from '../ink/images';
 import type { PageSource } from '../pdf/page-source';
 import { dbDelete, dbGet, dbGetAll, dbPut } from './app-db';
 
@@ -16,6 +17,8 @@ export interface RecoveryEntry {
   ink: InkData;
   /** Seitenfolge, falls Seiten eingefügt, gelöscht oder verschoben wurden (seit Etappe 5) */
   pages?: PageSource[];
+  /** Bilddaten der eingefügten Bilder (seit Etappe 12; als Blob, nicht in `ink`) */
+  images?: StoredImage[];
   /** Datei-Handle (sofern vorhanden), damit das Dokument direkt wieder geöffnet werden kann */
   handle?: FileSystemFileHandle;
 }

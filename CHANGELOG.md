@@ -3,6 +3,27 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.13.0] – 03.12.2026 – Etappe 12: Bilder aus der Zwischenablage
+
+### Hinzugefügt
+
+- **Bild einfügen** mit **Strg+V** oder dem Knopf „Bild einfügen“ in der Leiste des Werkzeugs
+  „Objekt“: Das Bild aus der Zwischenablage erscheint mittig im sichtbaren Teil der aktuellen
+  Seite (höchstens 70 % der Seite) und ist gleich mit dem Lasso gewählt
+- Große Bilder werden auf 2048 Bildpunkte (längste Kante) verkleinert und platzsparend
+  gespeichert (PNG, große Fotos als JPEG)
+- Bilder mit dem Lasso **verschieben, skalieren, duplizieren, löschen**; Antippen wählt das Bild
+  samt der Schrift darauf. Bilder decken Älteres ab, der Stift schreibt darauf
+- Bilder erscheinen im **Präsentationsfenster**, in den Miniaturen, auf dunklen Seiten und in der
+  gespeicherten Kopie **als Bild im PDF** (auch in anderen Programmen sichtbar); beim Wiederöffnen
+  der Kopie bleiben sie bearbeitbar. Der Zwischenspeicher sichert auch die Bilder
+- Tastenkürzel-Übersicht: Strg+V
+
+### Geändert
+
+- Gespeicherte Strichdaten haben das Format Version 4 (Bilder); Kopien aus älteren Versionen
+  lassen sich weiter öffnen
+
 ## [0.12.0] – 02.12.2026 – Etappe 11: Standardobjekte
 
 ### Hinzugefügt

@@ -11,7 +11,8 @@
  */
 import { drawStroke } from './draw';
 import { isPageObject, objectGeometry, type InkElement, type PageObject, type PathCmd } from './objects';
-import { darkInkColor } from './page-theme';
+import { DARK_PAGE_FILTER, darkInkColor } from './page-theme';
+import { imageStore } from './images';
 import { strokeBounds, type Stroke } from './stroke';
 import { HIGHLIGHTER_OPACITY } from './tools';
 
@@ -48,6 +49,10 @@ function toPath2D(path: readonly PathCmd[], scale: number): Path2D {
 
 /** Zeichnet ein Objekt. `dark`: Farben wie auf einer dunkel dargestellten Seite. */
 export function drawObject(ctx: CanvasRenderingContext2D, obj: PageObject, scale: number, dark = false): void {
+  if (obj.kind === 'image') {
+    drawImageObject(ctx, obj, scale, dark);
+    return;
+  }
   const color = (c: string): string => (dark ? darkInkColor(c) : c);
   const geometry = objectGeometry(obj);
   ctx.save();
@@ -72,6 +77,32 @@ export function drawObject(ctx: CanvasRenderingContext2D, obj: PageObject, scale
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
     ctx.fillText(text.text, text.x * scale, text.y * scale);
+  }
+  ctx.restore();
+}
+
+/**
+ * Zeichnet ein eingefügtes Bild. Auf dunklen Seiten wird es wie die Bilder im PDF umgekehrt
+ * (gleicher Filter wie die Seite). Solange es noch dekodiert wird, steht eine helle Fläche da.
+ */
+function drawImageObject(ctx: CanvasRenderingContext2D, obj: PageObject, scale: number, dark: boolean): void {
+  const x = obj.x * scale;
+  const y = obj.y * scale;
+  const w = obj.w * scale;
+  const h = obj.h * scale;
+  const bitmap = obj.image ? imageStore.bitmap(obj.image) : undefined;
+  ctx.save();
+  if (bitmap) {
+    if (dark) ctx.filter = DARK_PAGE_FILTER;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, x, y, w, h);
+  } else {
+    ctx.fillStyle = dark ? '#2a2f36' : '#eef1f4';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = dark ? '#59616b' : '#b8c0ca';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1));
   }
   ctx.restore();
 }

@@ -35,6 +35,8 @@ import { SettingsDialog } from './settings-dialog';
 import { askUnsaved } from './dialog';
 import { LaserLayer } from '../ink/laser';
 import type { Tool } from '../ink/tools';
+import { clipboardImage, imageStore, prepareImage, readClipboardImage, type StoredImage } from '../ink/images';
+import { createImageObject, placeImageRect } from '../ink/objects';
 
 /** Einbuchstabige Tastenkürzel für die Werkzeuge (deutsch: Stift, Textmarker, Radierer, Laser, Hand) */
 const TOOL_KEYS: Record<string, Tool> = { s: 'pen', t: 'highlighter', g: 'shape', o: 'object', e: 'lasso', r: 'eraser', l: 'laser', h: 'hand' };
@@ -102,6 +104,7 @@ export class Workspace {
     this.inkControls = new InkControls(this.tools, {
       undo: () => this.tabs.active?.ink.undo(),
       redo: () => this.tabs.active?.ink.redo(),
+      pasteImage: () => void this.pasteFromClipboard(),
     });
     shell.inkbarHost.append(this.inkControls.element);
 
@@ -165,6 +168,8 @@ export class Workspace {
     // „Öffnen mit → Inkpane“ im Explorer (nur in der installierten App)
     installLaunchHandler((result) => void this.openResult(result));
     window.addEventListener('keydown', (event) => this.handleKey(event));
+    // Strg+V: Bild aus der Zwischenablage (das Einfügen-Ereignis braucht keine Erlaubnis)
+    document.addEventListener('paste', (event) => this.handlePaste(event));
     // Browser-Zoom der ganzen App verhindern; die Seitenansicht zoomt selbst
     window.addEventListener('wheel', (event) => event.ctrlKey && event.preventDefault(), { passive: false });
     // Vor dem Schließen des Fensters: Zwischenspeicher sofort schreiben und bei ungespeicherten
@@ -502,6 +507,89 @@ export class Workspace {
       const n = tab.clip.pages.length;
       showToast(n === 1 ? `Seite als Seite ${at + 1} eingefügt.` : `${n} Seiten ab Seite ${at + 1} eingefügt.`, 'info', 3000);
     });
+  }
+
+  /** Strg+V: Bild aus der Zwischenablage auf der aktuellen Seite einfügen. */
+  private handlePaste(event: ClipboardEvent): void {
+    if (document.querySelector('dialog[open]')) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, textarea, select, [contenteditable]')) return;
+    const tab = this.tabs.active;
+    if (!tab) return;
+    event.preventDefault();
+    const blob = clipboardImage(event.clipboardData);
+    if (!blob) {
+      showToast('Die Zwischenablage enthält kein Bild.', 'info', 3000);
+      return;
+    }
+    void this.insertImage(tab, blob);
+  }
+
+  /** Knopf „Bild einfügen“: Zwischenablage lesen (Edge fragt beim ersten Mal nach der Erlaubnis). */
+  private async pasteFromClipboard(): Promise<void> {
+    const tab = this.tabs.active;
+    if (!tab) return;
+    let blob: Blob | null;
+    try {
+      blob = await readClipboardImage();
+    } catch (error) {
+      console.warn('Zwischenablage nicht lesbar', error);
+      showToast('Kein Zugriff auf die Zwischenablage. Bitte den Zugriff erlauben oder Strg+V drücken.', 'error', 6000);
+      return;
+    }
+    if (!blob) {
+      showToast('Die Zwischenablage enthält kein Bild.', 'info', 3000);
+      return;
+    }
+    await this.insertImage(tab, blob);
+  }
+
+  /**
+   * Fügt ein Bild mittig in den sichtbaren Teil der aktuellen Seite ein (ein Schritt) und wählt es
+   * mit dem Lasso aus – so lässt es sich gleich verschieben und skalieren.
+   */
+  private async insertImage(tab: OpenTab, blob: Blob): Promise<void> {
+    const pageId = tab.ink.pageId(tab.viewer.state.page);
+    let image: StoredImage;
+    try {
+      image = await prepareImage(blob);
+      await imageStore.add(image);
+    } catch (error) {
+      console.error(error);
+      showToast('Das Bild konnte nicht gelesen werden.', 'error');
+      return;
+    }
+    if (!imageStore.bitmap(image.id)) {
+      showToast('Das Bild konnte nicht gelesen werden.', 'error');
+      return;
+    }
+    // Inzwischen geschlossen oder die Seite verschoben/gelöscht?
+    if (!this.tabs.all.includes(tab)) return;
+    let page = -1;
+    for (let i = 0; i < tab.ink.pageCount; i++) if (tab.ink.pageId(i) === pageId) page = i;
+    if (page < 0) return;
+    const size = tab.pages.size(page);
+    const obj = createImageObject(image.id, placeImageRect(image.width, image.height, this.visibleCenter(tab, page, size), size));
+    tab.ink.addStroke(page, obj);
+    if (tab === this.tabs.active) {
+      this.tools.update({ tool: 'lasso' });
+      tab.pen.selection.selectElements(page, [obj.id]);
+    }
+  }
+
+  /** Mitte des sichtbaren Teils der Seite `page` (PDF-Punkte); sonst die Seitenmitte. */
+  private visibleCenter(tab: OpenTab, page: number, size: { width: number; height: number }): { x: number; y: number } {
+    const fallback = { x: size.width / 2, y: size.height / 2 };
+    const slot = tab.viewer.pageElement(page);
+    if (!slot) return fallback;
+    const p = slot.getBoundingClientRect();
+    const v = tab.viewer.element.getBoundingClientRect();
+    const left = Math.max(p.left, v.left);
+    const right = Math.min(p.right, v.right);
+    const top = Math.max(p.top, v.top);
+    const bottom = Math.min(p.bottom, v.bottom);
+    if (right <= left || bottom <= top || p.width <= 0 || p.height <= 0) return fallback;
+    return { x: (((left + right) / 2 - p.left) / p.width) * size.width, y: (((top + bottom) / 2 - p.top) / p.height) * size.height };
   }
 
   /** Seitenzahl kurz über der Seitenansicht einblenden (beim Blättern und Scrollen). */

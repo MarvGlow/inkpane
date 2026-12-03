@@ -3,6 +3,7 @@ import { h } from '../app/dom';
 import { PageInkLayer } from '../ink/ink-overlay';
 import type { Stroke } from '../ink/stroke';
 import type { InkElement } from '../ink/objects';
+import { imageStore } from '../ink/images';
 import { LruCache } from '../pdf/lru';
 import { loadPdf } from '../pdf/pdfjs';
 import { outputScale, releaseCanvas, renderSourceCanvas, renderSourceRegion } from '../pdf/render-page';
@@ -113,6 +114,12 @@ export class PresentationView {
       () => Math.max(6, Math.min(stage.clientWidth, stage.clientHeight) / 120),
     );
     stage.append(this.box, this.laser.canvas, this.blankCover);
+    // Ein Bild ist fertig dekodiert: die gezeigte Seite neu zeichnen
+    imageStore.onReady(() => {
+      if (!this.shownInk) return;
+      this.ink.redraw(this.strokes.get(this.shownInk) ?? [], this.liveFor(this.shownInk));
+      this.schedulePreview();
+    });
     new ResizeObserver(() => void this.update()).observe(stage);
     this.applySettings();
   }
@@ -132,6 +139,9 @@ export class PresentationView {
       case 'show':
         this.wanted = message.view;
         void this.update();
+        break;
+      case 'images':
+        for (const image of message.images) void imageStore.add(image);
         break;
       case 'ink': {
         const key = inkKey(message.docId, message.pageId);

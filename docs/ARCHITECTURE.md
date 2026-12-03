@@ -40,6 +40,7 @@ index.html ──► src/main.ts
                  │         │    └─ ink/lasso.ts      LassoSelection: Auswahl-Rahmen, Verschieben/Skalieren (Geometrie: ink/selection.ts)
                  │         ├─ ink/objects.ts         Standardobjekte: Modell, Platzierung, Geometrie (Bildschirm und PDF)
                  │         ├─ ink/compose.ts         Zeichnen mit Objekten: Ebenen aufteilen, Reihenfolge, Textmarker über Objekten
+                 │         ├─ ink/images.ts          Eingefügte Bilder: Bilddaten je Fenster (ImageStore), Aufbereiten, Zwischenablage
                  │         ├─ ink/stroke-probe.ts    Stift-Diagnose (Stifttest, ?pendebug=1, ?touchaction=none|pan|auto)
                  │         └─ save/persistence.ts    DocumentPersistence: Kopie speichern, Wiederöffnen, Zwischenspeicher
                  │              └─ save/save-client.ts → save/save-worker.ts (Web Worker, pdf-lib)
@@ -289,6 +290,27 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   `strokesOnObject` nimmt die Striche darauf mit. `transformElement`, `duplicateStrokes` und
   `recolorStroke` behandeln beide Arten; Objektfarben stehen in einer eigenen Zeile.
 
+### Eingefügte Bilder (Etappe 12, `ink/images.ts`, siehe `decisions/004-objekte.md`)
+
+- Ein Bild ist ein `PageObject` der Art `image` mit dem Feld `image` (Kennung der Bilddaten);
+  Lage und Größe wie bei den Standardobjekten, kein Rand, `color` ohne Bedeutung. Damit gelten
+  Zeichenreihenfolge, Abdeckung (Radierer), Lasso, Rückgängig, Seiten duplizieren/kopieren und
+  Miniaturen ohne Sonderweg.
+- Die Bilddaten liegen **einmal je Fenster** im `ImageStore` (`imageStore`): Kennung → `{ type,
+  width, height, blob }` plus das dekodierte `ImageBitmap`. Die Kennung sind die ersten 32
+  Hex-Zeichen des SHA-256 der Daten – gleiche Bilder teilen sich einen Eintrag, auch nach dem
+  Speichern und Wiederöffnen. Einträge werden nie entfernt (Rückgängig).
+- **Einfügen** (`Workspace.insertImage`): Strg+V über das `paste`-Ereignis (keine Erlaubnis
+  nötig) bzw. Knopf „Bild einfügen“ in der Leiste des Werkzeugs „Objekt“
+  (`navigator.clipboard.read()`, Edge fragt einmal). `prepareImage` verkleinert auf höchstens
+  2048 px an der längsten Kante und kodiert neu: PNG, große Bilder ohne Transparenz (> 1 MB) als
+  JPEG (Qualität 0,9), wenn das kleiner ist. Erst nach dem Dekodieren kommt das Objekt ins
+  Dokument (`placeImageRect`: 96 dpi, höchstens 70 % der Seite, mittig im sichtbaren Teil der
+  aktuellen Seite); danach wählt das Lasso es aus.
+- **Zeichnen** (`drawObject` → `drawImageObject`): `drawImage` des Bitmaps; auf dunklen Seiten
+  mit `DARK_PAGE_FILTER` wie die Bilder im PDF. Fehlt das Bitmap noch, steht eine helle Fläche
+  da; `ImageStore.onReady` meldet fertige Bilder (das Präsentationsfenster zeichnet dann neu).
+
 ### Zeichenebenen (`ink/ink-overlay.ts`)
 
 - Jede Seite im sichtbaren Bereich (gleicher Vorlauf wie beim Rendern) bekommt ein
@@ -495,6 +517,7 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 |----------|-----------|--------|
 | → Präsentation | `doc` | Dokument-ID, Name und die angezeigte Datei `displayFile` (einmal je Dokument; bei einer Inkpane-Kopie ohne deren Anmerkungen) |
 | → Präsentation | `show` | Dokument, Seite, Scrollstand in der Seite (`focus` 0–1), sichtbarer Bereich (`region`, nur „Ausschnitt“) oder `null` |
+| → Präsentation | `images` | Bilddaten (`Blob`) eingefügter Bilder, je Bild nur einmal je Präsentationsfenster, direkt vor dem `ink`, das sie braucht |
 | → Präsentation | `ink` | alle Striche der gezeigten Seite |
 | → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
 | → Präsentation | `laser` | Laserpointer: neue Punkte in PDF-Punkten der Seite oder `null`, Farbe |
@@ -564,8 +587,8 @@ neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Fo
 3. **Schreiben im Save-Worker** (`save-worker.ts`, pdf-lib): Grundlage sind die Bytes, die
    PDF.js anzeigt (`proxy.getData()`). Vorhandene Inkpane-Anmerkungen und der alte Anhang werden
    entfernt (samt Erscheinungsbild-Streams, damit nichts verwaist), dann in Zeichenreihenfolge je Strich eine
-   Ink- bzw. je Objekt eine Quadrat-Anmerkung angelegt und die Strichdaten angehängt. Die Bytes gehen per Transfer hin und
-   zurück.
+   Ink- bzw. je Objekt eine Quadrat-Anmerkung (je Bild eine Stempel-Anmerkung) angelegt und die Strichdaten angehängt.
+   Die Bytes (auch die der Bilder) gehen per Transfer hin und zurück.
 4. **Datei schreiben** mit `createWritable()` (Edge schreibt in eine Zwischendatei und ersetzt
    erst beim Schließen). Danach `InkDocument.markSaved(revision)` mit dem Zählerstand vom
    **Beginn** des Speicherns – wer währenddessen weiterzeichnet, bleibt „ungespeichert“.
@@ -588,16 +611,26 @@ neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Fo
   runde Ecken). Der Kopf „Aufgabe“ ist Text in `/F1` = Helvetica-Bold (Standardschrift, nicht
   eingebettet), Textrichtung über `Tm` passend zur Seitendrehung. Alle Anmerkungen einer Seite
   stehen in Zeichenreihenfolge in `/Annots`.
+- Eingefügte Bilder (seit 0.13.0): `/Subtype /Stamp`, Erscheinungsbild mit dem Bild als
+  `/XObject /Im0` (`embedPng` bzw. `embedJpg`, je Bild nur einmal in der Datei, PNG mit
+  Transparenz samt `/SMask`); `imageToAnnotation` bildet das Einheitsquadrat per `cm` auf das
+  Rechteck ab (auch auf gedrehten Seiten). Beim erneuten Speichern bzw. Bereinigen löscht
+  `deleteImages` die Bilder im Erscheinungsbild alter Inkpane-Anmerkungen mit – die Datei
+  wächst nicht.
 
 ### Eingebettete Strichdaten (`ink-data.ts`)
 
 - Anhang `inkpane-strokes.json` im Namensbaum `/Names /EmbeddedFiles` (sortiert eingefügt; bei
   einem Baum mit Unterknoten als eigenes Blatt), Flate-komprimiert, mit Beschreibung.
-- JSON `{ format: 'inkpane-ink', version: 3, pageCount, pages: [{ page, strokes: [{ tool,
-  color, width, spread, z, points, shape? }], objects?: [{ kind, x, y, w, h, color, z }] }] }` in
+- JSON `{ format: 'inkpane-ink', version: 4, pageCount, pages: [{ page, strokes: [{ tool,
+  color, width, spread, z, points, shape? }], objects?: [{ kind, x, y, w, h, color?, image?, z }] }],
+  images?: [{ id, type, width, height, data }] }` in
   Anzeige-Koordinaten wie im Strichmodell, Koordinaten auf 0,01 pt gerundet. `shape`
   (`{ kind, fill }`) gibt es seit Version 2 (Formen, Etappe 9), `objects` seit Version 3
-  (Etappe 11); gelesen werden Version 1 bis 3. `parseInk` prüft jeden Strich und jedes Objekt
+  (Etappe 11), Bilder seit Version 4 (Etappe 12: Objekt `kind: 'image'` mit `image` statt
+  `color`, Bilddaten Base64 in `images`, nur in der Kopie); gelesen werden Version 1 bis 4.
+  `readInk` liefert zusätzlich die Bilddaten, die vor `InkDocument.load` in den `ImageStore`
+  kommen. `parseInk` prüft jeden Strich und jedes Objekt
   und verwirft Kaputtes (unbekannte Formen werden gewöhnliche Striche); Striche und Objekte
   werden über `z` zusammengeführt und bekommen neue IDs und neue, steigende `z` – die
   Reihenfolge bleibt.
@@ -615,7 +648,8 @@ Verlauf, nicht „ungespeichert“).
 
 - IndexedDB `inkpane` (`app-db.ts`, seit 0.9.0 Version 2), Speicher `recovery`, Schlüssel `recoveryKey` (PDF.js-Fingerabdruck,
   Name, Größe). Wert: Name, Zeit, Strichdaten, ggf. Seitenfolge (`pages`, nur wenn geändert;
-  beim Laden geprüft), ggf. Datei-Handle.
+  beim Laden geprüft), ggf. Datei-Handle, ggf. die benutzten Bilder (`images`, als `Blob` –
+  nicht Base64, das wäre bei jedem Zwischenspeichern teuer).
 - Geschrieben 1,5 s nach der letzten Änderung, sofort bei `visibilitychange` (verdeckt) und
   `beforeunload`; gelöscht nach erfolgreichem Speichern, beim Schließen ohne Speichern und bei
   „Verwerfen“. Zugriffe laufen nacheinander (eine Promise-Kette je Dokument).

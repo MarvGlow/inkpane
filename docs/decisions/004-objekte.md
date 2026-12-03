@@ -1,6 +1,6 @@
 # 004 – Formen und Objekte im Datenmodell
 
-Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0, Lasso-Auswahl in 0.11.0, Standardobjekte in 0.12.0; Bilder folgen)
+Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0, Lasso-Auswahl in 0.11.0, Standardobjekte in 0.12.0, Bilder in 0.13.0)
 
 ## Kontext
 
@@ -68,6 +68,31 @@ Ergänzt Punkt 6, ändert ihn nicht:
   Zeichenreihenfolge, damit Objekte auch in anderen Programmen ältere Striche abdecken.
 - Der Radierer entfernt keine Objekte und lässt Striche stehen, die an der Radierstelle von
   einem Objekt darüber verdeckt sind (Abdeckung). Objekte löscht man mit dem Lasso.
+
+## Festlegungen in Etappe 12 (0.13.0)
+
+Ergänzt Punkt 6, ändert ihn nicht:
+
+- Ein Bild ist ein `PageObject` mit `kind: 'image'` und dem Feld `image` (Kennung der
+  Bilddaten). Lage und Größe wie bei den Objekten; kein Rand, `color` ohne Bedeutung, keine
+  Farbwahl im Lasso.
+- Die Kennung ist ein Hash der Bilddaten (die ersten 32 Hex-Zeichen des SHA-256). Die Daten
+  liegen einmal je Fenster in einem Bildspeicher (`ink/images.ts`), nicht in der Elementliste.
+  Gleiche Bilder (dupliziert, mehrfach eingefügt) belegen so nur einen Eintrag.
+- Eingefügt wird verkleinert (längste Kante höchstens 2048 px) und neu kodiert: PNG, große Bilder
+  ohne Transparenz als JPEG, wenn das kleiner ist. So bleiben Kopie und Zwischenspeicher klein,
+  und pdf-lib kann jedes Bild einbetten.
+- Datenformat Version 4: Bild-Objekte stehen mit `image` statt `color` in `objects`; die
+  Bilddaten stehen einmal je Bild in einer Liste `images` (`id`, `type`, `width`, `height`,
+  `data` Base64) – im eingebetteten Anhang der Kopie. Der Zwischenspeicher (IndexedDB) hält die
+  Bilder stattdessen als `Blob` neben den Strichdaten (kein Base64 bei jedem Zwischenspeichern).
+  Gelesen werden die Versionen 1 bis 4. Verworfen: je Bild ein eigener Anhang – mehr Aufwand im
+  Namensbaum ohne Vorteil, da die Kopie die Daten ohnehin enthält.
+- Im PDF ist ein Bild eine `/Stamp`-Anmerkung, deren Erscheinungsbild das Bild als XObject
+  zeichnet (je Bild nur einmal in der Datei), in Zeichenreihenfolge zwischen den übrigen
+  Anmerkungen. Das Bild steht damit zweimal in der Kopie (als Bild und in den Inkpane-Daten) –
+  hinnehmbar, dafür liest Inkpane seine Daten wie bisher nur aus dem Anhang.
+- Das Präsentationsfenster bekommt die Bilddaten je Bild einmal (Nachricht `images` vor `ink`).
 
 ## Folgen
 

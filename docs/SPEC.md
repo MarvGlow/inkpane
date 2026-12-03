@@ -131,7 +131,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 ### 3.6 Rückgängig und Wiederholen
 
 - Je geöffnetem Dokument die **letzten 20 Schritte** (einstellbar 10–50)
-- Ein Schritt = ein Strich, eine Radierung, eine Seitenoperation, eine Aktion mit der Auswahl
+- Ein Schritt = ein Strich, eine Radierung, ein eingefügtes Objekt bzw. Bild, eine Seitenoperation, eine Aktion mit der Auswahl
   (verschieben, skalieren, duplizieren, umfärben, löschen)
 - Bedienung über Knöpfe in der Zeichenleiste sowie Strg+Z, Strg+Y und Strg+Umschalt+Z
 - Die Strichdaten sind Vektoren und klein; die Begrenzung dient vor allem der Übersicht
@@ -193,7 +193,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Seiten (Hell / Dunkel / Wie Design), Lage der Zeichenleiste, Rückgängig-Schritte (10–50),
   Seitentaste, Laserfarbe, „Mit Finger zeichnen“, Formerkennung (ein/aus), Vorschau der
   Präsentation und eine Übersicht der Tastenkürzel; lokal gemerkt
-- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y; S Stift, T Textmarker, G Form, E Auswahl (Lasso),
+- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y, Strg+V (Bild einfügen); S Stift, T Textmarker, G Form, E Auswahl (Lasso),
   R Radierer, L Laserpointer, H Hand; Entf bzw. Rücktaste löscht die Auswahl, Esc hebt sie auf; Umschalt beim Aufziehen einer Form rastet ein; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
   F5 Präsentieren; F Einfrieren/Freigeben; B, „.“ Schwarzbild; W Weißbild; A Einpassen wechseln; F1 Übersicht.
   Einbuchstabige Kürzel wirken nicht in Eingabefeldern
@@ -302,7 +302,7 @@ jede für sich auf dem Surface geprüft werden kann.
   Werkzeugwechsel oder eine Seitenoperation heben sie auf. Präsentationsfenster und Miniaturen
   zeigen Verschieben und Skalieren live mit, den Rahmen nicht
 - Formen bleiben beim Verschieben und Skalieren Formen; das Datenformat ändert sich nicht.
-  Objekte (seit Etappe 11) gehören zur Auswahl; Bilder (Etappe 12) kommen dazu
+  Objekte (seit Etappe 11) und Bilder (seit Etappe 12) gehören zur Auswahl
 
 **Etappe 11 – Standardobjekte (umgesetzt in 0.12.0)**
 
@@ -324,11 +324,25 @@ jede für sich auf dem Surface geprüft werden kann.
 - Gespeichert als Quadrat-Anmerkung mit eigenem Erscheinungsbild, in Zeichenreihenfolge
   zwischen den Strichen; Datenformat Version 3 (Liste `objects` je Seite, siehe 004)
 
-**Etappe 12 – Bilder aus der Zwischenablage (geplant)**
+**Etappe 12 – Bilder aus der Zwischenablage (umgesetzt in 0.13.0)**
 
-- Strg+V bzw. „Einfügen“ fügt ein Bild aus der Zwischenablage auf der aktuellen Seite ein
-  (verkleinert auf eine sinnvolle Auflösung); mit dem Lasso verschieb- und skalierbar; im
-  Präsentationsfenster sichtbar, beim Speichern als Bild im PDF
+- **Strg+V** bzw. der Knopf **„Bild einfügen“** (in der Leiste des Werkzeugs „Objekt“) fügt ein
+  Bild aus der Zwischenablage auf der aktuellen Seite ein – mittig im sichtbaren Teil der Seite,
+  in natürlicher Größe (96 dpi), höchstens 70 % der Seitenbreite bzw. -höhe. Der Knopf liest die
+  Zwischenablage selbst; Edge fragt dafür beim ersten Mal nach der Erlaubnis (Strg+V braucht
+  keine). Enthält die Zwischenablage kein Bild, erscheint ein Hinweis
+- Das Bild wird auf höchstens **2048 Bildpunkte** an der längsten Kante verkleinert und neu
+  gespeichert: als PNG (Bildschirmfotos bleiben scharf), große Bilder ohne Transparenz als JPEG,
+  wenn das kleiner ist
+- Danach ist das Bild mit dem **Lasso** gewählt: verschieben, gleichmäßig skalieren,
+  duplizieren, löschen; Antippen wählt es samt der Schrift darauf. Bilder haben keine Farbe
+  (keine Farbwahl in der Leiste). Einfügen ist ein Schritt für Rückgängig
+- Bilder sind Objekte: Sie teilen sich die Zeichenreihenfolge mit Strichen und Objekten (decken
+  Älteres ab, der Stift schreibt darauf), der Radierer entfernt sie nicht
+- Sichtbar in Präsentationsfenster, Miniaturen und auf dunklen Seiten (dort umgekehrt wie die
+  Bilder im PDF). Gespeichert als **Bild im PDF** (Stempel-Anmerkung mit dem Bild als
+  Erscheinungsbild, in Zeichenreihenfolge) und in den Inkpane-Daten bearbeitbar; Datenformat
+  Version 4 (siehe 004). Auch der Zwischenspeicher enthält die Bilder
 
 **Etappe 13 – Ebenen und Koordinatensystem (geplant; Wünsche aus der Prüfrunde vom 03.12.2026)**
 
@@ -369,7 +383,7 @@ oder als eigenes Textfeld; nur bei Bedarf
 | 9 | Formen und Vorlagen | Form-Werkzeug, Formerkennung, Füllung, Lineaturen, Millimeterpapier, Koordinatensysteme, Datenformat 2 |
 | 10 | Lasso-Auswahl | Auswählen, verschieben, skalieren, löschen, duplizieren, umfärben (0.11.0) |
 | 11 | Standardobjekte | Notizzettel, Aufgabe, Schreibfeld, Gedanken- und Sprechblase; Objekte im Datenmodell (0.12.0) |
-| 12 | Bilder | Bilder aus der Zwischenablage einfügen |
+| 12 | Bilder | Bilder aus der Zwischenablage einfügen (0.13.0) |
 | 13 | Ebenen und Koordinatensystem | Nach vorne/hinten schicken, zwei Koordinatensysteme I. Quadrant je Seite |
 | – | Textfelder (optional) | Getippter Text, nur bei Bedarf |
 
@@ -393,4 +407,4 @@ Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
 - ~~Datenmodell für Objekte neben Strichen?~~ Entschieden (02.12.2026), siehe
   `decisions/004-objekte.md`: Formen sind Striche mit Formangabe, Objekte und Bilder werden eine
   eigene Elementart
-- ~~Bilder aus der Zwischenablage?~~ Aufgenommen (02.12.2026) als Etappe 12
+- ~~Bilder aus der Zwischenablage?~~ Aufgenommen (02.12.2026) als Etappe 12, umgesetzt in 0.13.0

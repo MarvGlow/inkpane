@@ -1,0 +1,197 @@
+/**
+ * Eingefügte Bilder (Etappe 12, siehe decisions/004-objekte.md). Ein Bild auf
+ * der Seite ist ein Objekt der Art `image` (`ink/objects.ts`), das nur die **Kennung** seiner
+ * Bilddaten trägt. Die Daten selbst liegen hier, einmal je Fenster: So bleiben die Elementliste,
+ * Rückgängig, das Zwischenspeichern und die Nachrichten an das Präsentationsfenster klein, und
+ * dasselbe Bild (dupliziert, mehrfach eingefügt) ist nur einmal gespeichert.
+ *
+ * Die Kennung ist ein Hash der Bilddaten: gleiche Bilder bekommen dieselbe Kennung, auch nach
+ * dem Speichern und Wiederöffnen.
+ */
+
+export type ImageType = 'image/png' | 'image/jpeg';
+
+export const IMAGE_TYPES: readonly ImageType[] = ['image/png', 'image/jpeg'];
+
+export interface StoredImage {
+  id: string;
+  type: ImageType;
+  /** Größe in Bildpunkten */
+  width: number;
+  height: number;
+  blob: Blob;
+}
+
+/** Längste Kante eines eingefügten Bilds (Bildpunkte); größere werden verkleinert */
+export const MAX_IMAGE_EDGE = 2048;
+/** Ab dieser Größe wird ein Bild ohne Transparenz als JPEG gespeichert, wenn das kleiner ist */
+export const JPEG_THRESHOLD_BYTES = 1_000_000;
+export const JPEG_QUALITY = 0.9;
+
+/** Gültige Kennung (Hex, Anfang des SHA-256) */
+export const IMAGE_ID_PATTERN = /^[0-9a-f]{16,64}$/;
+
+/** Größe nach dem Verkleinern: längste Kante höchstens `maxEdge`, Seitenverhältnis bleibt. */
+export function scaledImageSize(width: number, height: number, maxEdge = MAX_IMAGE_EDGE): { width: number; height: number } {
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round(height));
+  const s = Math.min(1, maxEdge / Math.max(w, h));
+  return { width: Math.max(1, Math.round(w * s)), height: Math.max(1, Math.round(h * s)) };
+}
+
+/** Kennung der Bilddaten: die ersten 32 Hex-Zeichen des SHA-256. */
+export async function imageId(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+  return [...digest.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+type ReadyListener = (id: string) => void;
+
+/**
+ * Bilddaten eines Fensters mit den dekodierten Bildern zum Zeichnen. Bilder werden nie
+ * entfernt (Rückgängig kann ein gelöschtes Bild jederzeit zurückholen).
+ */
+export class ImageStore {
+  private readonly images = new Map<string, StoredImage>();
+  private readonly bitmaps = new Map<string, ImageBitmap>();
+  private readonly decoding = new Map<string, Promise<void>>();
+  private readonly listeners = new Set<ReadyListener>();
+
+  has(id: string): boolean {
+    return this.images.has(id);
+  }
+
+  get(id: string): StoredImage | undefined {
+    return this.images.get(id);
+  }
+
+  /** Die bekannten Bilder zu diesen Kennungen (unbekannte fehlen). */
+  list(ids: Iterable<string>): StoredImage[] {
+    const out: StoredImage[] = [];
+    for (const id of new Set(ids)) {
+      const image = this.images.get(id);
+      if (image) out.push(image);
+    }
+    return out;
+  }
+
+  /** Nimmt ein Bild auf und dekodiert es; das Versprechen ist erfüllt, sobald es gezeichnet werden kann. */
+  add(image: StoredImage): Promise<void> {
+    if (!this.images.has(image.id)) this.images.set(image.id, image);
+    return this.decode(image.id);
+  }
+
+  /** Das dekodierte Bild (oder `undefined`, solange es noch dekodiert wird bzw. fehlt). */
+  bitmap(id: string): ImageBitmap | undefined {
+    const bitmap = this.bitmaps.get(id);
+    if (!bitmap && this.images.has(id)) void this.decode(id);
+    return bitmap;
+  }
+
+  /** Meldet, wenn ein Bild fertig dekodiert ist (z. B. um die Seite neu zu zeichnen). */
+  onReady(listener: ReadyListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private decode(id: string): Promise<void> {
+    if (this.bitmaps.has(id)) return Promise.resolve();
+    const running = this.decoding.get(id);
+    if (running) return running;
+    const image = this.images.get(id);
+    if (!image || typeof createImageBitmap !== 'function') return Promise.resolve();
+    const task = createImageBitmap(image.blob)
+      .then((bitmap) => {
+        this.bitmaps.set(id, bitmap);
+        for (const listener of this.listeners) listener(id);
+      })
+      .catch((error: unknown) => console.warn('Bild nicht lesbar', error))
+      .finally(() => this.decoding.delete(id));
+    this.decoding.set(id, task);
+    return task;
+  }
+}
+
+/** Bilddaten dieses Fensters */
+export const imageStore = new ImageStore();
+
+/**
+ * Bereitet ein Bild aus der Zwischenablage auf: verkleinert auf höchstens `MAX_IMAGE_EDGE`,
+ * neu kodiert als PNG (Bildschirmfotos bleiben scharf); große Bilder ohne Transparenz als JPEG,
+ * wenn das kleiner ist. Dabei fallen auch Metadaten weg.
+ */
+export async function prepareImage(source: Blob): Promise<StoredImage> {
+  const bitmap = await createImageBitmap(source);
+  try {
+    const size = scaledImageSize(bitmap.width, bitmap.height);
+    const canvas = new OffscreenCanvas(size.width, size.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Kein Canvas verfügbar');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, size.width, size.height);
+    let blob = await canvas.convertToBlob({ type: 'image/png' });
+    let type: ImageType = 'image/png';
+    if (blob.size > JPEG_THRESHOLD_BYTES && isOpaque(ctx, size.width, size.height)) {
+      const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: JPEG_QUALITY });
+      if (jpeg.size < blob.size) {
+        blob = jpeg;
+        type = 'image/jpeg';
+      }
+    }
+    const id = await imageId(new Uint8Array(await blob.arrayBuffer()));
+    return { id, type, width: size.width, height: size.height, blob };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function isOpaque(ctx: OffscreenCanvasRenderingContext2D, width: number, height: number): boolean {
+  const data = ctx.getImageData(0, 0, width, height).data;
+  for (let i = 3; i < data.length; i += 4) if (data[i]! < 255) return false;
+  return true;
+}
+
+/** Das erste Bild in einem Einfügen-Ereignis (Strg+V) oder `null`. */
+export function clipboardImage(data: DataTransfer | null): Blob | null {
+  if (!data) return null;
+  for (const item of Array.from(data.items)) {
+    if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
+    const file = item.getAsFile();
+    if (file) return file;
+  }
+  return Array.from(data.files).find((f) => f.type.startsWith('image/')) ?? null;
+}
+
+/**
+ * Liest ein Bild aus der Zwischenablage (Knopf „Bild einfügen“; Edge fragt beim ersten Mal nach
+ * der Erlaubnis). `null`: Die Zwischenablage enthält kein Bild.
+ */
+export async function readClipboardImage(): Promise<Blob | null> {
+  const items = await navigator.clipboard.read();
+  for (const item of items) {
+    const type = item.types.find((t) => t.startsWith('image/'));
+    if (type) return item.getType(type);
+  }
+  return null;
+}
+
+// ── Base64 (Bilddaten in den eingebetteten Inkpane-Daten) ─────────────────
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return btoa(binary);
+}
+
+export function base64ToBytes(text: string): Uint8Array | null {
+  try {
+    const binary = atob(text);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}

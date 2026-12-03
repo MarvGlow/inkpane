@@ -45,6 +45,8 @@ const SHAPE_ICONS: Record<ShapeKind, IconName> = {
 export interface InkControlHandlers {
   undo(): void;
   redo(): void;
+  /** Bild aus der Zwischenablage auf der aktuellen Seite einfügen */
+  pasteImage(): void;
 }
 
 const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
@@ -52,7 +54,7 @@ const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'pen', icon: 'pen', label: 'Stift (S)' },
   { tool: 'highlighter', icon: 'highlighter', label: 'Textmarker (T)' },
   { tool: 'shape', icon: 'shape', label: 'Form (G): aufziehen; Umschalt bzw. Seitentaste rastet ein (Kreis, Quadrat, 15°)' },
-  { tool: 'object', icon: 'object', label: 'Objekt (O): Notizzettel, Aufgabe, Schreibfeld, Gedanken- oder Sprechblase – antippen oder aufziehen; danach schreibt der Stift darauf' },
+  { tool: 'object', icon: 'object', label: 'Objekt (O): Notizzettel, Aufgabe, Schreibfeld, Gedanken- oder Sprechblase – antippen oder aufziehen; danach schreibt der Stift darauf. Bilder: Strg+V' },
   { tool: 'lasso', icon: 'lasso', label: 'Auswahl (E): Schlinge ziehen oder Strich bzw. Objekt antippen; dann verschieben, an den Ecken skalieren, duplizieren, umfärben, löschen' },
   { tool: 'eraser', icon: 'eraser', label: 'Radierer (R)' },
   { tool: 'laser', icon: 'laser', label: 'Laserpointer (L) – auch beim Schweben des Stifts' },
@@ -193,6 +195,11 @@ export class InkControls {
       this.objectButtons.set(choice.kind, button);
       this.objectGroup.append(button);
     }
+    // Kein Objekt zum Aufziehen, sondern sofort: Bild aus der Zwischenablage (wie Strg+V)
+    this.objectGroup.append(
+      h('span', { class: 'separator', 'aria-hidden': 'true' }),
+      this.iconButton('image', 'Bild aus der Zwischenablage einfügen (Strg+V)', handlers.pasteImage),
+    );
 
     this.undoButton = this.iconButton('undo', 'Rückgängig (Strg+Z)', handlers.undo);
     this.redoButton = this.iconButton('redo', 'Wiederholen (Strg+Y)', handlers.redo);

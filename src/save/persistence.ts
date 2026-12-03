@@ -2,8 +2,9 @@ import type { PdfDocument } from '../pdf/document';
 import type { InkDocument } from '../ink/ink-document';
 import { invertMatrix, type Matrix } from './appearance';
 import { isPageObject } from '../ink/objects';
-import { encodeInk, parseInk, serializeInk } from './ink-data';
-import type { PageInk } from './pdf-writer';
+import { encodeInk, readInk, serializeInk, usedImageIds, type InkDataImage, type ParsedImage } from './ink-data';
+import type { ImagePayload, PageInk } from './pdf-writer';
+import { bytesToBase64, imageStore, type StoredImage } from '../ink/images';
 import { deleteRecovery, getRecovery, putRecovery } from './recovery';
 import { rememberCopy, touchCopy } from './copies';
 import { parsePageSource, type PageSource } from '../pdf/page-source';
@@ -65,20 +66,23 @@ export class DocumentPersistence {
       console.warn('Zwischenspeicher nicht lesbar', error);
     }
     if (this.destroyed) return;
-    this.loadEmbedded();
-    if (!entry) return;
-    const pages = parseInk(JSON.stringify(entry.ink));
+    await this.loadEmbedded();
+    if (!entry || this.destroyed) return;
+    const pages = readInk(entry.ink)?.pages ?? null;
     const plan = this.parsePlan(entry.pages);
     if (!pages || (pages.size === 0 && !plan)) {
       void this.enqueue(() => deleteRecovery(this.doc.recoveryKey));
       return;
     }
+    // Bilder zuerst dekodieren, damit die Seiten gleich vollständig erscheinen
+    await addImages(Array.isArray(entry.images) ? entry.images : []);
+    if (this.destroyed) return;
     this.ink.load(pages, true, plan ?? this.identityPlan());
     const time = new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
     this.notify(`Nicht gespeicherte Änderungen in „${this.doc.name}“ wiederhergestellt (Stand ${time}).`, 'info', {
       label: 'Verwerfen',
       run: () => {
-        this.loadEmbedded();
+        void this.loadEmbedded();
         void this.enqueue(() => deleteRecovery(this.doc.recoveryKey));
       },
     });
@@ -96,17 +100,20 @@ export class DocumentPersistence {
     return Array.from({ length: this.doc.pageCount }, (_, index) => ({ kind: 'pdf' as const, index }));
   }
 
-  /** Lädt den Stand der Datei selbst: eingebettete Striche oder leer (Seitenfolge des PDFs). */
-  private loadEmbedded(): void {
+  /** Lädt den Stand der Datei selbst: eingebettete Striche (samt Bildern) oder leer (Seitenfolge des PDFs). */
+  private async loadEmbedded(): Promise<void> {
     if (!this.doc.embeddedInk) {
       if (!this.ink.isEmpty || !this.ink.hasOriginalPages) this.ink.load(new Map(), false, this.identityPlan());
       return;
     }
-    const pages = parseInk(this.doc.embeddedInk);
-    if (!pages) {
+    const data = readInk(this.doc.embeddedInk);
+    if (!data) {
       this.notify(`Die Zeichnungen in „${this.doc.name}“ konnten nicht gelesen werden.`, 'error');
       return;
     }
+    await addImages(data.images.map(toStoredImage));
+    if (this.destroyed) return;
+    const pages = data.pages;
     for (const page of [...pages.keys()]) if (page >= this.doc.pageCount) pages.delete(page);
     this.ink.load(pages, false, this.identityPlan());
   }
@@ -225,10 +232,20 @@ export class DocumentPersistence {
       // Kopien: An den Worker geht ein fester Stand, auch wenn währenddessen weitergezeichnet wird
       pages.push({ pageIndex, toPdf, elements: elements.map((e) => (isPageObject(e) ? { ...e } : { ...e, points: [...e.points] })) });
     }
-    const data = serializeInk(plan.length, this.ink.allPages());
+    const all = this.ink.allPages();
+    const data = serializeInk(plan.length, all);
+    // Bilder: einmal als Bild im PDF, einmal (Base64) in den Inkpane-Daten zum Wiederöffnen
+    const images: ImagePayload[] = [];
+    const embedded: InkDataImage[] = [];
+    for (const image of imageStore.list(usedImageIds(all))) {
+      const bytes = new Uint8Array(await image.blob.arrayBuffer());
+      embedded.push({ id: image.id, type: image.type, width: image.width, height: image.height, data: bytesToBase64(bytes) });
+      images.push({ id: image.id, type: image.type, bytes });
+    }
+    if (embedded.length > 0) data.images = embedded;
     const base = await this.doc.proxy.getData();
     const { writeCopyInWorker } = await import('./save-client');
-    return writeCopyInWorker(base, pages, encodeInk(data), this.ink.hasOriginalPages ? null : plan);
+    return writeCopyInWorker(base, pages, encodeInk(data), this.ink.hasOriginalPages ? null : plan, images);
   }
 
   private scheduleAutosave(): void {
@@ -245,11 +262,14 @@ export class DocumentPersistence {
       void this.enqueue(() => deleteRecovery(key));
       return;
     }
+    const all = this.ink.allPages();
+    const images = imageStore.list(usedImageIds(all));
     const entry = {
       key,
       name: this.doc.name,
       updated: Date.now(),
-      ink: serializeInk(this.ink.pageCount, this.ink.allPages()),
+      ink: serializeInk(this.ink.pageCount, all),
+      images: images.length > 0 ? images : undefined,
       pages: this.ink.hasOriginalPages ? undefined : this.ink.pagePlan(),
       handle: this.doc.source.handle,
     };
@@ -273,6 +293,15 @@ export class DocumentPersistence {
     this.queue = this.queue.then(task).catch((error: unknown) => console.warn('Zwischenspeicher', error));
     return this.queue;
   }
+}
+
+function toStoredImage(image: ParsedImage): StoredImage {
+  return { id: image.id, type: image.type, width: image.width, height: image.height, blob: new Blob([image.bytes as Uint8Array<ArrayBuffer>], { type: image.type }) };
+}
+
+/** Bilder aufnehmen und dekodieren (kaputte Einträge werden übersprungen). */
+async function addImages(images: readonly StoredImage[]): Promise<void> {
+  await Promise.all(images.filter((i) => i && typeof i.id === 'string' && i.blob instanceof Blob).map((i) => imageStore.add(i)));
 }
 
 class OriginalTargetError extends Error {

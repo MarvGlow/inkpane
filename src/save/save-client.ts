@@ -1,4 +1,4 @@
-import type { PageInk } from './pdf-writer';
+import type { ImagePayload, PageInk } from './pdf-writer';
 import type { SaveRequest, SaveResponse } from './save-worker';
 import type { PageSource } from '../pdf/page-source';
 
@@ -54,10 +54,17 @@ export function stripInkpaneInWorker(bytes: Uint8Array): Promise<Uint8Array | nu
 
 /**
  * Baut die Kopie mit Anmerkungen und eingebetteten Strichdaten, ggf. mit neuer Seitenfolge
- * (`plan`, `null` = unverändert). Übernimmt `base` (Transfer).
+ * (`plan`, `null` = unverändert) und eingefügten Bildern. Übernimmt `base` und die Bilddaten (Transfer).
  */
-export async function writeCopyInWorker(base: Uint8Array, pages: PageInk[], ink: Uint8Array, plan: PageSource[] | null = null): Promise<Uint8Array> {
-  const bytes = await request({ type: 'write', base, pages, ink, plan }, [base.buffer as ArrayBuffer, ink.buffer as ArrayBuffer]);
+export async function writeCopyInWorker(
+  base: Uint8Array,
+  pages: PageInk[],
+  ink: Uint8Array,
+  plan: PageSource[] | null = null,
+  images: ImagePayload[] = [],
+): Promise<Uint8Array> {
+  const transfer = [base.buffer as ArrayBuffer, ink.buffer as ArrayBuffer, ...images.map((i) => i.bytes.buffer as ArrayBuffer)];
+  const bytes = await request({ type: 'write', base, pages, ink, plan, images }, transfer);
   if (!bytes) throw new Error('Keine Daten vom Save-Worker');
   return bytes;
 }

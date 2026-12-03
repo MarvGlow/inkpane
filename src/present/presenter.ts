@@ -2,7 +2,8 @@ import type { PdfDocument } from '../pdf/document';
 import type { DocumentViewer } from '../pdf/viewer';
 import type { InkDocument } from '../ink/ink-document';
 import type { InkOverlay } from '../ink/ink-overlay';
-import type { InkElement } from '../ink/objects';
+import { isImageObject, type InkElement } from '../ink/objects';
+import { imageStore } from '../ink/images';
 import { sourceKey } from '../pdf/page-source';
 import {
   channelName,
@@ -79,6 +80,8 @@ export class Presenter {
   private tab: PresentableTab | null = null;
   private tabCleanup: (() => void)[] = [];
   private readonly sentDocs = new Set<string>();
+  /** Bilder, deren Daten das Präsentationsfenster schon hat */
+  private readonly sentImages = new Set<string>();
   /** Zuletzt übertragene Ansicht; `undefined` = noch nichts übertragen */
   private lastView: ShownView | null | undefined = undefined;
   private inkDirty = true;
@@ -305,6 +308,7 @@ export class Presenter {
       case 'hello':
         clearTimeout(this.startTimer);
         this.sentDocs.clear();
+        this.sentImages.clear();
         this.setStatus('on');
         this.post({ type: 'settings', settings: this.settings });
         this.post({ type: 'blank', mode: this.blank });
@@ -361,6 +365,7 @@ export class Presenter {
     this.blank = 'none';
     this.dropPreview();
     this.sentDocs.clear();
+    this.sentImages.clear();
     this.lastView = undefined;
     this.setStatus('off');
   }
@@ -419,12 +424,22 @@ export class Presenter {
       this.lastView = view;
     }
     if (tab && view && this.inkDirty) {
-      this.post({ type: 'ink', docId: view.docId, pageId: view.pageId, strokes: [...tab.ink.elements(view.page)] });
+      this.postInk(view.docId, view.pageId, [...tab.ink.elements(view.page)]);
     }
     if (tab && view && this.liveDirty) {
       this.post({ type: 'live', docId: view.docId, pageId: view.pageId, stroke: tab.overlay.liveStroke(view.page) ?? null });
     }
     this.inkDirty = this.liveDirty = false;
+  }
+
+  /** Zeichnungen einer Seite schicken – vorher die Daten neuer Bilder (je Bild nur einmal). */
+  private postInk(docId: string, pageId: number, strokes: InkElement[]): void {
+    const missing = imageStore.list(strokes.filter(isImageObject).map((e) => e.image)).filter((i) => !this.sentImages.has(i.id));
+    if (missing.length > 0) {
+      this.post({ type: 'images', images: missing });
+      for (const image of missing) this.sentImages.add(image.id);
+    }
+    this.post({ type: 'ink', docId, pageId, strokes });
   }
 
   private currentView(tab: PresentableTab): ShownView {
@@ -474,7 +489,7 @@ export class Presenter {
       this.post({ type: 'doc', ...snap.doc });
       this.sentDocs.add(snap.doc.id);
       this.post({ type: 'show', view: snap.view });
-      this.post({ type: 'ink', docId: snap.view.docId, pageId: snap.view.pageId, strokes: snap.strokes });
+      this.postInk(snap.view.docId, snap.view.pageId, snap.strokes);
     } else {
       this.post({ type: 'show', view: null });
     }

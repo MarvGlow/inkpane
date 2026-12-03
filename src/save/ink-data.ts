@@ -1,5 +1,6 @@
 import { createStroke, newElementId, DEFAULT_SPREAD, isClosedShape, POINT_STRIDE, SHAPE_KINDS, type ShapeInfo, type ShapeKind, type Stroke } from '../ink/stroke';
-import { createObject, isPageObject, OBJECT_KINDS, type InkElement, type ObjectKind, type PageObject } from '../ink/objects';
+import { createImageObject, createObject, isImageObject, isPageObject, OBJECT_KINDS, type InkElement, type ObjectKind, type PageObject, type PageObjectKind } from '../ink/objects';
+import { base64ToBytes, IMAGE_ID_PATTERN, IMAGE_TYPES, type ImageType } from '../ink/images';
 
 /**
  * Strichdaten, wie Inkpane sie in die gespeicherte Kopie einbettet und lokal zwischenspeichert.
@@ -8,8 +9,10 @@ import { createObject, isPageObject, OBJECT_KINDS, type InkElement, type ObjectK
  *
  * Version 2 (Etappe 9, siehe decisions/004-objekte.md): Striche können eine Form sein
  * (`shape`). Version 3 (Etappe 11): je Seite zusätzlich eine Liste `objects` (Notizzettel,
- * Sprechblase …), die sich mit den Strichen die Zeichenreihenfolge `z` teilt. Gelesen werden die
- * Versionen 1 bis 3; geschrieben wird immer Version 3.
+ * Sprechblase …), die sich mit den Strichen die Zeichenreihenfolge `z` teilt. Version 4
+ * (Etappe 12): Objekte der Art `image` verweisen über `image` auf ein Bild; die Bilddaten stehen
+ * einmal je Bild in der Liste `images` (Base64) – im Zwischenspeicher fehlt sie, dort liegen die
+ * Bilder als eigene Daten. Gelesen werden die Versionen 1 bis 4; geschrieben wird immer Version 4.
  */
 export interface InkData {
   format: 'inkpane-ink';
@@ -17,6 +20,27 @@ export interface InkData {
   /** Seitenzahl des Dokuments beim Speichern (zur Plausibilitätsprüfung) */
   pageCount: number;
   pages: InkDataPage[];
+  /** Bilddaten der eingefügten Bilder (ab Version 4; nur in der gespeicherten Kopie) */
+  images?: InkDataImage[];
+}
+
+export interface InkDataImage {
+  id: string;
+  type: ImageType;
+  /** Bildpunkte */
+  width: number;
+  height: number;
+  /** Base64 */
+  data: string;
+}
+
+/** Bilddaten nach dem Lesen */
+export interface ParsedImage {
+  id: string;
+  type: ImageType;
+  width: number;
+  height: number;
+  bytes: Uint8Array;
 }
 
 export interface InkDataPage {
@@ -28,12 +52,15 @@ export interface InkDataPage {
 }
 
 export interface InkDataObject {
-  kind: ObjectKind;
+  kind: PageObjectKind;
   x: number;
   y: number;
   w: number;
   h: number;
-  color: string;
+  /** Fehlt bei Bildern */
+  color?: string;
+  /** Nur bei Bildern: Kennung der Bilddaten */
+  image?: string;
   z: number;
 }
 
@@ -49,7 +76,7 @@ export interface InkDataStroke {
 }
 
 /** Version des Datenformats, die geschrieben wird */
-export const INK_DATA_VERSION = 3;
+export const INK_DATA_VERSION = 4;
 
 /** Name des eingebetteten Anhangs in der Kopie */
 export const INK_ATTACHMENT_NAME = 'inkpane-strokes.json';
@@ -70,7 +97,7 @@ export function serializeInk(pageCount: number, pages: ReadonlyMap<number, reado
     out.push({
       page,
       ...(objects.length > 0
-        ? { objects: objects.map((o) => ({ kind: o.kind, x: round(o.x), y: round(o.y), w: round(o.w), h: round(o.h), color: o.color, z: o.z })) }
+        ? { objects: objects.map((o): InkDataObject => ({ kind: o.kind, x: round(o.x), y: round(o.y), w: round(o.w), h: round(o.h), ...(isImageObject(o) ? { image: o.image } : { color: o.color }), z: o.z })) }
         : {}),
       strokes: strokes.map((s) => ({
         tool: s.tool,
@@ -86,6 +113,13 @@ export function serializeInk(pageCount: number, pages: ReadonlyMap<number, reado
   return { format: 'inkpane-ink', version: INK_DATA_VERSION, pageCount, pages: out };
 }
 
+/** Kennungen aller Bilder, die auf den Seiten vorkommen. */
+export function usedImageIds(pages: ReadonlyMap<number, readonly InkElement[]>): string[] {
+  const out = new Set<string>();
+  for (const elements of pages.values()) for (const e of elements) if (isImageObject(e)) out.add(e.image);
+  return [...out];
+}
+
 export function encodeInk(data: InkData): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(data));
 }
@@ -95,14 +129,19 @@ export function encodeInk(data: InkData): Uint8Array {
  * werden übersprungen; `null`, wenn es gar keine Inkpane-Daten sind. Die Striche bekommen neue
  * IDs, ihre Zeichenreihenfolge bleibt erhalten.
  */
-export function parseInk(input: string | Uint8Array): Map<number, InkElement[]> | null {
+export function parseInk(input: string | Uint8Array | InkData): Map<number, InkElement[]> | null {
+  return readInk(input)?.pages ?? null;
+}
+
+/** Wie `parseInk`, liefert zusätzlich die eingebetteten Bilddaten (Version 4). */
+export function readInk(input: string | Uint8Array | InkData): { pages: Map<number, InkElement[]>; images: ParsedImage[] } | null {
   let raw: unknown;
   try {
-    raw = JSON.parse(typeof input === 'string' ? input : new TextDecoder().decode(input));
+    raw = typeof input === 'string' ? JSON.parse(input) : ArrayBuffer.isView(input) ? JSON.parse(new TextDecoder().decode(input)) : input;
   } catch {
     return null;
   }
-  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || (raw.version !== 1 && raw.version !== 2 && raw.version !== 3) || !Array.isArray(raw.pages)) return null;
+  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || ![1, 2, 3, 4].includes(raw.version as number) || !Array.isArray(raw.pages)) return null;
 
   const pages = new Map<number, InkElement[]>();
   for (const entry of raw.pages) {
@@ -130,7 +169,21 @@ export function parseInk(input: string | Uint8Array): Map<number, InkElement[]> 
       }),
     );
   }
-  return pages;
+  return { pages, images: parseImages(raw.images) };
+}
+
+function parseImages(value: unknown): ParsedImage[] {
+  if (!Array.isArray(value)) return [];
+  const out: ParsedImage[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry)) continue;
+    const { id, type, width, height, data } = entry;
+    if (typeof id !== 'string' || !IMAGE_ID_PATTERN.test(id) || !IMAGE_TYPES.includes(type as ImageType)) continue;
+    if (!isFiniteNumber(width) || !isFiniteNumber(height) || width < 1 || height < 1 || typeof data !== 'string') continue;
+    const bytes = base64ToBytes(data);
+    if (bytes && bytes.length > 0) out.push({ id, type: type as ImageType, width, height, bytes });
+  }
+  return out;
 }
 
 function parseStroke(value: unknown): { stroke: Stroke; z: number } | null {
@@ -149,12 +202,18 @@ function parseStroke(value: unknown): { stroke: Stroke; z: number } | null {
 }
 
 function parseObject(value: unknown): { stroke: PageObject; z: number } | null {
-  if (!isRecord(value) || !OBJECT_KINDS.includes(value.kind as ObjectKind)) return null;
+  if (!isRecord(value)) return null;
   const { x, y, w, h, color, z } = value;
   if (![x, y, w, h].every(isFiniteNumber)) return null;
   if ((w as number) <= 0 || (h as number) <= 0 || (w as number) > 20000 || (h as number) > 20000) return null;
+  const rect = { x: x as number, y: y as number, w: w as number, h: h as number };
+  if (value.kind === 'image') {
+    if (typeof value.image !== 'string' || !IMAGE_ID_PATTERN.test(value.image)) return null;
+    return { stroke: createImageObject(value.image, rect), z: isFiniteNumber(z) ? z : 0 };
+  }
+  if (!OBJECT_KINDS.includes(value.kind as ObjectKind)) return null;
   if (typeof color !== 'string' || !COLOR.test(color)) return null;
-  const object = createObject(value.kind as ObjectKind, { x: x as number, y: y as number, w: w as number, h: h as number }, color.toLowerCase());
+  const object = createObject(value.kind as ObjectKind, rect, color.toLowerCase());
   return { stroke: object, z: isFiniteNumber(z) ? z : 0 };
 }
 

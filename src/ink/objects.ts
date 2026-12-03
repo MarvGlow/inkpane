@@ -9,7 +9,11 @@
  */
 import { newElementId, strokeBounds, type Bounds, type Stroke } from './stroke';
 
+/** Standardobjekte (Werkzeug „Objekt“) */
 export type ObjectKind = 'note' | 'task' | 'field' | 'thought' | 'speech';
+
+/** Alle Objektarten: Standardobjekte und eingefügte Bilder (Etappe 12) */
+export type PageObjectKind = ObjectKind | 'image';
 
 export const OBJECT_KINDS: readonly ObjectKind[] = ['note', 'task', 'field', 'thought', 'speech'];
 
@@ -20,14 +24,16 @@ export interface PageObject {
   id: number;
   /** Zeichenreihenfolge, gemeinsam mit den Strichen */
   z: number;
-  kind: ObjectKind;
+  kind: PageObjectKind;
   /** Linke obere Ecke, Breite und Höhe in PDF-Punkten */
   x: number;
   y: number;
   w: number;
   h: number;
-  /** Flächenfarbe `#rrggbb` (Rand und Kopf ergeben sich daraus) */
+  /** Flächenfarbe `#rrggbb` (Rand und Kopf ergeben sich daraus); bei Bildern ohne Bedeutung */
   color: string;
+  /** Nur bei Bildern: Kennung der Bilddaten (`ink/images.ts`), die getrennt gespeichert sind */
+  image?: string;
 }
 
 /** Alles, was auf einer Seite liegt: Striche und Objekte, in Zeichenreihenfolge */
@@ -35,6 +41,11 @@ export type InkElement = Stroke | PageObject;
 
 export function isPageObject(element: InkElement): element is PageObject {
   return (element as PageObject).type === 'object';
+}
+
+/** Ein eingefügtes Bild (Objekt der Art `image`) */
+export function isImageObject(element: InkElement): element is PageObject & { kind: 'image'; image: string } {
+  return isPageObject(element) && element.kind === 'image' && typeof element.image === 'string';
 }
 
 export function isStroke(element: InkElement): element is Stroke {
@@ -142,8 +153,9 @@ export function placeObjectRect(
   return { x, y, w, h };
 }
 
-/** Randbreite (PDF-Punkte); wächst mit der Größe, in Grenzen */
+/** Randbreite (PDF-Punkte); wächst mit der Größe, in Grenzen. Bilder haben keinen Rand. */
 export function objectLineWidth(obj: Pick<PageObject, 'kind' | 'w' | 'h'>): number {
+  if (obj.kind === 'image') return 0;
   const base = Math.min(2.5, Math.max(0.75, Math.min(obj.w, obj.h) * 0.012));
   return obj.kind === 'field' ? base * 1.6 : base;
 }
@@ -170,6 +182,41 @@ export function coveredByObject(objects: readonly PageObject[], z: number, id: n
     if ((obj.z > z || (obj.z === z && obj.id > id)) && objectContains(obj, x, y)) return true;
   }
   return false;
+}
+
+/** Bildpunkte eines eingefügten Bilds → PDF-Punkte (96 dpi wie im Browser) */
+export const IMAGE_PT_PER_PX = 0.75;
+/** Ein eingefügtes Bild nimmt höchstens diesen Anteil der Seitenbreite bzw. -höhe ein */
+export const IMAGE_MAX_PAGE_SHARE = 0.7;
+
+/**
+ * Rechteck für ein eingefügtes Bild (`width` × `height` Bildpunkte): natürliche Größe (96 dpi),
+ * höchstens `IMAGE_MAX_PAGE_SHARE` der Seite, mindestens `MIN_OBJECT_SIZE` an der kürzeren Kante;
+ * das Seitenverhältnis bleibt. Mittig um `center`, ganz auf der Seite.
+ */
+export function placeImageRect(
+  width: number,
+  height: number,
+  center: { x: number; y: number },
+  page: { width: number; height: number },
+): { x: number; y: number; w: number; h: number } {
+  const pw = Math.max(1, width);
+  const ph = Math.max(1, height);
+  let s = Math.min(IMAGE_PT_PER_PX, (page.width * IMAGE_MAX_PAGE_SHARE) / pw, (page.height * IMAGE_MAX_PAGE_SHARE) / ph);
+  s = Math.max(s, MIN_OBJECT_SIZE / Math.min(pw, ph));
+  // Nie größer als die Seite
+  s = Math.min(s, page.width / pw, page.height / ph);
+  const w = pw * s;
+  const h = ph * s;
+  const x = Math.min(Math.max(0, center.x - w / 2), Math.max(0, page.width - w));
+  const y = Math.min(Math.max(0, center.y - h / 2), Math.max(0, page.height - h));
+  return { x, y, w, h };
+}
+
+/** Neues Bild-Objekt (obenauf) für die Bilddaten mit der Kennung `image` */
+export function createImageObject(image: string, rect: { x: number; y: number; w: number; h: number }): PageObject {
+  const id = newElementId();
+  return { type: 'object', id, z: id, kind: 'image', x: rect.x, y: rect.y, w: rect.w, h: rect.h, color: '#ffffff', image };
 }
 
 // ── Geometrie ─────────────────────────────────────────────────────────────
@@ -374,6 +421,9 @@ export function objectGeometry(obj: PageObject): ObjectGeometry {
         text: null,
       };
     }
+    case 'image':
+      // Bilder zeichnen `drawObject` bzw. das PDF direkt aus den Bilddaten
+      return { parts: [], text: null };
   }
 }
 
