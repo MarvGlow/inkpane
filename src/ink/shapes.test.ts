@@ -306,10 +306,10 @@ describe('Vorlagen für leere Seiten', () => {
       const yAxis = axes.find((l) => l.x1 === l.x2 && l.y1 - l.y2 > 50 * MM)!;
       expect(xAxis).toBeDefined();
       expect(yAxis).toBeDefined();
-      // Pfeilspitzen: schräge Linien
-      expect(axes.filter((l) => l.x1 !== l.x2 && l.y1 !== l.y2)).toHaveLength(4);
+      // Pfeilspitzen: schräge Linien (I. Quadrant: zwei Systeme)
+      expect(axes.filter((l) => l.x1 !== l.x2 && l.y1 !== l.y2)).toHaveLength(background === 'coord1' ? 8 : 4);
       // Skalenstriche 2 mm lang, Abstand 1 cm
-      const ticks = axes.filter((l) => l.x1 === l.x2 && Math.abs(l.y2 - l.y1 - 2 * MM) < 0.01).map((l) => l.x1).sort((a, b) => a - b);
+      const ticks = [...new Set(axes.filter((l) => l.x1 === l.x2 && Math.abs(l.y2 - l.y1 - 2 * MM) < 0.01).map((l) => l.x1))].sort((a, b) => a - b);
       expect(ticks[1]! - ticks[0]!).toBeCloseTo(10 * MM);
       for (const l of lines) {
         expect(Math.min(l.x1, l.x2)).toBeGreaterThan(0);
@@ -323,5 +323,40 @@ describe('Vorlagen für leere Seiten', () => {
         expect(xAxis.x1).toBeLessThan(yAxis.x1 - 50 * MM);
       }
     }
+  });
+
+  it('Koordinatensystem I. Quadrant: zwei Systeme übereinander, Achsen enden 1 cm vor dem Rand', () => {
+    for (const [pw, ph] of [[w, h], [h, w]] as const) {
+      const lines = patternLines(pw, ph, 'coord1');
+      const grid = lines.filter((l) => l.weight === 'fine');
+      const gridLeft = Math.min(...grid.map((l) => l.x1));
+      const gridRight = Math.max(...grid.map((l) => l.x2));
+      const gridTop = Math.min(...grid.map((l) => l.y1));
+      const axes = lines.filter((l) => l.weight === 'axis');
+      const xAxes = axes.filter((l) => l.y1 === l.y2 && l.x2 - l.x1 > 30 * MM).sort((a, b) => a.y1 - b.y1);
+      const yAxes = axes.filter((l) => l.x1 === l.x2 && l.y1 - l.y2 > 30 * MM).sort((a, b) => a.y2 - b.y2);
+      expect(xAxes).toHaveLength(2);
+      expect(yAxes).toHaveLength(2);
+      // Ursprung jeweils links unten, beide Systeme gleich ausgerichtet
+      for (let i = 0; i < 2; i++) {
+        expect(xAxes[i]!.x1).toBeCloseTo(yAxes[i]!.x1);
+        expect(xAxes[i]!.y1).toBeCloseTo(yAxes[i]!.y1);
+        expect(xAxes[i]!.x1 - gridLeft).toBeCloseTo(10 * MM);
+      }
+      // alle Achsen samt Pfeilspitzen enden mindestens 1 cm vor dem Gitterrand
+      for (const l of axes) {
+        expect(Math.max(l.x1, l.x2)).toBeLessThanOrEqual(gridRight - 10 * MM + 0.01);
+        expect(Math.min(l.y1, l.y2)).toBeGreaterThanOrEqual(gridTop + 10 * MM - 0.01);
+      }
+      // unteres System: Pfeilspitze der y-Achse mindestens 1 cm unter allem vom oberen System
+      const upperLowest = Math.max(...axes.filter((l) => Math.max(l.y1, l.y2) <= xAxes[0]!.y1 + 2 * MM).map((l) => Math.max(l.y1, l.y2)));
+      expect(yAxes[1]!.y2 - upperLowest).toBeGreaterThanOrEqual(10 * MM - 0.01);
+    }
+  });
+
+  it('Koordinatensystem I. Quadrant: auf sehr niedrigen Seiten nur ein System', () => {
+    const lines = patternLines(w, 80 * MM, 'coord1');
+    const axes = lines.filter((l) => l.weight === 'axis');
+    expect(axes.filter((l) => l.x1 !== l.x2 && l.y1 !== l.y2)).toHaveLength(4);
   });
 });

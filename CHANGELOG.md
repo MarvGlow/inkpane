@@ -3,6 +3,24 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.14.0] – 04.12.2026 – Etappe 13: Ebenen und Koordinatensystem
+
+### Hinzugefügt
+
+- **Nach vorne / Nach hinten** in der Leiste der Lasso-Auswahl: Die Auswahl (Striche, Formen,
+  Objekte, Bilder) kommt direkt vor das oberste bzw. hinter das unterste Element, das sie
+  überschneidet – z. B. Schrift, die unter einem Notizzettel verschwunden ist, wieder nach vorne
+  holen. Die Reihenfolge innerhalb der Auswahl bleibt; ein Schritt für Rückgängig.
+  Präsentationsfenster, Miniaturen und die gespeicherte Kopie zeigen die neue Reihenfolge
+
+### Geändert
+
+- Vorlage **„Koordinaten I“** (I. Quadrant): zwei getrennte Koordinatensysteme übereinander
+  statt eines mit sehr langer y-Achse. Achsen und Pfeilspitzen enden zwei Kästchen (1 cm) vor
+  dem Gitterrand bzw. vor dem anderen System – Platz für „x“ und „y“. Auf sehr niedrigen Seiten
+  bleibt es bei einem System. Ungespeicherte leere Seiten zeigen gleich die neue Vorlage, schon
+  gespeicherte Kopien behalten die alte
+
 ## [0.13.1] – 04.12.2026 – Korrekturen nach der Prüfung von Etappe 12
 
 ### Behoben

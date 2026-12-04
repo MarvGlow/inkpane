@@ -225,3 +225,86 @@ export function recolorStroke<T extends InkElement>(stroke: T, color: string): T
   if (stroke.shape) copy.shape = { ...stroke.shape };
   return copy as T;
 }
+
+/** Richtung für „Nach vorne“ bzw. „Nach hinten“ */
+export type ArrangeDirection = 'front' | 'back';
+
+/** Kleinster Abstand zweier `z`-Werte, bevor die Seite neu durchnummeriert wird */
+const MIN_Z_GAP = 1e-6;
+
+function boundsOverlap(a: Bounds, b: Bounds): boolean {
+  return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+}
+
+function withZ<T extends InkElement>(element: T, z: number): T {
+  if (isPageObject(element)) return { ...element, z };
+  const copy: Stroke = { ...element, z, points: element.points };
+  if (element.shape) copy.shape = { ...element.shape };
+  return copy as T;
+}
+
+/**
+ * Ebenen-Reihenfolge (Etappe 13): legt die gewählten Elemente direkt vor das oberste
+ * (`front`) bzw. hinter das unterste (`back`) nicht gewählte Element, das eines von ihnen
+ * überschneidet (umgebende Rechtecke). Die Reihenfolge innerhalb der Auswahl bleibt.
+ *
+ * `elements` in Zeichenreihenfolge. Gibt Kopien (gleiche ID, neues `z`) der Elemente zurück,
+ * deren `z` sich ändert – leer, wenn nichts überschneidet oder die Auswahl schon dort liegt.
+ * Meist bekommen nur die gewählten Elemente ein neues `z` zwischen den Nachbarn; ist dort kein
+ * Platz (gleiches `z`, z. B. Teilstücke eines radierten Strichs), wird die Seite neu
+ * durchnummeriert.
+ */
+export function arrangeSelection<T extends InkElement>(elements: readonly T[], selectedIds: Iterable<number>, direction: ArrangeDirection): T[] {
+  const wanted = new Set(selectedIds);
+  const selected = elements.filter((e) => wanted.has(e.id));
+  if (selected.length === 0) return [];
+  const boxes = selected.filter((e) => isPageObject(e) || e.points.length > 0).map(elementBounds);
+  const overlaps = (e: T): boolean => {
+    if (!isPageObject(e) && e.points.length === 0) return false;
+    const b = elementBounds(e);
+    return boxes.some((box) => boundsOverlap(box, b));
+  };
+  const rest = elements.filter((e) => !wanted.has(e.id));
+  const positionOf = new Map(elements.map((e, i) => [e.id, i]));
+
+  // Ziel: Index in `rest`, hinter dem bzw. vor dem die Auswahl liegen soll
+  let target = -1;
+  if (direction === 'front') {
+    for (let i = rest.length - 1; i >= 0; i--) {
+      if (overlaps(rest[i]!)) {
+        target = i;
+        break;
+      }
+    }
+    if (target < 0) return [];
+    // Liegt die ganze Auswahl schon davor, ändert sich nichts
+    const anchor = positionOf.get(rest[target]!.id)!;
+    if (selected.every((e) => positionOf.get(e.id)! > anchor)) return [];
+  } else {
+    target = rest.findIndex(overlaps);
+    if (target < 0) return [];
+    const anchor = positionOf.get(rest[target]!.id)!;
+    if (selected.every((e) => positionOf.get(e.id)! < anchor)) return [];
+  }
+
+  // Neue Zeichenreihenfolge
+  const insertAt = direction === 'front' ? target + 1 : target;
+  const order = [...rest.slice(0, insertAt), ...selected, ...rest.slice(insertAt)];
+
+  // Platz zwischen den Nachbarn?
+  const before = order[insertAt - 1];
+  const after = order[insertAt + selected.length];
+  const lower = before ? before.z : after!.z - 1;
+  const upper = after ? after.z : before!.z + 1;
+  if (upper - lower > MIN_Z_GAP * (selected.length + 1)) {
+    const step = (upper - lower) / (selected.length + 1);
+    return selected.map((e, k) => withZ(e, lower + step * (k + 1)));
+  }
+
+  // Kein Platz: die ganze Seite neu durchnummerieren (nur geänderte Elemente zurückgeben)
+  const out: T[] = [];
+  order.forEach((e, i) => {
+    if (e.z !== i) out.push(withZ(e, i));
+  });
+  return out;
+}

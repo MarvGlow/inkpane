@@ -1,6 +1,6 @@
 # Inkpane – Roadmap
 
-Stand: 03.12.2026
+Stand: 04.12.2026
 
 | # | Etappe | Status |
 |---|--------|--------|
@@ -17,7 +17,7 @@ Stand: 03.12.2026
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
-| 13 | Ebenen und Koordinatensystem | ⏳ als Nächstes (SPEC 3.12, Wünsche aus der Prüfrunde 03.12.2026) |
+| 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), Prüfung auf dem Surface steht aus |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -417,6 +417,27 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   geladen, Bild wiederhergestellt), dunkle Seiten, Hinweis ohne Bild; Präsentationsfenster mit
   nachgestellten Nachrichten (`images` + `ink`) zeigt das Bild
 
+## Etappe 13 – Ebenen und Koordinatensystem (abgeschlossen, 0.14.0)
+
+- **Nach vorne / Nach hinten** (zwei Knöpfe in der Leiste der Lasso-Auswahl): `arrangeSelection`
+  (`ink/selection.ts`) sucht das oberste bzw. unterste nicht gewählte Element, dessen
+  umgebendes Rechteck ein gewähltes Element überschneidet, und legt die Auswahl direkt davor
+  bzw. dahinter (Reihenfolge innerhalb der Auswahl bleibt). Liegt die Auswahl schon dort oder
+  überschneidet nichts, ändert sich nichts. Die Auswahl bekommt neue `z`-Werte zwischen den
+  Nachbarn (auch Kommazahlen); ist dort kein Platz (gleiches `z`, z. B. Teilstücke), wird die
+  Seite neu durchnummeriert. Ein Schritt über `replaceStep`; Präsentation, Miniaturen und
+  Speichern folgen der Liste ohne Änderung
+- **Koordinaten I:** zwei Systeme übereinander (Seite ab 24 Kästchen Gitterhöhe, sonst eines);
+  Ursprung je zwei Kästchen über bzw. neben der linken unteren Ecke seines Bereichs, x- und
+  y-Achse enden samt Pfeilspitze zwei Kästchen vor dem Gitterrand bzw. dem anderen System.
+  Gitter, Skalenstriche und „Koordinaten ±“ unverändert
+- Tests für die Reihenfolge (vorne, hinten, nichts zu tun, Neunummerierung bei gleichem `z`,
+  200 Wiederholungen, Knöpfe der Leiste) und die Vorlage (Hoch- und Querformat, Abstände,
+  niedrige Seite) – 217 Tests. Im Browser (Entwicklungsserver) geprüft: Strich unter einem
+  Notizzettel mit dem Lasso antippen, „Nach vorne“ (Strich liegt auf dem Zettel), „Nach
+  hinten“ (wieder darunter), Miniatur folgt; Seite „Koordinaten I“ eingefügt, beide Systeme
+  mit Abstand
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -426,8 +447,8 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 5. ~~Etappe 12 – Bilder aus der Zwischenablage~~ erledigt (0.13.0), auf dem Surface geprüft
    (03.12.2026); Korrekturen in 0.13.1 (Knopf „Bild einfügen“, Ansicht beim Radieren),
    Restpunkte siehe „Noch zu prüfen“
-6. **Etappe 13 – Ebenen und Koordinatensystem** (Wünsche aus der Prüfrunde vom 03.12.2026,
-   SPEC 3.12):
+6. ~~**Etappe 13 – Ebenen und Koordinatensystem**~~ erledigt (0.14.0), Prüfung auf dem Surface
+   steht aus (siehe „Noch zu prüfen“). Ursprünglicher Wunsch (Prüfrunde 03.12.2026):
    - **Ebenen-Reihenfolge mit dem Lasso:** Auswahl „Nach vorne“ bzw. „Nach hinten“ schicken
      (Objekte und Striche). Es genügt, nur die Elemente zu berücksichtigen, die die Auswahl
      überschneiden, und die Auswahl direkt vor bzw. hinter diese zu legen; ein Schritt für
@@ -445,8 +466,9 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Lasso). Die Formerkennung kennt keine Pfeile und keine Vielecke mit mehr als vier
   Ecken. Die Vorlagen-Koordinatensysteme haben keine Zahlen an den Achsen
 
-- Objekte: Verschieben ändert die Zeichenreihenfolge nicht (kein „Nach vorne/hinten“, kommt mit Etappe 13) – wer etwas
-  abdecken will, setzt ein **neues** Objekt darüber. Die Spitze der Sprechblase zeigt immer nach
+- Objekte: Verschieben ändert die Zeichenreihenfolge nicht; dafür gibt es seit 0.14.0 „Nach
+  vorne/hinten“ im Lasso (berücksichtigt nur, was die Auswahl überschneidet; „überschneiden“
+  heißt: die umgebenden Rechtecke berühren sich). Die Spitze der Sprechblase zeigt immer nach
   unten links, die Bläschen der Gedankenblase ebenso. Der Radierer entfernt keine Objekte
   (dafür Lasso → Löschen). Ein Textmarker-Strich über einem Objekt, der neben das Objekt auf die
   Seite ragt, mischt sich dort nicht ganz so wie sonst mit dem Text (etwas heller). Kein
@@ -506,6 +528,17 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Noch zu prüfen
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+
+**0.14.0 (Etappe 13) auf dem Surface**
+
+- [ ] Strich unter einem Notizzettel bzw. Bild: mit dem Lasso wählen, **Nach vorne** – liegt
+      darauf; **Nach hinten** – wieder darunter; Rückgängig/Wiederholen
+- [ ] Objekt samt Schrift (Antippen) nach hinten und wieder nach vorne: Die Schrift bleibt auf
+      dem Objekt
+- [ ] Präsentationsfenster und Miniatur zeigen die neue Reihenfolge; gespeicherte Kopie in
+      Inkpane und in einem anderen PDF-Programm (Reihenfolge der Anmerkungen)
+- [ ] Leere Seite **„Koordinaten I“** (Hoch- und Querformat): zwei Systeme, genug Platz für
+      „x“ und „y“ an den Pfeilspitzen; Ausdruck bzw. Präsentation
 
 **0.13.1 auf dem Surface**
 

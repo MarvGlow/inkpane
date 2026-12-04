@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { InkDocument } from './ink-document';
 import { LassoSelection } from './lasso';
 import type { PageHost } from './ink-overlay';
+import { createObject, type PageObject } from './objects';
 import {
+  arrangeSelection,
   clampMove,
   cornerScale,
   duplicateStrokes,
@@ -266,5 +268,96 @@ describe('LassoSelection', () => {
     ink.undo();
     ink.undo();
     expect(ink.state.canUndo).toBe(false);
+  });
+});
+
+describe('Ebenen: Nach vorne / Nach hinten', () => {
+  const ids = (list: readonly { id: number }[]): number[] => list.map((e) => e.id);
+
+  function page(): { ink: InkDocument; a: Stroke; obj: PageObject; b: Stroke; far: Stroke; c: Stroke } {
+    const ink = new InkDocument(1);
+    const a = line([[10, 10], [50, 50]]);
+    const obj = createObject('note', { x: 0, y: 0, w: 100, h: 100 });
+    const b = line([[20, 20], [60, 60]]);
+    const far = line([[400, 400], [450, 450]]);
+    const c = line([[30, 30], [70, 70]]);
+    for (const e of [a, obj, b, far, c]) ink.addStroke(0, e);
+    return { ink, a, obj, b, far, c };
+  }
+
+  function apply(ink: InkDocument, selected: number[], direction: 'front' | 'back'): boolean {
+    const changed = arrangeSelection(ink.elements(0), selected, direction);
+    return changed.length > 0 && ink.replaceStep(0, ids(changed), changed);
+  }
+
+  it('legt die Auswahl direkt vor das oberste Element, das sie überschneidet', () => {
+    const { ink, a, obj, b, far, c } = page();
+    // a liegt unter dem Objekt; c überschneidet a, liegt aber schon darüber → vor c
+    expect(apply(ink, [a.id], 'front')).toBe(true);
+    expect(ids(ink.elements(0))).toEqual([obj.id, b.id, far.id, c.id, a.id]);
+    ink.undo();
+    expect(ids(ink.elements(0))).toEqual([a.id, obj.id, b.id, far.id, c.id]);
+    ink.redo();
+    expect(ids(ink.elements(0))).toEqual([obj.id, b.id, far.id, c.id, a.id]);
+  });
+
+  it('legt die Auswahl direkt hinter das unterste Element, das sie überschneidet', () => {
+    const { ink, a, obj, b, far, c } = page();
+    // Objekt samt Schrift (b) nach hinten: hinter a; die Reihenfolge der Auswahl bleibt
+    expect(apply(ink, [obj.id, b.id], 'back')).toBe(true);
+    expect(ids(ink.elements(0))).toEqual([obj.id, b.id, a.id, far.id, c.id]);
+  });
+
+  it('ändert nichts ohne Überschneidung oder wenn die Auswahl schon dort liegt', () => {
+    const { ink, a, far, c } = page();
+    expect(arrangeSelection(ink.elements(0), [far.id], 'front')).toEqual([]);
+    expect(arrangeSelection(ink.elements(0), [far.id], 'back')).toEqual([]);
+    expect(arrangeSelection(ink.elements(0), [c.id], 'front')).toEqual([]);
+    expect(arrangeSelection(ink.elements(0), [a.id], 'back')).toEqual([]);
+  });
+
+  it('nummeriert neu, wenn zwischen den Nachbarn kein Platz ist (gleiches z)', () => {
+    const ink = new InkDocument(1);
+    const s1 = line([[10, 10], [20, 20]]);
+    const s2 = { ...line([[15, 15], [25, 25]]), z: s1.z };
+    const s3 = { ...line([[12, 12], [22, 22]]), z: s1.z };
+    ink.load(new Map([[0, [s1, s2, s3]]]));
+    expect(ids(ink.elements(0))).toEqual([s1.id, s2.id, s3.id]);
+    expect(apply(ink, [s3.id], 'back')).toBe(true);
+    expect(ids(ink.elements(0))).toEqual([s3.id, s1.id, s2.id]);
+    expect(apply(ink, [s3.id], 'front')).toBe(true);
+    expect(ids(ink.elements(0))).toEqual([s1.id, s2.id, s3.id]);
+    // zwischen zwei Elementen mit gleichem z
+    expect(apply(ink, [s1.id], 'front')).toBe(true);
+    expect(ids(ink.elements(0))).toEqual([s2.id, s3.id, s1.id]);
+  });
+
+  it('bleibt bei vielen Wiederholungen stabil', () => {
+    const { ink, a, c } = page();
+    for (let i = 0; i < 200; i++) {
+      apply(ink, [a.id], 'front');
+      apply(ink, [a.id], 'back');
+    }
+    const list = ids(ink.elements(0));
+    expect(list[0]).toBe(a.id);
+    expect(list[list.length - 1]).toBe(c.id);
+  });
+
+  it('Lasso-Leiste: Knöpfe „Nach vorne“ und „Nach hinten“', () => {
+    const { ink, a, obj } = page();
+    const { host: h, slot } = host();
+    const sel = new LassoSelection(h, ink, memoryTools());
+    (sel as unknown as { select(page: number, ids: number[]): void }).select(0, [a.id]);
+    const front = slot.querySelector<HTMLButtonElement>('button[aria-label="Nach vorne"]')!;
+    const back = slot.querySelector<HTMLButtonElement>('button[aria-label="Nach hinten"]')!;
+    expect(front).not.toBeNull();
+    expect(back).not.toBeNull();
+    front.click();
+    expect(ids(ink.elements(0)).at(-1)).toBe(a.id);
+    expect(sel.selectedIds.has(a.id)).toBe(true);
+    back.click();
+    expect(ids(ink.elements(0))[0]).toBe(a.id);
+    expect(ink.elements(0)[1]!.id).toBe(obj.id);
+    sel.destroy();
   });
 });

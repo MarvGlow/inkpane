@@ -161,8 +161,8 @@ function gridLines(lines: PatternLine[], f: GridFrame, step: number, weight: (in
 
 /**
  * Koordinatensystem auf feinem 5-mm-Gitter: Achsen mit Pfeilspitzen und Skalenstrichen alle 1 cm.
- * I. Quadrant: Ursprung 1 cm über bzw. neben der linken unteren Ecke des Gitters. Vier
- * Quadranten: Ursprung auf einem Zentimeter-Gitterpunkt nahe der Mitte.
+ * I. Quadrant (seit Etappe 13): zwei Systeme übereinander, Achsen enden 1 cm vor dem Rand.
+ * Vier Quadranten: Ursprung auf einem Zentimeter-Gitterpunkt nahe der Mitte.
  */
 function coordinateLines(width: number, height: number, margin: number, allQuadrants: boolean): PatternLine[] {
   const lines: PatternLine[] = [];
@@ -173,10 +173,41 @@ function coordinateLines(width: number, height: number, margin: number, allQuadr
   const top = frame.y0;
   const right = frame.x0 + frame.cols * GRID_STEP;
   const bottom = frame.y0 + frame.rows * GRID_STEP;
-  const ox = left + (allQuadrants ? Math.round(frame.cols / 4) * 2 : 2) * GRID_STEP;
-  const oy = bottom - (allQuadrants ? Math.round(frame.rows / 4) * 2 : 2) * GRID_STEP;
-  const axisLeft = allQuadrants ? left : ox;
-  const axisBottom = allQuadrants ? bottom : oy;
+  if (allQuadrants) {
+    const ox = left + Math.round(frame.cols / 4) * 2 * GRID_STEP;
+    const oy = bottom - Math.round(frame.rows / 4) * 2 * GRID_STEP;
+    coordinateAxes(lines, { ox, oy, left, right, top, bottom });
+    return lines;
+  }
+  // I. Quadrant: zwei Systeme übereinander (auf niedrigen Seiten eines). Ursprung zwei Kästchen
+  // über bzw. neben der linken unteren Ecke seines Bereichs; die Pfeilspitzen enden zwei
+  // Kästchen vor dem Gitterrand bzw. vor dem Bereich des anderen Systems (Platz für „x“, „y“).
+  const gapCols = frame.cols >= 3 * COORD1_GAP ? COORD1_GAP : 0;
+  const split = frame.rows >= COORD1_MIN_ROWS * 2 ? Math.round(frame.rows / 2) : frame.rows;
+  const bands = split < frame.rows ? [[0, split], [split, frame.rows]] : [[0, frame.rows]];
+  for (const [first, last] of bands as [number, number][]) {
+    const gapRows = last - first >= 3 * COORD1_GAP ? COORD1_GAP : 0;
+    const bandTop = top + first * GRID_STEP;
+    const oy = top + (last - COORD1_GAP) * GRID_STEP;
+    const ox = left + COORD1_GAP * GRID_STEP;
+    coordinateAxes(lines, { ox, oy, left: ox, right: right - gapCols * GRID_STEP, top: bandTop + gapRows * GRID_STEP, bottom: oy });
+  }
+  return lines;
+}
+
+/** Abstand (Kästchen) der Achsen-Enden zum Rand bzw. zum anderen System (I. Quadrant) */
+const COORD1_GAP = 2;
+/** So viele Kästchen hoch muss ein System mindestens sein, damit zwei auf die Seite passen */
+const COORD1_MIN_ROWS = 12;
+
+/**
+ * Achsen eines Koordinatensystems mit Ursprung (`ox`, `oy`): x-Achse von `left` bis `right`
+ * (Pfeilspitze rechts), y-Achse von `bottom` bis `top` (Pfeilspitze oben), Skalenstriche alle 1 cm.
+ */
+function coordinateAxes(lines: PatternLine[], a: { ox: number; oy: number; left: number; right: number; top: number; bottom: number }): void {
+  const { ox, oy, right, top } = a;
+  const axisLeft = a.left;
+  const axisBottom = a.bottom;
   const axis = (x1: number, y1: number, x2: number, y2: number): void => {
     lines.push({ x1, y1, x2, y2, weight: 'axis' });
   };
@@ -195,7 +226,6 @@ function coordinateLines(width: number, height: number, margin: number, allQuadr
   for (let x = ox - TICK_STEP; x >= axisLeft - 0.01; x -= TICK_STEP) axis(x, oy - TICK_HALF, x, oy + TICK_HALF);
   for (let y = oy - TICK_STEP; y >= top + clear; y -= TICK_STEP) axis(ox - TICK_HALF, y, ox + TICK_HALF, y);
   for (let y = oy + TICK_STEP; y <= axisBottom + 0.01; y += TICK_STEP) axis(ox - TICK_HALF, y, ox + TICK_HALF, y);
-  return lines;
 }
 
 /** Prüft eine Seitenbeschreibung aus dem Zwischenspeicher. */

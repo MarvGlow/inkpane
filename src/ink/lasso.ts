@@ -6,6 +6,7 @@ import type { Bounds, StrokeTool } from './stroke';
 import { isPageObject, OBJECT_COLORS, type InkElement } from './objects';
 import {
   CORNERS,
+  arrangeSelection,
   clampMove,
   cornerScale,
   duplicateStrokes,
@@ -15,6 +16,7 @@ import {
   strokeAt,
   strokesOnObject,
   transformElement,
+  type ArrangeDirection,
   type Corner,
   type SelectionTransform,
 } from './selection';
@@ -103,9 +105,11 @@ export class LassoSelection {
     const duplicate = this.button('duplicate', 'Duplizieren', () => this.duplicate());
     this.colorButton = h('button', { type: 'button', class: 'icon-btn sel-color', title: 'Farbe ändern', 'aria-label': 'Farbe ändern', 'aria-expanded': 'false' }, h('span', { class: 'sel-color-dot' }));
     this.colorButton.addEventListener('click', () => this.toggleColors());
+    const toFront = this.button('toFront', 'Nach vorne', () => this.arrange('front'));
+    const toBack = this.button('toBack', 'Nach hinten', () => this.arrange('back'));
     const remove = this.button('trash', 'Löschen (Entf)', () => this.deleteSelected());
     this.colorPanel = h('div', { class: 'sel-colors', hidden: true });
-    this.bar = h('div', { class: 'sel-bar', role: 'toolbar', 'aria-label': 'Auswahl' }, duplicate, this.colorButton, remove, this.colorPanel);
+    this.bar = h('div', { class: 'sel-bar', role: 'toolbar', 'aria-label': 'Auswahl' }, duplicate, toFront, toBack, this.colorButton, remove, this.colorPanel);
     // Die Leiste gehört nicht zur Seite: kein Strich, keine Schlinge, kein Verschieben
     for (const type of ['pointerdown', 'pointermove', 'pointerup'] as const) {
       this.bar.addEventListener(type, (e) => e.stopPropagation());
@@ -249,6 +253,17 @@ export class LassoSelection {
     this.ink.replaceStep(this.page, [], copies);
     this.select(this.page, copies.map((s) => s.id));
     return true;
+  }
+
+  /**
+   * Legt die Auswahl direkt vor das oberste bzw. hinter das unterste Element, das sie
+   * überschneidet (ein Schritt). Gibt zurück, ob sich etwas geändert hat.
+   */
+  arrange(direction: ArrangeDirection): boolean {
+    if (!this.hasSelection || this.drag) return false;
+    const changed = arrangeSelection(this.ink.elements(this.page), this.ids, direction);
+    if (changed.length === 0) return false;
+    return this.ink.replaceStep(this.page, changed.map((s) => s.id), changed);
   }
 
   /** Färbt die gewählten Striche des Werkzeugs `tool` bzw. die gewählten Objekte um (ein Schritt). */

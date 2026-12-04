@@ -25,6 +25,8 @@ const PATHS = {
   duplicate: 'M8 8h12v12H8z M4 16V4h12 M14 11v6 M11 14h6',
   pageUp: 'M12 19V5 M6 11l6-6 6 6',
   pageDown: 'M12 5v14 M6 13l6 6 6-6',
+  toFront: 'M4 14V4h10v4 M8 8h12v12H8z M14 17v-6 M11.5 13.5L14 11l2.5 2.5',
+  toBack: 'M16 8h4v12H8v-4 M4 4h12v12H4z M10 7v6 M7.5 10.5L10 13l2.5-2.5',
   trash: 'M4 7h16 M10 4h4 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',
   laser: 'M15 9m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12.5 11.5L4 20 M10.5 9.5L5 11 M14.5 13.5L13 19',
   power: 'M12 3v8 M7.1 6.2a7.5 7.5 0 1 0 9.8 0',

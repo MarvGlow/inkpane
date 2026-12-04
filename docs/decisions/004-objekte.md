@@ -1,6 +1,6 @@
 # 004 – Formen und Objekte im Datenmodell
 
-Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0, Lasso-Auswahl in 0.11.0, Standardobjekte in 0.12.0, Bilder in 0.13.0)
+Datum: 02.12.2026 · Status: angenommen (Formen umgesetzt in 0.10.0, Lasso-Auswahl in 0.11.0, Standardobjekte in 0.12.0, Bilder in 0.13.0, Ebenen-Reihenfolge in 0.14.0)
 
 ## Kontext
 
@@ -100,3 +100,15 @@ Ergänzt Punkt 6, ändert ihn nicht:
 - Die Lasso-Auswahl (Etappe 10) verschiebt und skaliert Punkte; für Formen und Striche ist das
   dieselbe Operation.
 - Der Radierer trifft gefüllte Formen auch in der Fläche.
+
+## Festlegungen in Etappe 13 (0.14.0)
+
+Ergänzt Punkt 6, ändert ihn nicht:
+
+- „Nach vorne/hinten“ ändert nur `z` der betroffenen Elemente (gleiche ID). Neue Werte liegen
+  zwischen den Nachbarn und dürfen Kommazahlen sein; reicht der Abstand nicht (gleiches `z` bei
+  Teilstücken oder nach sehr vielen Wiederholungen), wird die Seite durchnummeriert
+  (`z` = Position). Neue Striche bekommen weiter `z` = ID und liegen damit obenauf. Das
+  Datenformat bleibt Version 4 (`z` war schon eine beliebige Zahl; beim Lesen zählt nur die
+  Reihenfolge).
+- „Überschneiden“ heißt: Die umgebenden Rechtecke (mit Strichbreite) berühren sich.

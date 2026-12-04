@@ -282,7 +282,8 @@ jede für sich auf dem Surface geprüft werden kann.
 - **Vorlagen für leere Seiten** (ergänzt 3.7): Lineatur Kl. 1–2 (Ober-, Mittel-, Grund- und
   Unterlinie je 4 mm, Grundlinie kräftiger, 6 mm Abstand zwischen den Zeilen), Lineatur
   Kl. 3–4 (Grundlinien alle 10 mm mit feiner Mittellinie 4 mm darüber), Millimeterpapier
-  (1 mm fein, 5 mm mittel, 1 cm kräftig), Koordinatensystem I. Quadrant und vier Quadranten auf
+  (1 mm fein, 5 mm mittel, 1 cm kräftig), Koordinatensystem I. Quadrant (seit Etappe 13 zwei je
+  Seite) und vier Quadranten auf
   feinem 5-mm-Gitter, jeweils mit dunklen Achsen, Pfeilspitzen und Skalenstrichen alle 1 cm
   (ohne Zahlen)
 - Formen werden wie Striche als PDF-Anmerkungen mit Erscheinungsbild gespeichert und in den
@@ -324,7 +325,8 @@ jede für sich auf dem Surface geprüft werden kann.
 - **Lasso:** Objekte werden gewählt, wenn Ecken und Mitte überwiegend in der Schlinge liegen;
   **Antippen** wählt das oberste Objekt samt der Striche darauf. Verschieben, gleichmäßig
   skalieren, duplizieren, löschen und umfärben (Gelb, Grün, Blau, Rosa, Weiß; Rand und Kopf
-  passen sich an). Verschieben ändert die Zeichenreihenfolge nicht
+  passen sich an). Verschieben ändert die Zeichenreihenfolge nicht (dafür „Nach vorne/hinten“,
+  Etappe 13)
 - Gespeichert als Quadrat-Anmerkung mit eigenem Erscheinungsbild, in Zeichenreihenfolge
   zwischen den Strichen; Datenformat Version 3 (Liste `objects` je Seite, siehe 004)
 
@@ -348,17 +350,19 @@ jede für sich auf dem Surface geprüft werden kann.
   Erscheinungsbild, in Zeichenreihenfolge) und in den Inkpane-Daten bearbeitbar; Datenformat
   Version 4 (siehe 004). Auch der Zwischenspeicher enthält die Bilder
 
-**Etappe 13 – Ebenen und Koordinatensystem (geplant; Wünsche aus der Prüfrunde vom 03.12.2026)**
+**Etappe 13 – Ebenen und Koordinatensystem (umgesetzt in 0.14.0; Wünsche aus der Prüfrunde vom 03.12.2026)**
 
 - **Nach vorne / Nach hinten** in der Leiste der Lasso-Auswahl: legt die Auswahl (Striche,
   Formen, Objekte) in der Zeichenreihenfolge direkt vor das oberste bzw. hinter das unterste
-  Element, das sie überschneidet; die Reihenfolge innerhalb der Auswahl bleibt. Überschneidet
+  Element, das sie überschneidet (umgebende Rechtecke); die Reihenfolge innerhalb der Auswahl
+  bleibt. Überschneidet
   nichts, ändert sich nichts. Ein Schritt für Rückgängig; Präsentation, Miniaturen und
   gespeicherte Kopie zeigen die neue Reihenfolge
 - **Vorlage „Koordinatensystem I. Quadrant“:** zwei getrennte Koordinatensysteme übereinander
   auf einer Seite. Achsen samt Pfeilspitzen enden mindestens zwei Kästchen (1 cm) vor dem
   Seitenrand bzw. vor dem anderen System, damit Platz für die Beschriftung bleibt; Gitter,
-  Achsen und Skalenstriche wie bisher
+  Achsen und Skalenstriche wie bisher. Auf sehr niedrigen Seiten (unter ca. 12 cm Gitterhöhe)
+  bleibt es bei einem System
 
 **Optional (nicht geplant): Textfelder** – getippter Text (Bildschirmtastatur) in Objekten
 oder als eigenes Textfeld; nur bei Bedarf

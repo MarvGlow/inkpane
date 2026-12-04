@@ -145,7 +145,8 @@ PDF.js-Dokument freigegeben.
 - Jede angezeigte Seite hat eine **Herkunft** (`PageSource`): eine Seite des geöffneten PDFs
   (`{ kind: 'pdf', index }`, bei Duplikaten mehrfach) oder eine leere Seite
   (`{ kind: 'blank', width, height, background }` mit `plain` | `grid` | `lined` und seit
-  Etappe 9 `school12` | `school34` | `mm` | `coord1` | `coord4`). `patternLines` liefert die
+  Etappe 9 `school12` | `school34` | `mm` | `coord1` | `coord4`; `coord1` seit Etappe 13 mit
+  zwei Systemen übereinander, gezeichnet von `coordinateAxes`). `patternLines` liefert die
   Linien mit Gewicht (`fine`, `normal`, `strong`, `axis`; Breite und Farbe in `PATTERN_STYLES`),
   Bildschirm und Save-Worker zeichnen daraus dasselbe.
 - `InkDocument` hält die Seitenfolge als Liste von Einträgen `{ id, source, strokes }`. Nach außen
@@ -256,6 +257,11 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   die Auswahl teilweise auf der Seite.
 - Duplizieren, Umfärben, Löschen laufen über `InkDocument.replaceStep` (ein Schritt). Kopien
   bekommen neue IDs und liegen obenauf.
+- **Nach vorne / Nach hinten** (Etappe 13): `arrangeSelection` liefert Kopien mit derselben ID
+  und neuem `z` (zwischen den Nachbarn in der neuen Reihenfolge, notfalls die ganze Seite neu
+  durchnummeriert, `z` = Position); `replaceStep` sortiert sie über `compareStrokes` ein. `z`
+  ist damit nicht mehr immer ganzzahlig – Datenformat und PDF-Ausgabe nutzen nur die
+  Reihenfolge.
 - Der Rahmen `.selection-frame` liegt in der Seite (Lage in Prozent, `z-index` 3, die
   Zeichenebene bleibt ohne Stapelkontext); nur Anfasser und Leiste nehmen Zeiger an, die Leiste
   hält `pointerdown` von `PenInput` fern. Nach jeder Inhaltsänderung der Seite (z. B. Rückgängig)
