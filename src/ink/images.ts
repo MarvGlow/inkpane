@@ -168,12 +168,75 @@ export function clipboardImage(data: DataTransfer | null): Blob | null {
  * der Erlaubnis). `null`: Die Zwischenablage enthält kein Bild.
  */
 export async function readClipboardImage(): Promise<Blob | null> {
+  try {
+    return await readClipboardOnce();
+  } catch (error) {
+    // Beim ersten Mal zeigt Edge die Erlaubnisabfrage; solange sie offen ist, hat die Seite keinen
+    // Fokus, und das Lesen wird abgelehnt (auf dem Surface: erster Druck scheiterte, zweiter
+    // klappte). Daher: auf die Antwort und
+    // den Fokus warten und einmal erneut lesen.
+    const status = await clipboardPermission();
+    if (status?.state === 'denied') throw error;
+    if (status?.state === 'prompt') await permissionAnswered(status, PERMISSION_WAIT_MS);
+    if (status && status.state !== 'granted') throw error;
+    await windowFocused(FOCUS_WAIT_MS);
+    return readClipboardOnce();
+  }
+}
+
+/** So lange wird auf die Antwort in der Erlaubnisabfrage gewartet */
+const PERMISSION_WAIT_MS = 60_000;
+/** So lange wird danach auf den Fokus des Fensters gewartet */
+const FOCUS_WAIT_MS = 2_000;
+
+async function readClipboardOnce(): Promise<Blob | null> {
   const items = await navigator.clipboard.read();
   for (const item of items) {
     const type = item.types.find((t) => t.startsWith('image/'));
     if (type) return item.getType(type);
   }
   return null;
+}
+
+/** Stand der Erlaubnis „Zwischenablage lesen“ (`null`, wenn der Browser es nicht verrät). */
+async function clipboardPermission(): Promise<PermissionStatus | null> {
+  try {
+    return await navigator.permissions.query({ name: 'clipboard-read' as PermissionName });
+  } catch {
+    return null;
+  }
+}
+
+/** Wartet, bis die Erlaubnisabfrage beantwortet ist (oder höchstens `ms`). */
+export function permissionAnswered(status: Pick<PermissionStatus, 'state' | 'addEventListener' | 'removeEventListener'>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (status.state !== 'prompt') {
+      resolve();
+      return;
+    }
+    const done = (): void => {
+      clearTimeout(timer);
+      status.removeEventListener('change', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    status.addEventListener('change', done);
+  });
+}
+
+/** Wartet, bis das Fenster den Fokus hat (oder höchstens `ms`), plus einen kurzen Moment. */
+function windowFocused(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const settle = (): void => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', settle);
+      // Edge braucht nach dem Schließen der Abfrage einen Moment, bis das Lesen erlaubt ist
+      setTimeout(resolve, 50);
+    };
+    const timer = setTimeout(settle, ms);
+    if (document.hasFocus()) settle();
+    else window.addEventListener('focus', settle);
+  });
 }
 
 // ── Base64 (Bilddaten in den eingebetteten Inkpane-Daten) ─────────────────

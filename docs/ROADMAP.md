@@ -16,7 +16,7 @@ Stand: 03.12.2026
 | 9 | Formen und Vorlagen | ✅ abgeschlossen (02.12.2026, 0.10.0), auf dem Surface geprüft (03.12.2026) |
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
-| 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), Prüfung auf dem Surface steht aus |
+| 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ⏳ als Nächstes (SPEC 3.12, Wünsche aus der Prüfrunde 03.12.2026) |
 | – | Textfelder | optional, nur bei Bedarf |
 
@@ -423,8 +423,9 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 2. ~~Prüfung von 0.10.0, 0.11.0 und 0.12.0 auf dem Surface~~ erledigt (03.12.2026)
 3. ~~Etappe 10 – Lasso-Auswahl~~ erledigt (0.11.0)
 4. ~~Etappe 11 – Standardobjekte~~ erledigt (0.12.0)
-5. ~~Etappe 12 – Bilder aus der Zwischenablage~~ erledigt (0.13.0); **Prüfung auf dem Surface**
-   steht aus (siehe „Noch zu prüfen“)
+5. ~~Etappe 12 – Bilder aus der Zwischenablage~~ erledigt (0.13.0), auf dem Surface geprüft
+   (03.12.2026); Korrekturen in 0.13.1 (Knopf „Bild einfügen“, Ansicht beim Radieren),
+   Restpunkte siehe „Noch zu prüfen“
 6. **Etappe 13 – Ebenen und Koordinatensystem** (Wünsche aus der Prüfrunde vom 03.12.2026,
    SPEC 3.12):
    - **Ebenen-Reihenfolge mit dem Lasso:** Auswahl „Nach vorne“ bzw. „Nach hinten“ schicken
@@ -506,16 +507,28 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-**0.13.0 (Etappe 12) auf dem Surface**
+**0.13.1 auf dem Surface**
 
-- [ ] Bildschirmfoto (Win+Umschalt+S) bzw. „Bild kopieren“ im Browser, dann Strg+V in Inkpane:
-      Lage, Größe und Schärfe passend? Auch auf dem Smartboard
-- [ ] Knopf „Bild einfügen“ (Werkzeug „Objekt“): Erlaubnisabfrage von Edge, danach ohne Abfrage
-- [ ] Mit dem Lasso verschieben, skalieren, duplizieren, löschen; mit dem Stift auf dem Bild
-      schreiben; Rückgängig
+- [ ] Knopf „Bild einfügen“ beim **ersten** Mal: nach der Erlaubnisabfrage wird das Bild
+      eingefügt (keine Meldung „Kein Zugriff“)
+- [ ] Länger mit dem **Radierer-Ende** radieren (auch mit kurzem Abheben): Die Ansicht bleibt
+      stehen
+- [ ] Finger scrollen ca. 0,5 s nach dem Stift wieder; Zeichnen und Lasso wie bisher
+
+**0.13.0 (Etappe 12) auf dem Surface** – geprüft 03.12.2026
+
+- [x] Bild mit Strg+V einfügen: klappt sehr gut, **Transparenz bleibt erhalten**
+- [x] Lage, Größe und Schärfe bleiben auf dem Smartboard erhalten
+- [x] Knopf „Bild einfügen“ (Werkzeug „Objekt“): Nach der Erlaubnisabfrage kam beim **ersten**
+      Mal die Meldung „Kein Zugriff“, erst ein zweiter Druck fügte ein (Strg+V ging immer)
+      → 0.13.1
+- [x] Längeres Radieren (1–2 s), vor allem mit dem Radierer-Ende: Die Ansicht begann sich zu
+      bewegen → 0.13.1
+- [x] Mit dem Lasso verschieben und skalieren; mit dem Stift auf dem Bild schreiben – das Bild
+      schränkt das Zeichnen nicht ein
 - [ ] Präsentationsfenster zeigt das Bild (auch eingefroren und nach Neuladen des Fensters)
-- [ ] Kopie speichern: Bild in Edge/Acrobat sichtbar, Datei nicht unnötig groß; Kopie in
-      Inkpane wieder öffnen und erneut speichern (Bild bleibt bearbeitbar, Datei wächst nicht)
+- [x] Speichern, schließen, wieder öffnen: Bild bleibt bearbeitbar und transformierbar
+- [ ] Kopie in Edge/Acrobat (Bild sichtbar), Dateigröße nach mehrmaligem Speichern
 - [ ] Inkpane mit eingefügtem Bild schließen ohne Speichern, neu öffnen: Bild wiederhergestellt
 
 **0.12.0 (Etappe 11) auf dem Surface** – geprüft 03.12.2026

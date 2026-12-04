@@ -121,8 +121,12 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   (Notbetrieb ohne Stift, Test am Rechner)
 - Berührungen, die beginnen, während der Stift aktiv ist (schwebt in Bewegung oder zeichnet),
   werden ignoriert. Die Sperre endet ca. 0,5 s nach der letzten Stiftbewegung, damit Finger
-  kurz nach dem Zeichnen wieder scrollen und zoomen. Eine laufende Finger-Geste bricht der
-  Stift nicht ab; ein Nachschwingen des Scrollens stoppt er
+  kurz nach dem Zeichnen wieder scrollen und zoomen. Hebt der Stift kurz ab und verlässt dabei
+  den Erkennungsbereich (typisch beim Radieren mit dem Radierer-Ende), hält die Sperre noch ca.
+  0,5 s. Eine laufende Finger-Geste bricht der Stift nicht ab; ein Nachschwingen des Scrollens
+  stoppt er
+- Während eines Strichs, beim Radieren und bei Lasso-Gesten bleibt die Ansicht **fest stehen**:
+  Bricht der Browser den Stift-Kontakt ab, um zu scrollen, wird das Scrollen zurückgenommen
 - Einstellung **„Mit Finger zeichnen“** für den Notfall ohne Stift: Ein Finger zeichnet (bzw.
   radiert/zeigt mit dem Laser, je nach Werkzeug), zwei Finger verschieben und zoomen; ein
   zweiter Finger bricht den gerade entstehenden Strich ab. Beim Hand-Werkzeug scrollt der

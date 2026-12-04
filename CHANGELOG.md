@@ -3,6 +3,16 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.13.1] – 04.12.2026 – Korrekturen nach der Prüfung von Etappe 12
+
+### Behoben
+
+- Knopf **„Bild einfügen“**: Beim ersten Mal kam nach der Erlaubnisabfrage die Meldung „Kein
+  Zugriff“. Inkpane wartet jetzt auf die Antwort und liest die Zwischenablage dann erneut
+- **Ansicht bewegte sich beim Radieren**, vor allem mit dem Radierer-Ende: Verlässt der Stift
+  beim kurzen Abheben den Erkennungsbereich, hält die Handballensperre noch 0,5 s (statt
+  0,15 s). Außerdem bleibt die Ansicht während Strichen, Radieren und Lasso-Gesten fest stehen
+
 ## [0.13.0] – 03.12.2026 – Etappe 12: Bilder aus der Zwischenablage
 
 ### Hinzugefügt

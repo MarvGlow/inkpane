@@ -384,8 +384,14 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
 - **Handballenerkennung:** Bei jedem Stift-Ereignis (Schweben in Bewegung, Aufsetzen) ruft
   `PenInput` `viewer.setPenNear(true)` auf. Die Seitenansicht setzt dann `touch-action: none`
   (kein Scrollen durch Finger oder Stift). Die Sperre endet **500 ms nach dem letzten
-  Stift-Ereignis** (ruhig schwebender Stift zählt nicht) bzw. 150 ms nach `pointerleave`,
-  nie während eines Strichs. Eine Berührung, die bei aktivem Stift beginnt, gilt bis zum
+  Stift-Ereignis** (ruhig schwebender Stift zählt nicht) bzw. 150 ms nach `pointerleave`
+  (500 ms, wenn der letzte Kontakt weniger als 1 s zurückliegt – das Radierer-Ende verlässt
+  beim kurzen Abheben oft den Erkennungsbereich), nie während eines Strichs.
+  **Ansicht festhalten:** Bei Stift- und Maus-Gesten merkt sich `PenInput` die
+  Scroll-Position (`holdScroll`); ein `scroll`-Ereignis in dieser Zeit wird sofort
+  zurückgenommen (`keepScroll`). Endet die Geste mit `pointercancel` (der Browser hat den
+  Kontakt zum Scrollen übernommen), gilt die Sperre noch bis zu 3 s bzw. bis der Stift wieder
+  ohne Kontakt schwebt; Finger lösen sie sofort. Eine Berührung, die bei aktivem Stift beginnt, gilt bis zum
   Abheben aller Finger als Handballen (`palmTouch`) und löst keinen Zwei-Finger-Zoom aus.
   Eine bereits laufende Zoom-Geste wird durch den Stift **nicht** abgebrochen (früher ließ ein
   Stift am Rand des Erkennungsbereichs die Geste immer wieder neu ansetzen → Ruckeln).

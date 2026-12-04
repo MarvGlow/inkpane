@@ -25,6 +25,18 @@ export interface LaserSink {
  */
 const PEN_IDLE_MS = 500;
 const PEN_LEAVE_MS = 150;
+/**
+ * Verlässt der Stift den Erfassungsbereich kurz nach einem Kontakt (das Radierer-Ende hebt beim
+ * Radieren leicht ab), gilt die Sperre noch `PEN_IDLE_MS` statt `PEN_LEAVE_MS`. Sonst setzt der
+ * Stift wieder auf, während der Browser scrollen darf – und verschiebt die Seite (auf dem Surface
+ * beim Radieren mit dem Radierer-Ende beobachtet).
+ */
+const RECENT_CONTACT_MS = 1000;
+/**
+ * Bricht der Browser einen Strich bzw. das Radieren ab (`pointercancel`, z. B. weil er die Geste
+ * als Scrollen deutet), bleibt die Ansicht so lange fest – bzw. bis der Stift wieder schwebt.
+ */
+const SCROLL_HOLD_AFTER_CANCEL_MS = 3000;
 
 /**
  * Formerkennung: Bleibt der Stift während eines Strichs so lange (ms) innerhalb von
@@ -126,6 +138,16 @@ type Gesture = DrawGesture | ShapeGesture | ObjectGesture | EraseGesture | Selec
 export class PenInput {
   private gesture: Gesture | null = null;
   private leaveTimer = 0;
+  /**
+   * Scrollstand, der während eines Strichs, Radierens oder einer Auswahl mit Stift bzw. Maus gilt
+   * (auf dem Surface verschob sich beim längeren Radieren die Ansicht). `null`: frei.
+   */
+  private scrollHold: { left: number; top: number } | null = null;
+  private scrollHoldTimer = 0;
+  /** Beginn der laufenden Geste (nur für `?pendebug=1`) */
+  private gestureStart = 0;
+  /** Ende des letzten Stiftkontakts (`performance.now()`) */
+  private penContactEnd = 0;
   private readonly abort = new AbortController();
   /** Kreis, der Lage und Wirkradius des Radierers zeigt */
   private readonly eraserCursor: HTMLDivElement;
@@ -167,6 +189,7 @@ export class PenInput {
     el.addEventListener('pointercancel', (e) => this.handleUp(e), options);
     el.addEventListener('lostpointercapture', (e) => this.handleUp(e), options);
     el.addEventListener('pointerleave', (e) => this.handleLeave(e), options);
+    el.addEventListener('scroll', () => this.keepScroll(), options);
     if (this.probe) el.addEventListener('pointerrawupdate', () => this.probe?.probe.rawUpdate(), options);
     // Seitentaste löst unter Windows einen Rechtsklick aus – kein Kontextmenü auf der Seite
     el.addEventListener('contextmenu', (e) => e.preventDefault(), options);
@@ -181,6 +204,7 @@ export class PenInput {
 
   destroy(): void {
     clearTimeout(this.leaveTimer);
+    clearTimeout(this.scrollHoldTimer);
     this.abort.abort();
     this.selection.destroy();
     this.eraserCursor.remove();
@@ -264,7 +288,10 @@ export class PenInput {
     this.hideLaser();
     if (this.gesture) return;
     this.eraserCursor.hidden = true;
-    if (event.pointerType === 'pen') this.releasePenNearAfter(PEN_LEAVE_MS);
+    if (event.pointerType === 'pen') {
+      const recent = performance.now() - this.penContactEnd < RECENT_CONTACT_MS;
+      this.releasePenNearAfter(recent ? PEN_IDLE_MS : PEN_LEAVE_MS);
+    }
   }
 
   /** Zeigt den Radierkreis, wenn dieser Zeiger gerade radiert bzw. radieren würde. */
@@ -318,6 +345,8 @@ export class PenInput {
    * als Handballen.
    */
   private handleTouchDown(event: PointerEvent): void {
+    // Ein Finger darf wieder scrollen
+    this.releaseScroll();
     if (!this.fingerDraws() || this.penNear) return;
     if (this.touchLaser !== null && this.touchLaser !== event.pointerId) {
       this.touchLaser = null;
@@ -353,6 +382,9 @@ export class PenInput {
     event.preventDefault();
     this.surface.focus();
     this.capture(event.pointerId);
+    // Stift und Maus: Die Ansicht bleibt stehen, bis die Geste zu Ende ist
+    if (event.pointerType !== 'touch') this.holdScroll();
+    this.gestureStart = performance.now();
 
     const base: PageGesture = { pointerId: event.pointerId, page, slot, left: 0, top: 0, ptPerCss: 1 };
     this.locate(base);
@@ -394,6 +426,8 @@ export class PenInput {
     }
     if (!gesture) {
       if (event.pointerType === 'pen') this.markPenNear();
+      // Stift schwebt wieder bzw. Maus ohne Taste: eine Sperre nach einem Abbruch endet
+      if (event.pointerType !== 'touch' && event.buttons === 0 && this.scrollHold) this.releaseScroll();
       this.updateEraserCursor(event);
       // Laserpointer folgt dem schwebenden Stift bzw. der Maus
       if (event.pointerType !== 'touch' && this.actionFor(event) === 'laser') this.moveLaser(event);
@@ -417,6 +451,11 @@ export class PenInput {
   }
 
   private handleUp(event: PointerEvent): void {
+    if (event.pointerType === 'pen') {
+      // Sperre ab dem Abheben noch die volle Zeit halten (kurzes Absetzen beim Radieren)
+      this.penContactEnd = performance.now();
+      this.markPenNear();
+    }
     if (event.pointerType === 'touch' && this.touchLaser === event.pointerId) {
       this.touchLaser = null;
       this.hideLaser();
@@ -428,8 +467,37 @@ export class PenInput {
       if (gesture.kind !== 'pan') this.locate(gesture);
       this.addPoints([event]);
     }
+    const hold = this.scrollHold;
     this.finish();
+    if (event.type !== 'pointerup' && hold && event.pointerType !== 'touch') {
+      // Vom Browser abgebrochen: Er will die Ansicht verschieben – das unterbinden
+      if (PEN_DEBUG) console.info(`[pen] ${event.type} nach ${Math.round(performance.now() - this.gestureStart)} ms (${gesture.kind})`);
+      this.holdScroll(hold, SCROLL_HOLD_AFTER_CANCEL_MS);
+    }
     this.updateEraserCursor(event);
+  }
+
+  /** Ansicht festhalten (aktueller bzw. gegebener Stand); `ms`: nur so lange. */
+  private holdScroll(at?: { left: number; top: number }, ms = 0): void {
+    const el = this.surface.element;
+    this.scrollHold = at ?? { left: el.scrollLeft, top: el.scrollTop };
+    clearTimeout(this.scrollHoldTimer);
+    if (ms > 0) this.scrollHoldTimer = window.setTimeout(() => this.releaseScroll(), ms);
+  }
+
+  private releaseScroll(): void {
+    this.scrollHold = null;
+    clearTimeout(this.scrollHoldTimer);
+  }
+
+  /** Scrollt die Ansicht während einer Geste, wird sie zurückgesetzt. */
+  private keepScroll(): void {
+    const hold = this.scrollHold;
+    if (!hold) return;
+    const el = this.surface.element;
+    if (Math.abs(el.scrollLeft - hold.left) < 1 && Math.abs(el.scrollTop - hold.top) < 1) return;
+    if (PEN_DEBUG) console.info(`[pen] Scrollen während der Geste zurückgesetzt (${Math.round(performance.now() - this.gestureStart)} ms)`);
+    el.scrollTo({ left: hold.left, top: hold.top, behavior: 'instant' });
   }
 
   /** Aktuelle Lage und Skalierung der Seite (berücksichtigt auch die CSS-Skalierung beim Zoomen). */
@@ -469,6 +537,7 @@ export class PenInput {
   /** Schließt die laufende Geste ab: Strich übernehmen bzw. Radieren als einen Schritt merken. */
   /** Bricht die laufende Geste ab: Ein entstehender Strich verschwindet, Radiertes bleibt radiert. */
   private cancel(): void {
+    this.releaseScroll();
     const gesture = this.gesture;
     if (gesture?.kind === 'draw' || gesture?.kind === 'shape') {
       if (gesture.kind === 'draw') clearTimeout(gesture.holdTimer);
@@ -496,6 +565,7 @@ export class PenInput {
     const gesture = this.gesture;
     if (!gesture) return;
     this.gesture = null;
+    this.releaseScroll();
     this.touchGesture = false;
     switch (gesture.kind) {
       case 'pan':
