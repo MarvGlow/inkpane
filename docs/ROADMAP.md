@@ -18,7 +18,7 @@ Stand: 07.12.2026
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
-| 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1 |
+| 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026) |
 | 15 | Lineal und Geodreieck | ⏳ als Nächstes (SPEC 3.13) |
 | 16 | Leeres Dokument | geplant (SPEC 3.13) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
@@ -469,7 +469,7 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Miniatur folgt), „Koordinaten I“ im Querformat eingefügt und nach links ins Hochformat
   gedreht, großer Radierer mit passendem Kreis
 
-## 0.15.1 – Objekte und Bilder drehen mit (Korrektur nach der Prüfung, 07.12.2026)
+## 0.15.1 – Objekte und Bilder drehen mit (Korrektur nach der Prüfung, 07.12.2026, auf dem Surface geprüft)
 
 - Rückmeldung vom Surface: Auf einer karierten Seite mit eingefügten Bildern (Aufgabentext,
   Zettel) und Schrift darauf stand die Schrift nach dem Drehen auf dem Kopf, die Bilder nicht;
@@ -579,120 +579,25 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 ## Noch zu prüfen
 
-Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+Nur noch offene Punkte (Stand 07.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
+Etappen und in der Git-Historie dieser Datei.
 
-**0.15.1 auf dem Surface**
+**0.15.0 (Etappe 14) auf dem Surface**
 
-- [ ] Seite mit eingefügten Bildern, Notizzettel/Aufgabe und Schrift darauf nach rechts bzw.
-      links drehen (auch zweimal): alles dreht zusammen, Schrift passt zu den Bildern
-- [ ] Gedrehtes Bild bzw. Objekt mit dem Lasso antippen, verschieben, skalieren, umfärben
-- [ ] Kopie speichern, in Inkpane und Edge/Acrobat öffnen: Bilder und Objekte gedreht an
-      derselben Stelle; Bild und Schrift lassen sich in Inkpane wieder getrennt wählen
-
-**0.15.0 (Etappe 14) auf dem Surface** – geprüft 07.12.2026
-
-- [x] Seite drehen: Bilder blieben aufrecht, die Schrift darauf drehte mit – passte nicht
-      zusammen → 0.15.1 (alles dreht mit)
-- [ ] Rückgängig/Wiederholen; Präsentationsfenster (auch eingefroren) und Miniaturen folgen
+- [ ] Rückgängig/Wiederholen nach dem Drehen; Präsentationsfenster (auch eingefroren) und
+      Miniaturen folgen
 - [ ] Leere Seite (z. B. „Koordinaten I“, Lineatur) drehen: Querformat mit neu gezeichnetem Muster
 - [ ] Kopie speichern, in Inkpane und Edge/Acrobat öffnen: Seite gedreht, Zeichnungen an
       derselben Stelle; auch bei einem PDF, das schon gedrehte Seiten enthält
 - [ ] Inkpane mit gedrehter Seite schließen ohne Speichern, neu öffnen: Drehung wiederhergestellt
-- [x] Radierer klein/mittel/groß: Größen sind sehr gut (07.12.2026)
 
-**0.14.0 (Etappe 13) auf dem Surface** – geprüft 07.12.2026, alles wie geplant
+**0.13.0 (Etappe 12) auf dem Surface**
 
-- [x] Strich unter einem Notizzettel bzw. Bild: mit dem Lasso wählen, **Nach vorne** – liegt
-      darauf; **Nach hinten** – wieder darunter; Rückgängig/Wiederholen
-- [x] Objekt samt Schrift (Antippen) nach hinten und wieder nach vorne: Die Schrift bleibt auf
-      dem Objekt
-- [x] Präsentationsfenster und Miniatur zeigen die neue Reihenfolge; gespeicherte Kopie in
-      Inkpane und in einem anderen PDF-Programm (Reihenfolge der Anmerkungen)
-- [x] Leere Seite **„Koordinaten I“** im Hochformat: zwei Systeme, genug Platz (07.12.2026)
-- [x] „Koordinaten I“ im **Querformat** (hinter einer Seite im Querformat; leere Seiten
-      übernehmen das Format der aktuellen Seite, mit Etappe 14 auch per „Seite drehen“)
+- [ ] Kopie mit eingefügtem Bild in Edge/Acrobat öffnen: Bild sichtbar
 
-**0.13.1 auf dem Surface** – geprüft 07.12.2026, keine Probleme
+**Nur falls eine Presenter-Fernbedienung benutzt wird**
 
-- [x] Knopf „Bild einfügen“ beim **ersten** Mal: nach der Erlaubnisabfrage wird das Bild
-      eingefügt (keine Meldung „Kein Zugriff“)
-- [x] Länger mit dem **Radierer-Ende** radieren (auch mit kurzem Abheben): Die Ansicht bleibt
-      stehen
-- [x] Finger scrollen ca. 0,5 s nach dem Stift wieder; Zeichnen und Lasso wie bisher
-
-**0.13.0 (Etappe 12) auf dem Surface** – geprüft 03.12.2026
-
-- [x] Bild mit Strg+V einfügen: klappt sehr gut, **Transparenz bleibt erhalten**
-- [x] Lage, Größe und Schärfe bleiben auf dem Smartboard erhalten
-- [x] Knopf „Bild einfügen“ (Werkzeug „Objekt“): Nach der Erlaubnisabfrage kam beim **ersten**
-      Mal die Meldung „Kein Zugriff“, erst ein zweiter Druck fügte ein (Strg+V ging immer)
-      → 0.13.1
-- [x] Längeres Radieren (1–2 s), vor allem mit dem Radierer-Ende: Die Ansicht begann sich zu
-      bewegen → 0.13.1
-- [x] Mit dem Lasso verschieben und skalieren; mit dem Stift auf dem Bild schreiben – das Bild
-      schränkt das Zeichnen nicht ein
-- [x] Präsentationsfenster zeigt das Bild (auch eingefroren und nach Neuladen des Fensters) – 07.12.2026
-- [x] Speichern, schließen, wieder öffnen: Bild bleibt bearbeitbar und transformierbar
-- [x] Dateigröße nach mehrmaligem Speichern: wächst nicht merklich (2,63 → 2,62 MB, 07.12.2026)
-- [ ] Kopie in Edge/Acrobat: Bild sichtbar
-- ~~Inkpane mit eingefügtem Bild schließen ohne Speichern, neu öffnen~~ entfällt (07.12.2026):
-  Das Bild ist dann noch im Speicher bzw. es gilt der zuletzt gespeicherte Stand
-
-**0.12.0 (Etappe 11) auf dem Surface** – geprüft 03.12.2026
-
-- [x] Werkzeug „Objekt“: alle fünf Arten mit dem Stift antippen bzw. aufziehen; passen
-      Standardgrößen und Aussehen (Farben, Rand, Kopf „Aufgabe“) auf Surface und Smartboard?
-      Erfüllen die Erwartungen
-- [x] Nach dem Einfügen ist der Stift gewählt – **so gewünscht**
-- [x] Beliebige Kombinationen von Erzeugen, Verschieben und Kopieren: bisher keine Fehler
-- [x] Auf Objekten schreiben und radieren; Abdeckung: neues Objekt über eine Lösung legen,
-      darauf radieren, später mit Lasso → Löschen wieder aufdecken
-- [x] Lasso: Objekt antippen (mit Schrift), verschieben, skalieren, umfärben, duplizieren –
-      klappt wunderbar
-- [x] Präsentationsfenster und Miniaturen zeigen Objekte; Kopie speichern, in Edge/Acrobat
-      öffnen (Objekte sichtbar, Reihenfolge stimmt) und in Inkpane wieder öffnen; auch in anderen
-      Programmen bearbeitete PDFs öffnen einwandfrei
-
-**0.11.0 (Etappe 10) auf dem Surface** – geprüft 02.12.2026, alles wie geplant
-
-- [x] Schlinge mit dem Stift ziehen, Strich antippen; trifft man Rahmen und Anfasser gut?
-- [x] Verschieben und Skalieren flüssig, auch auf voll beschriebenen Seiten; Präsentation zieht mit
-- [x] Leiste (Duplizieren, Farbe, Löschen) mit Stift und Finger gut bedienbar; Lage am oberen
-      Seitenrand
-- [x] Rückgängig nach jeder Aktion; Kopie speichern und wieder öffnen
-
-**0.10.0 (Etappe 9) auf dem Surface** – geprüft 03.12.2026
-
-- [x] Werkzeug „Form“ mit dem Stift: alle fünf Formen aufziehen, Füllung, Einrasten mit der
-      Seitentaste (während des Aufziehens drücken) – problemfrei
-- [x] Formerkennung beim Schreiben: bisher keine Schrift ungewollt zur Form geworden; 0,5 s
-      Wartezeit reicht
-- [x] Erkennung von Linie, Kreis, Ellipse, Rechteck, Dreieck aus freier Hand: gut
-- [x] Vorlagen (Lineaturen, Millimeterpapier, Koordinatensysteme): Hilfslinien kräftig genug
-      (Wunsch zum Koordinatensystem siehe „Nächste Schritte“)
-- [x] Kopie speichern und öffnen: Vorlagen scharf
-- [x] Zeichenleiste oben mit Werkzeug „Form“ (ca. 1220 px breit): hochkant scrollt sie gut
-
-**0.9.0/0.9.1 (Etappe 8) auf dem Surface**
-
-- [x] **0.9.2:** Zeichenleiste links/rechts einspaltig: Anzeige und Bedienung gut (02.12.2026)
-- [x] **0.9.1:** Werkzeugleiste in verschiedenen Lagen: nichts verdeckt
-- [x] **0.9.1:** Eingefügte karierte/linierte Seiten scharf
-- [ ] **0.9.1:** Schwarzbild mit der Presenter-Fernbedienung (B bzw. „.“) – nur falls eine benutzt wird
-- [x] „Zuletzt geöffnet“ nach einem Neustart
-- [x] Speichern, schließen, Original wieder öffnen → Hinweis „Kopie öffnen“
-- [x] Seiten kopieren/einfügen (mehrere, davor/dahinter)
-- [x] Stift-Speicherplätze: langes Drücken mit dem Stift belegt, Antippen wählt
-- [x] Seiten dunkel: Stift und Textmarker gut sichtbar
-- [x] Vorschau der Präsentation (Ecken, Aktualität)
-- [x] Offene Frage B und „.“: entschieden, Schwarzbild (0.9.1)
-
-- [x] **0.8.1:** Werkzeugleiste im installierten App-Fenster – nichts mehr verdeckt
-- [x] Im Unterricht: Schreiben wunderbar, Handballen bisher ohne Störungen (02.12.2026); weiter
-      beobachten: längere Schreibpausen (reichen 0,5 s?), Druckstufen und Stärken
-- [x] Vollbild: Edge bietet „Automatischer Vollbildmodus“ nicht an; ein Klick ins
-      Präsentationsfenster genügt – so belassen
-- [ ] Presenter-Fernbedienung – nur falls eine benutzt wird
+- [ ] Blättern und Schwarzbild (B bzw. „.“) mit der Fernbedienung
 
 **Nur bei Bedarf**
 
