@@ -4,7 +4,7 @@ import type { InkOverlay, PageHost } from './ink-overlay';
 import { appendPoint, createStroke, hitsStroke, pointCount, splitStroke, type ShapeKind, type Stroke } from './stroke';
 import { createShapeStroke, dragShapePoints, recognizeShape, setShapePoints, shapeLargeEnough } from './shapes';
 import type { ToolState } from './tool-state';
-import { ERASER_RADIUS_PX, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
+import { eraserRadius, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } from './tools';
 import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
 import type { AppSettingsStore } from '../app/app-settings';
 import { LassoSelection } from './lasso';
@@ -177,7 +177,6 @@ export class PenInput {
     const el = surface.element;
     this.selection = new LassoSelection(surface, ink, tools);
     this.eraserCursor = h('div', { class: 'eraser-cursor', hidden: true, 'aria-hidden': 'true' });
-    this.eraserCursor.style.width = this.eraserCursor.style.height = `${2 * ERASER_RADIUS_PX}px`;
     el.append(this.eraserCursor);
     // Testschalter (Inline-Stil schlägt die Klasse der Handballen-Sperre)
     if (FORCED_TOUCH_ACTION) el.style.touchAction = FORCED_TOUCH_ACTION;
@@ -301,7 +300,11 @@ export class PenInput {
     const onPage = !!(event.target as Element | null)?.closest('.page') || this.gesture?.kind === 'erase';
     this.eraserCursor.hidden = !(erasing && onPage);
     if (!this.eraserCursor.hidden) {
-      this.eraserCursor.style.transform = `translate(${event.clientX - ERASER_RADIUS_PX}px, ${event.clientY - ERASER_RADIUS_PX}px)`;
+      // Der Kreis zeigt die gewählte Größe
+      const radius = eraserRadius(this.tools.settings.eraserSize);
+      const diameter = `${2 * radius}px`;
+      if (this.eraserCursor.style.width !== diameter) this.eraserCursor.style.width = this.eraserCursor.style.height = diameter;
+      this.eraserCursor.style.transform = `translate(${event.clientX - radius}px, ${event.clientY - radius}px)`;
     }
   }
 
@@ -688,7 +691,7 @@ export class PenInput {
   }
 
   private erase(g: EraseGesture, events: PointerEvent[]): void {
-    const radius = ERASER_RADIUS_PX * g.ptPerCss;
+    const radius = eraserRadius(this.tools.settings.eraserSize) * g.ptPerCss;
     const forget = (element: InkElement): void => {
       if (isPageObject(element)) return; // Objekte radiert der Radierer nicht
       // Ein in dieser Geste entstandenes Teilstück verschwindet einfach wieder

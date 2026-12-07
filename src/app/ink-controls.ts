@@ -19,6 +19,8 @@ import {
   type PenPreset,
   type ColorChoice,
   type EraserMode,
+  type EraserSize,
+  ERASER_SIZES,
   type Tool,
   type ToolSettings,
   SHAPE_CHOICES,
@@ -109,6 +111,8 @@ export class InkControls {
   private readonly sizeButtons: HTMLButtonElement[];
   private readonly eraserGroup: HTMLDivElement;
   private readonly eraserButtons = new Map<EraserMode, HTMLButtonElement>();
+  private readonly eraserSizeGroup: HTMLDivElement;
+  private readonly eraserSizeButtons = new Map<EraserSize, HTMLButtonElement>();
   private readonly presetButtons: HTMLButtonElement[];
   private readonly shapeGroup: HTMLDivElement;
   private readonly shapeButtons = new Map<ShapeKind, HTMLButtonElement>();
@@ -176,6 +180,18 @@ export class InkControls {
       this.eraserGroup.append(button);
     }
 
+    // Radierer: drei Größen (wie die Stärken des Stifts, der Kreis zeigt die Größe)
+    this.eraserSizeGroup = h('div', { class: 'control-group', role: 'group', 'aria-label': 'Radierergröße' });
+    for (const s of ERASER_SIZES) {
+      const label = `Radierer ${s.label.toLowerCase()} – gilt auch für Radierer-Ende und Seitentaste`;
+      const dot = h('span', { class: 'size-dot eraser-size-dot' });
+      dot.style.width = dot.style.height = `${Math.round(6 + s.radius * 0.65)}px`;
+      const button = h('button', { type: 'button', class: 'icon-btn size-btn', title: label, 'aria-label': label }, dot);
+      button.addEventListener('click', () => tools.update({ eraserSize: s.size }));
+      this.eraserSizeButtons.set(s.size, button);
+      this.eraserSizeGroup.append(button);
+    }
+
     // Werkzeug „Form“: welche Form, Füllung ein/aus (Farbe und Stärke wie der Stift)
     this.shapeGroup = h('div', { class: 'control-group shape-group', role: 'group', 'aria-label': 'Form' });
     for (const choice of SHAPE_CHOICES) {
@@ -217,6 +233,7 @@ export class InkControls {
       this.highlighterSwatches,
       this.sizeGroup,
       this.eraserGroup,
+      this.eraserSizeGroup,
       h('div', { class: 'toolbar-spacer' }),
       h('div', { class: 'control-group' }, this.undoButton, this.redoButton),
     );
@@ -290,6 +307,7 @@ export class InkControls {
     this.highlighterSwatches.hidden = settings.tool !== 'highlighter';
     this.sizeGroup.hidden = !drawTool;
     this.eraserGroup.hidden = settings.tool !== 'eraser';
+    this.eraserSizeGroup.hidden = settings.tool !== 'eraser';
     if (!drawTool) this.closePopover();
 
     const selected = settings.tool === 'highlighter' ? settings.highlighterColor : settings.penColor;
@@ -320,6 +338,7 @@ export class InkControls {
     }
 
     for (const [mode, button] of this.eraserButtons) button.setAttribute('aria-pressed', String(mode === settings.eraserMode));
+    for (const [size, button] of this.eraserSizeButtons) button.setAttribute('aria-pressed', String(size === settings.eraserSize));
   }
 
   /** Erstes Tippen wählt die Stärke, zweites Tippen auf die gewählte öffnet die feine Auswahl. */

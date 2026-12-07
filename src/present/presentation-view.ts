@@ -7,7 +7,7 @@ import { imageStore } from '../ink/images';
 import { LruCache } from '../pdf/lru';
 import { loadPdf } from '../pdf/pdfjs';
 import { outputScale, releaseCanvas, renderSourceCanvas, renderSourceRegion } from '../pdf/render-page';
-import { sourceKey, type PageSource } from '../pdf/page-source';
+import { sourceKey, sourceRotation, viewRotation, type PageSource } from '../pdf/page-source';
 import { RenderScheduler, type RenderJob } from '../pdf/render-scheduler';
 import { LaserLayer } from '../ink/laser';
 import { DARK_PAGE_FILTER } from '../ink/page-theme';
@@ -512,7 +512,8 @@ export class PresentationView {
       return size;
     }
     try {
-      const vp = (await proxy.getPage(source.index + 1)).getViewport({ scale: 1 });
+      const page = await proxy.getPage(source.index + 1);
+      const vp = page.getViewport({ scale: 1, rotation: viewRotation(page, sourceRotation(source)) });
       const size = { width: vp.width, height: vp.height };
       this.sizes.set(key, size);
       return size;

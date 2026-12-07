@@ -35,6 +35,7 @@ index.html ──► src/main.ts
                  │         ├─ pdf/viewer.ts          DocumentViewer: Seitenansicht, Zoom-Gesten, scharfe Ausschnitte (pdf/detail.ts)
                  │         ├─ pdf/thumbnails.ts      ThumbnailStrip: Miniaturen mit Zeichnungen, Ziehen zum Verschieben
                  │         ├─ ink/ink-document.ts    InkDocument: Seitenfolge, Striche je Seite, Rückgängig/Wiederholen
+                 │         │    └─ ink/rotate.ts     Seite drehen: Striche, Formen, Objekte umrechnen
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
                  │         ├─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
                  │         │    └─ ink/lasso.ts      LassoSelection: Auswahl-Rahmen, Verschieben/Skalieren (Geometrie: ink/selection.ts)
@@ -143,7 +144,8 @@ PDF.js-Dokument freigegeben.
 ### Seitenfolge (`pdf/page-source.ts`, `ink/ink-document.ts`)
 
 - Jede angezeigte Seite hat eine **Herkunft** (`PageSource`): eine Seite des geöffneten PDFs
-  (`{ kind: 'pdf', index }`, bei Duplikaten mehrfach) oder eine leere Seite
+  (`{ kind: 'pdf', index, rotation? }`, bei Duplikaten mehrfach; `rotation` seit Etappe 14 =
+  zusätzliche Drehung 90/180/270° zur Drehung im PDF) oder eine leere Seite
   (`{ kind: 'blank', width, height, background }` mit `plain` | `grid` | `lined` und seit
   Etappe 9 `school12` | `school34` | `mm` | `coord1` | `coord4`; `coord1` seit Etappe 13 mit
   zwei Systemen übereinander, gezeichnet von `coordinateAxes`). `patternLines` liefert die
@@ -153,11 +155,18 @@ PDF.js-Dokument freigegeben.
   werden Seiten über ihre **Position** angesprochen (wie bisher); die Striche hängen am Eintrag,
   wandern also beim Einfügen, Löschen und Verschieben mit. Verlaufsschritte merken sich die
   Kennung `id`, nicht die Position – so trifft ein späteres Rückgängig immer die richtige Seite.
-- Seitenoperationen (`duplicatePage`, `insertPage`, `deletePage`, `movePage`) sind je ein
+- Seitenoperationen (`duplicatePage`, `insertPage`, `deletePage`, `movePage`, seit Etappe 14
+  `rotatePage`) sind je ein
   Schritt im selben Verlauf wie die Striche und zählen als ungespeicherte Änderung.
   `onStructureChanged({ focus })` meldet jede Änderung der Folge (auch durch Rückgängig).
 - `PageSet` (`pdf/pages.ts`) verbindet Folge und Seitengrößen des PDFs für Seitenansicht und
-  Miniaturen: Position → Herkunft, Größe, Schlüssel (`id`).
+  Miniaturen: Position → Herkunft, Größe, Schlüssel (`pageKey`: wie `id`, aber neu nach jedem
+  Drehen, damit gerenderte Bilder nicht wiederverwendet werden).
+- **Drehen** (`rotatePage`): `rotateSource` dreht die Herkunft (PDF-Seite: `rotation` ± 90°,
+  leere Seite: Breite und Höhe tauschen, Muster neu), `ink/rotate.ts` die Elemente (Striche und
+  Formen Punkt für Punkt, Objekte und Bilder bleiben aufrecht, nur die Mitte dreht sich). Der
+  Schritt merkt sich alten und neuen Stand. PDF.js rendert mit `viewRotation` (Drehung im PDF
+  + `rotation`).
 
 ### Darstellung
 
@@ -585,7 +594,8 @@ Kopie des Seitenobjekts (Inhalt und Ressourcen geteilt, Anmerkungen kopiert ohne
 Formularfelder/Popups), leere Seiten mit dem Muster als Linien. Fehlen danach Seiten, löscht
 `pruneUnreachable` alle nicht mehr erreichbaren Objekte – gelöschte Seiten stehen nicht mehr in
 der Datei. Die Umrechnung für die Anmerkungen nimmt bei Duplikaten die Matrix der Vorlage, bei
-leeren Seiten `[1, 0, 0, −1, 0, Höhe]`. Die eingebetteten Strichdaten beziehen sich auf die
+leeren Seiten `[1, 0, 0, −1, 0, Höhe]`. Gedrehte Seiten (Etappe 14): Die Matrix kommt aus dem
+gedrehten Viewport, `applyPagePlan` setzt `/Rotate` = Drehung im PDF + `rotation`. Die eingebetteten Strichdaten beziehen sich auf die
 neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Folge.
 
 1. **Ziel klären** (zuerst, solange die Nutzeraktion gilt): bereits gewähltes Ziel dieser

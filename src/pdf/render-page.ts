@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { PATTERN_STYLES, PATTERN_WEIGHTS, PATTERN_WIDTH, patternLines, type PageSource, type PatternLine, type PatternWeight } from './page-source';
+import { PATTERN_STYLES, PATTERN_WEIGHTS, PATTERN_WIDTH, patternLines, sourceRotation, viewRotation, type PageSource, type PatternLine, type PatternWeight } from './page-source';
 
 /**
  * Obergrenze für die Pixelzahl eines Seiten-Canvas (16 MP ≈ 64 MB). Bei sehr hohem Zoom wird
@@ -23,11 +23,13 @@ export async function renderPageCanvas(
   pageIndex: number,
   scale: number,
   signal: AbortSignal,
+  /** Zusätzliche Drehung (Grad, „Seite drehen“) */
+  rotation = 0,
 ): Promise<HTMLCanvasElement | null> {
   const page = await proxy.getPage(pageIndex + 1);
   if (signal.aborted) return null;
 
-  const viewport = page.getViewport({ scale });
+  const viewport = page.getViewport({ scale, rotation: viewRotation(page, rotation) });
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.floor(viewport.width));
   canvas.height = Math.max(1, Math.floor(viewport.height));
@@ -59,10 +61,11 @@ export async function renderPageRegion(
   clip: { left: number; top: number; width: number; height: number },
   canvas: HTMLCanvasElement,
   signal: AbortSignal,
+  rotation = 0,
 ): Promise<boolean> {
   const page = await proxy.getPage(pageIndex + 1);
   if (signal.aborted) return false;
-  const viewport = page.getViewport({ scale, offsetX: -Math.floor(clip.left), offsetY: -Math.floor(clip.top) });
+  const viewport = page.getViewport({ scale, rotation: viewRotation(page, rotation), offsetX: -Math.floor(clip.left), offsetY: -Math.floor(clip.top) });
   canvas.width = Math.max(1, Math.ceil(clip.width));
   canvas.height = Math.max(1, Math.ceil(clip.height));
   const task = page.render({ canvas, viewport });
@@ -157,7 +160,7 @@ export async function renderSourceRegion(
   canvas: HTMLCanvasElement,
   signal: AbortSignal,
 ): Promise<boolean> {
-  if (source.kind === 'pdf') return renderPageRegion(proxy, source.index, scale, clip, canvas, signal);
+  if (source.kind === 'pdf') return renderPageRegion(proxy, source.index, scale, clip, canvas, signal, sourceRotation(source));
   if (signal.aborted) return false;
   canvas.width = Math.max(1, Math.ceil(clip.width));
   canvas.height = Math.max(1, Math.ceil(clip.height));
@@ -172,7 +175,7 @@ export async function renderSourceCanvas(
   scale: number,
   signal: AbortSignal,
 ): Promise<HTMLCanvasElement | null> {
-  if (source.kind === 'pdf') return renderPageCanvas(proxy, source.index, scale, signal);
+  if (source.kind === 'pdf') return renderPageCanvas(proxy, source.index, scale, signal, sourceRotation(source));
   return signal.aborted ? null : renderBlankCanvas(source, scale);
 }
 

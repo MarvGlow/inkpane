@@ -113,6 +113,7 @@ export class Workspace {
         duplicate: (index) => this.withTab((tab) => tab.ink.duplicatePage(index)),
         insertBlank: (index, background) => this.insertBlank(index, background),
         moveBy: (index, delta) => this.withTab((tab) => tab.ink.movePage(index, index + delta)),
+        rotate: (index, direction) => this.withTab((tab) => tab.ink.rotatePage(index, direction, tab.pages.size(index))),
         remove: (index) => this.removePage(index),
         copy: (from, to) => this.copyPages(from, to),
         paste: (index, where) => this.pastePages(index, where),

@@ -25,6 +25,8 @@ const PATHS = {
   duplicate: 'M8 8h12v12H8z M4 16V4h12 M14 11v6 M11 14h6',
   pageUp: 'M12 19V5 M6 11l6-6 6 6',
   pageDown: 'M12 5v14 M6 13l6 6 6-6',
+  rotateRight: 'M21 4v6h-6 M19.5 15a8 8 0 1 1-1.9-8.3L21 10',
+  rotateLeft: 'M3 4v6h6 M4.5 15a8 8 0 1 0 1.9-8.3L3 10',
   toFront: 'M4 14V4h10v4 M8 8h12v12H8z M14 17v-6 M11.5 13.5L14 11l2.5 2.5',
   toBack: 'M16 8h4v12H8v-4 M4 4h12v12H4z M10 7v6 M7.5 10.5L10 13l2.5-2.5',
   trash: 'M4 7h16 M10 4h4 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',

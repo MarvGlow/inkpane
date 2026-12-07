@@ -18,8 +18,8 @@ Stand: 07.12.2026
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
-| 14 | Seiten drehen und Radierergrößen | ⏳ als Nächstes (SPEC 3.13, Wünsche vom 07.12.2026) |
-| 15 | Lineal und Geodreieck | geplant (SPEC 3.13) |
+| 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), Prüfung auf dem Surface steht aus |
+| 15 | Lineal und Geodreieck | ⏳ als Nächstes (SPEC 3.13) |
 | 16 | Leeres Dokument | geplant (SPEC 3.13) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
@@ -442,6 +442,33 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   hinten“ (wieder darunter), Miniatur folgt; Seite „Koordinaten I“ eingefügt, beide Systeme
   mit Abstand
 
+## Etappe 14 – Seiten drehen und Radierergrößen (abgeschlossen, 0.15.0)
+
+- **Seite drehen:** `PageSource` einer PDF-Seite hat eine optionale zusätzliche Drehung
+  `rotation` (90, 180, 270; im Uhrzeigersinn, zur Drehung im PDF hinzu). `rotateSource` dreht
+  um ±90°; leere Seiten tauschen stattdessen Breite und Höhe (Muster neu berechnet, so z. B.
+  „Koordinaten I“ quer mit zwei Systemen übereinander). `sourceSize` und `sourceKey` kennen
+  die Drehung, PDF.js rendert mit `viewRotation` (Drehung im PDF + `rotation`)
+- `InkDocument.rotatePage(index, direction, size)`: neuer Stand für Herkunft und Elemente
+  (`ink/rotate.ts`: Striche/Formen Punkt für Punkt, Objekte und Bilder nur die Mitte, dann auf
+  die Seite geschoben), alter Stand für Rückgängig gemerkt – ein Schritt, meldet eine
+  Strukturänderung. Die Seite behält ihre `id` (Verlauf, Präsentationsfenster), bekommt aber
+  einen neuen Render-Schlüssel `pageKey` (Caches von Seitenansicht und Miniaturen)
+- **Speichern:** Umrechnung für die Anmerkungen über den gedrehten Viewport; `applyPagePlan`
+  setzt `/Rotate` = Drehung im PDF + `rotation` (auch für Duplikate mit anderer Drehung).
+  **Festlegung:** Inkpane-Daten bleiben Version 4 – in der Kopie steckt die Drehung im PDF
+  selbst, im Zwischenspeicher in der Seitenfolge (`rotation`)
+- **Radierergrößen:** `eraserSize` in den Werkzeug-Einstellungen (`small` 5 px, `medium`
+  10 px, `large` 24 px Radius, CSS-Pixel unter dem Stift); drei Knöpfe in der Zeichenleiste
+  beim Radierer; Radierkreis und Radiergeste nutzen die gewählte Größe (auch Radierer-Ende
+  und Seitentaste)
+- Tests: Umrechnung (Punkte, Striche, Objekte am Rand), Seitenbeschreibung (Größe, Schlüssel,
+  Einlesen), Drehen mit Rückgängig/Wiederholen und Verschieben, `/Rotate` in der Kopie
+  (auch bei vorhandener Drehung und Duplikaten), Radierergrößen – 226 Tests. Im Browser
+  (Entwicklungsserver) geprüft: PDF-Seite mit Strich nach rechts gedreht (Strich dreht mit,
+  Miniatur folgt), „Koordinaten I“ im Querformat eingefügt und nach links ins Hochformat
+  gedreht, großer Radierer mit passendem Kreis
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -461,9 +488,8 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
      übereinander auf einer Seite statt eines mit sehr langer y-Achse. Achsen samt Pfeilspitzen
      enden mindestens zwei Kästchen (1 cm) vor dem Seitenrand, damit Platz für die Beschriftung
      bleibt
-7. **Etappe 14 – Seiten drehen und Radierergrößen** (SPEC 3.13): Seiten im Seitenmenü bzw.
-   in den Miniaturen um 90° drehen (Zeichnungen drehen mit, leere Seiten werden zum Querformat);
-   Radierer in drei Größen
+7. ~~**Etappe 14 – Seiten drehen und Radierergrößen**~~ erledigt (0.15.0), Prüfung auf dem
+   Surface steht aus (siehe „Noch zu prüfen“)
 8. **Etappe 15 – Lineal und Geodreieck** (SPEC 3.13)
 9. **Etappe 16 – Leeres Dokument** (Tafelbild ohne PDF, SPEC 3.13)
 10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
@@ -539,6 +565,18 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Noch zu prüfen
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
+
+**0.15.0 (Etappe 14) auf dem Surface**
+
+- [ ] PDF-Seite nach rechts bzw. links drehen (Seitenmenü über Knopf „Seite“ und über die
+      Miniatur): Striche, Formen, Notizzettel und Bilder an der richtigen Stelle, Objekte aufrecht
+- [ ] Rückgängig/Wiederholen; Präsentationsfenster (auch eingefroren) und Miniaturen folgen
+- [ ] Leere Seite (z. B. „Koordinaten I“, Lineatur) drehen: Querformat mit neu gezeichnetem Muster
+- [ ] Kopie speichern, in Inkpane und Edge/Acrobat öffnen: Seite gedreht, Zeichnungen an
+      derselben Stelle; auch bei einem PDF, das schon gedrehte Seiten enthält
+- [ ] Inkpane mit gedrehter Seite schließen ohne Speichern, neu öffnen: Drehung wiederhergestellt
+- [ ] Radierer klein/mittel/groß: Größe passt mit Spitze, Radierer-Ende und Seitentaste, wird
+      nach Neustart gemerkt
 
 **0.14.0 (Etappe 13) auf dem Surface** – geprüft 07.12.2026, alles wie geplant
 

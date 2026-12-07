@@ -57,8 +57,22 @@ export const PRESSURE_LEVELS: { level: PressureLevel; label: string; spread: num
   { level: 'none', label: 'Keine', spread: 0, hint: 'immer gleich breit' },
 ];
 
-/** Radius des Radierers in CSS-Pixeln (unabhängig vom Zoom gleich groß unter dem Stift) */
-export const ERASER_RADIUS_PX = 10;
+export type EraserSize = 'small' | 'medium' | 'large';
+
+/**
+ * Radierergrößen (Etappe 14): Radius in CSS-Pixeln, unabhängig vom Zoom gleich groß unter dem
+ * Stift. „Mittel“ ist die bisherige Größe.
+ */
+export const ERASER_SIZES: readonly { size: EraserSize; label: string; radius: number }[] = [
+  { size: 'small', label: 'Klein', radius: 5 },
+  { size: 'medium', label: 'Mittel', radius: 10 },
+  { size: 'large', label: 'Groß', radius: 24 },
+];
+
+/** Radius des Radierers in CSS-Pixeln für die gewählte Größe */
+export function eraserRadius(size: EraserSize): number {
+  return ERASER_SIZES.find((s) => s.size === size)?.radius ?? 10;
+}
 
 /** Punkte, die näher als dieser Abstand (CSS-Pixel) am vorigen liegen, werden verworfen */
 export const MIN_POINT_DISTANCE_PX = 0.4;
@@ -74,6 +88,8 @@ export interface ToolSettings {
   highlighterSize: number;
   /** Ganze Striche entfernen oder nur den berührten Teil */
   eraserMode: EraserMode;
+  /** Größe des Radierers (gilt auch für Radierer-Ende und Seitentaste) */
+  eraserSize: EraserSize;
   /** Druckempfindlichkeit des Stifts */
   pressure: PressureLevel;
   /** frei gewählte Stiftfarbe (fünfter Farbknopf) */
@@ -112,6 +128,7 @@ export const DEFAULT_TOOL_SETTINGS: ToolSettings = {
   highlighterSizes: [8, 14, 20],
   highlighterSize: 1,
   eraserMode: 'stroke',
+  eraserSize: 'medium',
   pressure: 'medium',
   customColor: '#7c3aed',
   presets: DEFAULT_PRESETS.map((p) => ({ ...p })),
@@ -144,6 +161,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     highlighterSizes: sizes(r.highlighterSizes, HIGHLIGHTER_SIZE_CHOICES, d.highlighterSizes),
     highlighterSize: size(r.highlighterSize, d.highlighterSize),
     eraserMode: r.eraserMode === 'partial' ? 'partial' : 'stroke',
+    eraserSize: ERASER_SIZES.some((s) => s.size === r.eraserSize) ? (r.eraserSize as EraserSize) : d.eraserSize,
     pressure: PRESSURE_LEVELS.some((l) => l.level === r.pressure) ? (r.pressure as PressureLevel) : d.pressure,
     customColor: color(r.customColor, d.customColor),
     shapeKind: SHAPE_KINDS.includes(r.shapeKind as ShapeKind) ? (r.shapeKind as ShapeKind) : d.shapeKind,

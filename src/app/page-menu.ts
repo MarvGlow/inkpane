@@ -8,6 +8,8 @@ export interface PageActions {
   duplicate(index: number): void;
   insertBlank(index: number, background: BlankBackground): void;
   moveBy(index: number, delta: -1 | 1): void;
+  /** Um 90° drehen: 1 = nach rechts, −1 = nach links */
+  rotate(index: number, direction: 1 | -1): void;
   remove(index: number): void;
   /** Seiten `from`…`to` (0-basiert, eingeschlossen) in die Zwischenablage des Dokuments */
   copy(from: number, to: number): void;
@@ -23,7 +25,7 @@ export interface PageMenuContext {
 }
 
 /**
- * Seitenmenü: Duplizieren, leere Seite einfügen (weiß, kariert, liniert), verschieben, löschen.
+ * Seitenmenü: Duplizieren, leere Seite einfügen (weiß, kariert, liniert), drehen, verschieben, löschen.
  * Ein natives Popover – geöffnet über den Knopf „Seite“ (aktuelle Seite) oder über eine Miniatur.
  */
 export class PageMenu {
@@ -62,6 +64,9 @@ export class PageMenu {
       button.addEventListener('click', run((i) => actions.insertBlank(i, value)));
       return button;
     });
+    const rotateLeft = item('Nach links drehen', 'rotateLeft', run((i) => actions.rotate(i, -1)));
+    const rotateRight = item('Nach rechts drehen', 'rotateRight', run((i) => actions.rotate(i, 1)));
+    rotateLeft.title = rotateRight.title = 'Seite samt Zeichnungen um 90° drehen (leere Seiten wechseln ins Hoch- bzw. Querformat)';
     this.upButton = item('Nach vorne', 'pageUp', run((i) => actions.moveBy(i, -1)));
     this.downButton = item('Nach hinten', 'pageDown', run((i) => actions.moveBy(i, 1)));
     this.deleteButton = item('Seite löschen', 'trash', run((i) => actions.remove(i)), 'danger');
@@ -113,6 +118,7 @@ export class PageMenu {
       this.pasteSection,
       h('div', { class: 'popover-title popover-section' }, 'Leere Seite dahinter einfügen'),
       h('div', { class: 'control-group segmented blank-options', role: 'group', 'aria-label': 'Leere Seite einfügen' }, ...blanks),
+      h('div', { class: 'menu-row' }, rotateLeft, rotateRight),
       h('div', { class: 'menu-row' }, this.upButton, this.downButton),
       this.deleteButton,
       h('p', { class: 'popover-hint' }, 'Miniaturen lassen sich auch ziehen. Kopierte Seiten gelten nur in diesem Dokument. Jeder Schritt lässt sich rückgängig machen.'),
@@ -123,7 +129,7 @@ export class PageMenu {
       {
         type: 'button',
         class: 'icon-btn',
-        title: 'Seitenmenü: duplizieren, kopieren, einfügen, verschieben, löschen',
+        title: 'Seitenmenü: duplizieren, kopieren, einfügen, drehen, verschieben, löschen',
         'aria-label': 'Seitenmenü',
         disabled: true,
       },

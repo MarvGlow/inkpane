@@ -6,8 +6,17 @@
 
 export type BlankBackground = 'plain' | 'grid' | 'lined' | 'school12' | 'school34' | 'mm' | 'coord1' | 'coord4';
 
+/** Zusätzliche Drehung einer PDF-Seite im Uhrzeigersinn (Grad), zur Drehung im PDF selbst */
+export type PageRotation = 90 | 180 | 270;
+
 export type PageSource =
-  | { kind: 'pdf'; /** 0-basiert, Seite im geöffneten PDF */ index: number }
+  | {
+      kind: 'pdf';
+      /** 0-basiert, Seite im geöffneten PDF */
+      index: number;
+      /** „Seite drehen“ (Etappe 14); fehlt = wie im PDF */
+      rotation?: PageRotation;
+    }
   | {
       kind: 'blank';
       /** Größe in PDF-Punkten (wie angezeigt) */
@@ -30,8 +39,29 @@ export const BLANK_BACKGROUNDS: readonly { value: BlankBackground; label: string
 /** Gleiche Darstellung ⇒ gleicher Schlüssel (für Render-Caches). */
 export function sourceKey(source: PageSource): string {
   return source.kind === 'pdf'
-    ? `p${source.index}`
+    ? `p${source.index}${source.rotation ? `r${source.rotation}` : ''}`
     : `b${Math.round(source.width * 100)}x${Math.round(source.height * 100)}${source.background}`;
+}
+
+/**
+ * Dieselbe Seite um 90° gedreht (`direction` 1 = nach rechts, −1 = nach links). Eine PDF-Seite
+ * bekommt eine zusätzliche Drehung; eine leere Seite tauscht Breite und Höhe – ihr Muster wird
+ * für das neue Format neu berechnet (so gibt es alle Vorlagen auch im Querformat).
+ */
+export function rotateSource(source: PageSource, direction: 1 | -1): PageSource {
+  if (source.kind === 'blank') return { ...source, width: source.height, height: source.width };
+  const angle = ((((source.rotation ?? 0) + direction * 90) % 360) + 360) % 360;
+  return angle === 0 ? { kind: 'pdf', index: source.index } : { kind: 'pdf', index: source.index, rotation: angle as PageRotation };
+}
+
+/** Zusätzliche Drehung einer Seite in Grad (0, 90, 180, 270); leere Seiten haben keine. */
+export function sourceRotation(source: PageSource): number {
+  return source.kind === 'pdf' ? (source.rotation ?? 0) : 0;
+}
+
+/** Drehung für den PDF.js-Viewport: Drehung im PDF plus „Seite drehen“ (`extra`, Grad) */
+export function viewRotation(page: { readonly rotate: number }, extra = 0): number {
+  return (((page.rotate + extra) % 360) + 360) % 360;
 }
 
 /** 1 mm in PDF-Punkten */
@@ -234,9 +264,11 @@ export function parsePageSource(value: unknown, pdfPageCount: number): PageSourc
   const v = value as Record<string, unknown>;
   if (v.kind === 'pdf') {
     const index = v.index;
-    return Number.isInteger(index) && (index as number) >= 0 && (index as number) < pdfPageCount
-      ? { kind: 'pdf', index: index as number }
-      : null;
+    if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= pdfPageCount) return null;
+    const rotation = v.rotation;
+    return rotation === 90 || rotation === 180 || rotation === 270
+      ? { kind: 'pdf', index: index as number, rotation }
+      : { kind: 'pdf', index: index as number };
   }
   if (v.kind === 'blank') {
     const { width, height, background } = v;
@@ -250,5 +282,5 @@ export function parsePageSource(value: unknown, pdfPageCount: number): PageSourc
 
 /** Ursprüngliche Seitenfolge des PDFs: jede Seite einmal, in Reihenfolge? */
 export function isIdentityPlan(plan: readonly PageSource[], pdfPageCount: number): boolean {
-  return plan.length === pdfPageCount && plan.every((s, i) => s.kind === 'pdf' && s.index === i);
+  return plan.length === pdfPageCount && plan.every((s, i) => s.kind === 'pdf' && s.index === i && !s.rotation);
 }

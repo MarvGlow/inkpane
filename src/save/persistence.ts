@@ -7,7 +7,7 @@ import type { ImagePayload, PageInk } from './pdf-writer';
 import { bytesToBase64, imageStore, type StoredImage } from '../ink/images';
 import { deleteRecovery, getRecovery, putRecovery } from './recovery';
 import { rememberCopy, touchCopy } from './copies';
-import { parsePageSource, type PageSource } from '../pdf/page-source';
+import { parsePageSource, sourceRotation, viewRotation, type PageSource } from '../pdf/page-source';
 
 /** Ergebnis eines Speicherversuchs */
 export type SaveOutcome = { status: 'saved'; fileName: string } | { status: 'cancelled' } | { status: 'failed'; message: string };
@@ -222,9 +222,10 @@ export class DocumentPersistence {
       if (!source) continue;
       let toPdf: Matrix;
       if (source.kind === 'pdf') {
-        // Duplikate haben dieselbe Lage (Drehung, CropBox) wie ihre Vorlage
+        // Duplikate haben dieselbe Lage (CropBox) wie ihre Vorlage; die Drehung ist die im PDF
+        // plus „Seite drehen“ (so steht sie danach auch in der Kopie)
         const page = await this.doc.proxy.getPage(source.index + 1);
-        toPdf = invertMatrix(page.getViewport({ scale: 1 }).transform as unknown as Matrix);
+        toPdf = invertMatrix(page.getViewport({ scale: 1, rotation: viewRotation(page, sourceRotation(source)) }).transform as unknown as Matrix);
       } else {
         // Leere Seite: Ursprung unten links, keine Drehung
         toPdf = [1, 0, 0, -1, 0, source.height];

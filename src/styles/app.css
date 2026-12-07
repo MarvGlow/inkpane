@@ -654,6 +654,12 @@ body {
   box-shadow: 0 0 0 1.5px var(--text-muted);
 }
 
+/* Radierergröße: heller Kreis wie der Radierkreis auf der Seite */
+.eraser-size-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+
 /* Textmarker-Vorschau: breite Spitze, halbtransparent */
 .size-dot-highlighter {
   border-radius: 3px;

@@ -1,7 +1,8 @@
 import { History } from './history';
 import { compareStrokes, createStroke, type Bounds, type Stroke } from './stroke';
 import { cloneObjectFresh, elementBounds, isPageObject, isStroke, type InkElement, type PageObject } from './objects';
-import type { PageSource } from '../pdf/page-source';
+import { rotateSource, type PageSource } from '../pdf/page-source';
+import { rotateElements } from './rotate';
 
 export interface InkState {
   canUndo: boolean;
@@ -15,7 +16,9 @@ export interface InkState {
 interface PageEntry {
   /** Bleibt beim Verschieben gleich (Schlüssel für Caches und den Verlauf) */
   readonly id: number;
-  readonly source: PageSource;
+  /** Schlüssel für Render-Caches: wie `id`, aber neu nach jedem Drehen */
+  viewKey: number;
+  source: PageSource;
   /** Striche und Objekte in Zeichenreihenfolge */
   items: InkElement[];
   /** Zwischengespeicherte Teillisten (bei jeder Änderung von `items` verworfen) */
@@ -39,6 +42,11 @@ type StateListener = (state: InkState) => void;
 type StructureListener = (change: StructureChange) => void;
 
 let nextPageId = 1;
+
+function newEntry(source: PageSource, items: InkElement[]): PageEntry {
+  const id = nextPageId++;
+  return { id, viewKey: id, source, items };
+}
 
 /** Kopie eines Strichs bzw. Objekts mit neuer ID (Seite duplizieren); die Zeichenreihenfolge bleibt. */
 function cloneElement(element: InkElement): InkElement {
@@ -84,7 +92,7 @@ export class InkDocument {
   }
 
   private static identityEntries(count: number): PageEntry[] {
-    return Array.from({ length: count }, (_, index) => ({ id: nextPageId++, source: { kind: 'pdf', index }, items: [] }));
+    return Array.from({ length: count }, (_, index) => newEntry({ kind: 'pdf', index }, []));
   }
 
   get state(): InkState {
@@ -127,6 +135,14 @@ export class InkDocument {
     return this.entries[index]?.id ?? -1;
   }
 
+  /**
+   * Schlüssel für Render-Caches der Seite an Position `index`: bleibt beim Verschieben gleich,
+   * ändert sich aber beim Drehen (das gerenderte Bild passt dann nicht mehr).
+   */
+  pageKey(index: number): number {
+    return this.entries[index]?.viewKey ?? -1;
+  }
+
   /** Die Seitenfolge (für Speichern und Zwischenspeichern). */
   pagePlan(): PageSource[] {
     return this.entries.map((e) => e.source);
@@ -134,7 +150,7 @@ export class InkDocument {
 
   /** Seitenfolge unverändert gegenüber dem PDF? */
   get hasOriginalPages(): boolean {
-    return this.entries.length === this.pdfPageCount && this.entries.every((e, i) => e.source.kind === 'pdf' && e.source.index === i);
+    return this.entries.length === this.pdfPageCount && this.entries.every((e, i) => e.source.kind === 'pdf' && e.source.index === i && !e.source.rotation);
   }
 
   /** Meldet Änderungen der Seitenfolge (Einfügen, Löschen, Verschieben, Laden). */
@@ -147,7 +163,7 @@ export class InkDocument {
   duplicatePage(index: number): boolean {
     const entry = this.entries[index];
     if (!entry) return false;
-    const copy: PageEntry = { id: nextPageId++, source: entry.source, items: entry.items.map(cloneElement) };
+    const copy = newEntry(entry.source, entry.items.map(cloneElement));
     this.insertEntryStep(index + 1, copy);
     return true;
   }
@@ -155,7 +171,7 @@ export class InkDocument {
   /** Fügt eine leere Seite an Position `index` ein (ein Schritt). */
   insertPage(index: number, source: PageSource): boolean {
     if (index < 0 || index > this.entries.length) return false;
-    this.insertEntryStep(index, { id: nextPageId++, source, items: [] });
+    this.insertEntryStep(index, newEntry(source, []));
     return true;
   }
 
@@ -179,7 +195,7 @@ export class InkDocument {
    */
   insertPages(index: number, clip: PageClip): boolean {
     if (index < 0 || index > this.entries.length || clip.pages.length === 0) return false;
-    const added: PageEntry[] = clip.pages.map((p) => ({ id: nextPageId++, source: p.source, items: p.items.map(cloneElement) }));
+    const added: PageEntry[] = clip.pages.map((p) => newEntry(p.source, p.items.map(cloneElement)));
     const ids = new Set(added.map((e) => e.id));
     const insert = (): void => {
       const at = Math.max(0, Math.min(this.entries.length, index));
@@ -231,6 +247,33 @@ export class InkDocument {
     };
     move(to);
     this.history.push({ undo: () => move(from), redo: () => move(to) });
+    this.emitState();
+    return true;
+  }
+
+  /**
+   * Dreht die Seite um 90° (`direction` 1 = nach rechts, −1 = nach links) samt Zeichnungen
+   * (ein Schritt). `size`: Größe der Seite wie bisher angezeigt (PDF-Punkte). Leere Seiten
+   * bekommen das andere Format, PDF-Seiten eine zusätzliche Drehung.
+   */
+  rotatePage(index: number, direction: 1 | -1, size: { width: number; height: number }): boolean {
+    const entry = this.entries[index];
+    if (!entry || !(size.width > 0 && size.height > 0)) return false;
+    const before = { source: entry.source, items: entry.items };
+    const after = { source: rotateSource(entry.source, direction), items: rotateElements(entry.items, size, direction) };
+    const apply = (state: { source: PageSource; items: readonly InkElement[] }): void => {
+      const at = this.indexOf(entry.id);
+      if (at < 0) return;
+      entry.source = state.source;
+      entry.items = [...state.items];
+      entry.viewKey = nextPageId++;
+      changed(entry);
+      this.structureChanged(at);
+      this.emitContent(at, false);
+      this.emitPage(at);
+    };
+    apply(after);
+    this.history.push({ undo: () => apply(before), redo: () => apply(after) });
     this.emitState();
     return true;
   }
@@ -289,7 +332,7 @@ export class InkDocument {
   load(pages: ReadonlyMap<number, readonly InkElement[]>, dirty = false, plan?: readonly PageSource[]): void {
     const structure = plan && plan.length > 0;
     if (structure) {
-      this.entries = plan.map((source) => ({ id: nextPageId++, source, items: [] }));
+      this.entries = plan.map((source) => newEntry(source, []));
     } else {
       for (const entry of this.entries) {
         entry.items = [];

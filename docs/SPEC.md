@@ -90,7 +90,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   übermalen den Text nicht deckend und dunkeln bei Überlappung nicht unnatürlich nach
 - **Radierer:** zwei Modi, umschaltbar in der Zeichenleiste – **Ganze Striche** (berührte
   Striche ganz entfernen, Standard) oder **Teilweise** (nur den berührten Teil entfernen, der
-  Strich zerfällt in Teilstücke). Automatisch aktiv beim Umdrehen des Stifts (Radierer-Ende);
+  Strich zerfällt in Teilstücke). Drei Größen (klein, mittel, groß, seit 0.15.0). Automatisch aktiv beim Umdrehen des Stifts (Radierer-Ende);
   es gilt der gewählte Modus. Ein Kreis zeigt Lage und Wirkradius des Radierers
 - **Laserpointer:** eigenes Werkzeug (Taste L): leuchtender Punkt mit kurzer Nachleuchtspur
   (ca. 0,4 s; eine glatte, sich verjüngende Linie), erscheint beim **Schweben** des Stifts und beim Aufsetzen (Maus: bei Bewegung),
@@ -149,7 +149,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Millimeterpapier, Koordinatensysteme)
 - Seiten löschen und verschieben über die Miniaturen: **Ziehen** verschiebt (Stift und Maus
   sofort, Finger nach langem Drücken), **Rechtsklick bzw. langes Drücken** (Stift oder Finger)
-  öffnet das Seitenmenü (Duplizieren, leere Seite, nach vorne/hinten, löschen). Dasselbe Menü
+  öffnet das Seitenmenü (Duplizieren, leere Seite, nach links/rechts drehen, nach vorne/hinten,
+  löschen). Dasselbe Menü
   öffnet der Knopf „Seite“ in der Werkzeugleiste für die aktuelle Seite (Antippen oder lange
   drücken) sowie ein Rechtsklick der Maus auf die Seite
 - Die letzte verbleibende Seite lässt sich nicht löschen; nach dem Löschen bietet ein Hinweis
@@ -373,7 +374,7 @@ Aufgeteilt in vier Etappen, damit jede für sich auf dem Surface geprüft werden
 Reihenfolge ist ein Vorschlag; Etappe 14 zuerst, weil sie klein ist und die Vorlagen im
 Querformat möglich macht.
 
-**Etappe 14 – Seiten drehen und Radierergrößen (geplant)**
+**Etappe 14 – Seiten drehen und Radierergrößen (umgesetzt in 0.15.0)**
 
 - **Seite drehen** im Seitenmenü (Miniatur: Rechtsklick bzw. langes Drücken, Knopf „Seite“):
   „Nach rechts drehen“ und „Nach links drehen“, je 90°. Die Zeichnungen (Striche, Formen,
@@ -383,9 +384,12 @@ Querformat möglich macht.
   Querformat: zwei Systeme übereinander, solange die Höhe reicht, sonst eines)
 - Ein Schritt für Rückgängig; Präsentationsfenster und Miniaturen folgen. In der Kopie ist die
   Seite gedreht (`/Rotate` bei PDF-Seiten, gedrehtes Format bei leeren Seiten); Inkpane-Daten
-  bleiben Version 4 oder bekommen die Drehung je Seite (Festlegung in der Etappe)
+  bleiben Version 4 (festgelegt in Etappe 14: die Drehung steckt in der Kopie im PDF selbst, im
+  Zwischenspeicher in der Seitenfolge). Ragt ein Objekt nach dem Drehen über den Rand, wird es
+  auf die Seite geschoben
 - **Radierer in drei Größen:** klein, mittel (bisherige Größe), groß; Wahl in der Zeichenleiste,
-  wenn der Radierer gewählt ist (wie die Stärken des Stifts). Gilt auch für das Radierer-Ende
+  wenn der Radierer gewählt ist (wie die Stärken des Stifts; Radius 5, 10 bzw. 24 Bildschirmpunkte,
+  unabhängig vom Zoom). Gilt auch für das Radierer-Ende
   und die Seitentaste; die Größe wird gemerkt. Der Kreis zeigt die gewählte Größe
 
 **Etappe 15 – Lineal und Geodreieck (geplant)**

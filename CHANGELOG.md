@@ -3,6 +3,23 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.15.0] – 07.12.2026 – Etappe 14: Seiten drehen und Radierergrößen
+
+### Hinzugefügt
+
+- **Seite drehen** im Seitenmenü (Miniatur: Rechtsklick bzw. langes Drücken, Knopf „Seite“):
+  „Nach links drehen“ und „Nach rechts drehen“, je 90°. Striche und Formen drehen mit; Objekte
+  und Bilder bleiben aufrecht, nur ihre Lage dreht sich (ragen sie danach über den Rand, werden
+  sie auf die Seite geschoben). Ein Schritt für Rückgängig; Präsentationsfenster und Miniaturen
+  folgen
+- **Leere Seiten** wechseln beim Drehen ins andere Format (z. B. A4 quer); das Muster wird für
+  das neue Format neu gezeichnet – alle Vorlagen gibt es so auch im Querformat
+- In der gespeicherten **Kopie** ist die Seite gedreht (`/Rotate` bei PDF-Seiten, gedrehtes
+  Format bei leeren Seiten). Die Inkpane-Daten bleiben Version 4
+- **Radierer in drei Größen** (klein, mittel = bisherige Größe, groß) in der Zeichenleiste, wenn
+  der Radierer gewählt ist. Gilt auch für Radierer-Ende und Seitentaste, wird gemerkt; der
+  Radierkreis zeigt die gewählte Größe
+
 ## [0.14.0] – 04.12.2026 – Etappe 13: Ebenen und Koordinatensystem
 
 ### Hinzugefügt

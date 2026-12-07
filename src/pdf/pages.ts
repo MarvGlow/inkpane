@@ -10,7 +10,7 @@ import type { PageSource } from './page-source';
 export interface PageSet {
   readonly count: number;
   source(index: number): PageSource;
-  /** Bleibt beim Verschieben gleich (Cache-Schlüssel) */
+  /** Bleibt beim Verschieben gleich, ändert sich beim Drehen (Cache-Schlüssel) */
   key(index: number): number;
   /** Größe in PDF-Punkten, wie angezeigt (Drehung berücksichtigt) */
   size(index: number): Size;
@@ -18,7 +18,8 @@ export interface PageSet {
 
 export function sourceSize(doc: Pick<PdfDocument, 'pageSizes'>, source: PageSource): Size {
   if (source.kind === 'blank') return { width: source.width, height: source.height };
-  return doc.pageSizes[source.index] ?? doc.pageSizes[0] ?? { width: 595, height: 842 };
+  const size = doc.pageSizes[source.index] ?? doc.pageSizes[0] ?? { width: 595, height: 842 };
+  return source.rotation === 90 || source.rotation === 270 ? { width: size.height, height: size.width } : size;
 }
 
 export function documentPages(doc: PdfDocument, ink: InkDocument): PageSet {
@@ -27,7 +28,7 @@ export function documentPages(doc: PdfDocument, ink: InkDocument): PageSet {
       return ink.pageCount;
     },
     source: (index) => ink.pageSource(index) ?? { kind: 'pdf', index: 0 },
-    key: (index) => ink.pageId(index),
+    key: (index) => ink.pageKey(index),
     size: (index) => sourceSize(doc, ink.pageSource(index) ?? { kind: 'pdf', index: 0 }),
   };
 }

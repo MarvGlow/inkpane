@@ -1,4 +1,5 @@
 import {
+  degrees,
   PDFArray,
   PDFPage,
   PDFPageLeaf,
@@ -20,7 +21,7 @@ import { isImageObject, isPageObject, type InkElement, type PageObject } from '.
 import type { ImageType } from '../ink/images';
 import { INK_ATTACHMENT_NAME } from './ink-data';
 import { SHAPE_FILL_OPACITY, type Stroke } from '../ink/stroke';
-import { PATTERN_STYLES, isIdentityPlan, patternLines, type PageSource } from '../pdf/page-source';
+import { PATTERN_STYLES, isIdentityPlan, patternLines, sourceRotation, viewRotation, type PageSource } from '../pdf/page-source';
 
 /**
  * Schreibt und entfernt Inkpane-Anmerkungen mit pdf-lib. Läuft im Save-Worker, damit das
@@ -146,16 +147,20 @@ export function applyPagePlan(doc: PDFDocument, plan: readonly PageSource[]): PD
     }
   }
 
+  // Drehung im PDF vor allen Änderungen (Duplikate können anders gedreht sein als ihre Vorlage)
+  const rotations = original.map((page) => page.getRotation().angle);
   const used = new Set<number>();
   const result = plan.map((source): PDFPage => {
     if (source.kind === 'blank') return createBlankPage(doc, source);
     const page = original[source.index];
     if (!page) throw new Error(`Seite ${source.index + 1} fehlt`);
-    if (!used.has(source.index)) {
-      used.add(source.index);
-      return page;
-    }
-    return clonePage(doc, page);
+    let target = page;
+    if (!used.has(source.index)) used.add(source.index);
+    else target = clonePage(doc, page);
+    // „Seite drehen“: zur Drehung im PDF hinzu (/Rotate)
+    const angle = viewRotation({ rotate: rotations[source.index] ?? 0 }, sourceRotation(source));
+    if (target.getRotation().angle !== angle) target.setRotation(degrees(angle));
+    return target;
   });
 
   for (let i = doc.getPageCount() - 1; i >= 0; i--) doc.removePage(i);
