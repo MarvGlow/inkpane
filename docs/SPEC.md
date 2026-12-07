@@ -396,8 +396,12 @@ Querformat möglich macht.
 - Stift bzw. Textmarker nahe der Kante zeichnet **genau an der Kante entlang** (gerader Strich);
   weiter weg zeichnet er frei. Skala in Zentimetern und Millimetern (bezogen auf die Seite, wie
   die Vorlagen), Geodreieck mit Winkelskala
-- Lineal und Geodreieck sind Hilfsmittel, kein Teil der Seite: nicht gespeichert, nicht im
-  Präsentationsfenster (offene Frage: dort zeigen, damit die Klasse zusieht?)
+- Lineal und Geodreieck sind Hilfsmittel, kein Teil der Seite: nicht gespeichert. **Im
+  Präsentationsfenster** zeigen oder nicht – umschaltbar (Entscheidung 07.12.2026), Standard:
+  nicht zeigen
+- Aussehen: von Inkpane selbst als Vektorgrafik gezeichnet (halbtransparent, Skala passend zum
+  Zoom), kein Bild aus dem Internet – ein Rasterbild würde beim Zoomen unscharf, die Skala
+  müsste ohnehin zur Seite passen, und fremde Bilder sind oft nicht frei nutzbar
 
 **Etappe 16 – Leeres Dokument (geplant)**
 
@@ -412,8 +416,13 @@ Querformat möglich macht.
 
 - **Strg+C / Strg+X / Strg+V** (und Knöpfe in der Lasso-Leiste): die Lasso-Auswahl kopieren
   bzw. ausschneiden und auf einer **anderen Seite oder in einem anderen Tab** einfügen (mittig
-  im sichtbaren Teil, danach gewählt). Strg+V entscheidet nach dem Inhalt der Zwischenablage:
-  zuletzt in Inkpane kopierte Auswahl oder Bild (Festlegung in der Etappe)
+  im sichtbaren Teil, danach gewählt). **Strg+V fügt immer das zuletzt Kopierte ein**
+  (Entscheidung 07.12.2026), ohne Zeitvergleich: Inkpane legt beim Kopieren einer Auswahl eine
+  Kennung in die Windows-Zwischenablage (und die Auswahl selbst in einen eigenen Speicher).
+  Findet Strg+V diese Kennung, kommt die Inkpane-Auswahl; hat man danach anderswo ein Bild
+  kopiert, ist die Kennung überschrieben und das Bild kommt. Nach einem Neustart von Inkpane
+  gilt die Zwischenablage. Optional: zusätzlich ein Bild der Auswahl in die Zwischenablage,
+  damit sie sich auch in Word o. Ä. einfügen lässt
 - **Bild aus Datei:** Knopf „Bild aus Datei“ in der Leiste des Werkzeugs „Objekt“
   (Dateidialog) und Bilddatei aus dem Explorer auf die Seite ziehen (an der Stelle des
   Loslassens). PNG, JPEG, WebP, GIF (erstes Bild); Aufbereitung wie in Etappe 12

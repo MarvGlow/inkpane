@@ -17,7 +17,7 @@ Stand: 07.12.2026
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
-| 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026; Querformat und Kopie offen) |
+| 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
 | 14 | Seiten drehen und Radierergrößen | ⏳ als Nächstes (SPEC 3.13, Wünsche vom 07.12.2026) |
 | 15 | Lineal und Geodreieck | geplant (SPEC 3.13) |
 | 16 | Leeres Dokument | geplant (SPEC 3.13) |
@@ -540,25 +540,25 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-**0.14.0 (Etappe 13) auf dem Surface**
+**0.14.0 (Etappe 13) auf dem Surface** – geprüft 07.12.2026, alles wie geplant
 
 - [x] Strich unter einem Notizzettel bzw. Bild: mit dem Lasso wählen, **Nach vorne** – liegt
       darauf; **Nach hinten** – wieder darunter; Rückgängig/Wiederholen
 - [x] Objekt samt Schrift (Antippen) nach hinten und wieder nach vorne: Die Schrift bleibt auf
       dem Objekt
-- [ ] Präsentationsfenster und Miniatur zeigen die neue Reihenfolge; gespeicherte Kopie in
+- [x] Präsentationsfenster und Miniatur zeigen die neue Reihenfolge; gespeicherte Kopie in
       Inkpane und in einem anderen PDF-Programm (Reihenfolge der Anmerkungen)
 - [x] Leere Seite **„Koordinaten I“** im Hochformat: zwei Systeme, genug Platz (07.12.2026)
-- [ ] „Koordinaten I“ im **Querformat** – geht bisher nur hinter einer Seite im Querformat
-      (leere Seiten übernehmen das Format der aktuellen Seite); mit Etappe 14 per „Seite drehen“
+- [x] „Koordinaten I“ im **Querformat** (hinter einer Seite im Querformat; leere Seiten
+      übernehmen das Format der aktuellen Seite, mit Etappe 14 auch per „Seite drehen“)
 
-**0.13.1 auf dem Surface**
+**0.13.1 auf dem Surface** – geprüft 07.12.2026, keine Probleme
 
-- [ ] Knopf „Bild einfügen“ beim **ersten** Mal: nach der Erlaubnisabfrage wird das Bild
+- [x] Knopf „Bild einfügen“ beim **ersten** Mal: nach der Erlaubnisabfrage wird das Bild
       eingefügt (keine Meldung „Kein Zugriff“)
-- [ ] Länger mit dem **Radierer-Ende** radieren (auch mit kurzem Abheben): Die Ansicht bleibt
+- [x] Länger mit dem **Radierer-Ende** radieren (auch mit kurzem Abheben): Die Ansicht bleibt
       stehen
-- [ ] Finger scrollen ca. 0,5 s nach dem Stift wieder; Zeichnen und Lasso wie bisher
+- [x] Finger scrollen ca. 0,5 s nach dem Stift wieder; Zeichnen und Lasso wie bisher
 
 **0.13.0 (Etappe 12) auf dem Surface** – geprüft 03.12.2026
 
