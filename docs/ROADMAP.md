@@ -1,6 +1,6 @@
 # Inkpane – Roadmap
 
-Stand: 04.12.2026
+Stand: 07.12.2026
 
 | # | Etappe | Status |
 |---|--------|--------|
@@ -17,7 +17,11 @@ Stand: 04.12.2026
 | 10 | Lasso-Auswahl | ✅ abgeschlossen (02.12.2026, 0.11.0), auf dem Surface geprüft (02.12.2026) |
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
-| 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), Prüfung auf dem Surface steht aus |
+| 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026; Querformat und Kopie offen) |
+| 14 | Seiten drehen und Radierergrößen | ⏳ als Nächstes (SPEC 3.13, Wünsche vom 07.12.2026) |
+| 15 | Lineal und Geodreieck | geplant (SPEC 3.13) |
+| 16 | Leeres Dokument | geplant (SPEC 3.13) |
+| 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -457,7 +461,14 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
      übereinander auf einer Seite statt eines mit sehr langer y-Achse. Achsen samt Pfeilspitzen
      enden mindestens zwei Kästchen (1 cm) vor dem Seitenrand, damit Platz für die Beschriftung
      bleibt
-7. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
+7. **Etappe 14 – Seiten drehen und Radierergrößen** (SPEC 3.13): Seiten im Seitenmenü bzw.
+   in den Miniaturen um 90° drehen (Zeichnungen drehen mit, leere Seiten werden zum Querformat);
+   Radierer in drei Größen
+8. **Etappe 15 – Lineal und Geodreieck** (SPEC 3.13)
+9. **Etappe 16 – Leeres Dokument** (Tafelbild ohne PDF, SPEC 3.13)
+10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
+    kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13)
+11. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
 
 ## Bekannte Grenzen / später
 
@@ -531,14 +542,15 @@ Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung
 
 **0.14.0 (Etappe 13) auf dem Surface**
 
-- [ ] Strich unter einem Notizzettel bzw. Bild: mit dem Lasso wählen, **Nach vorne** – liegt
+- [x] Strich unter einem Notizzettel bzw. Bild: mit dem Lasso wählen, **Nach vorne** – liegt
       darauf; **Nach hinten** – wieder darunter; Rückgängig/Wiederholen
-- [ ] Objekt samt Schrift (Antippen) nach hinten und wieder nach vorne: Die Schrift bleibt auf
+- [x] Objekt samt Schrift (Antippen) nach hinten und wieder nach vorne: Die Schrift bleibt auf
       dem Objekt
 - [ ] Präsentationsfenster und Miniatur zeigen die neue Reihenfolge; gespeicherte Kopie in
       Inkpane und in einem anderen PDF-Programm (Reihenfolge der Anmerkungen)
-- [ ] Leere Seite **„Koordinaten I“** (Hoch- und Querformat): zwei Systeme, genug Platz für
-      „x“ und „y“ an den Pfeilspitzen; Ausdruck bzw. Präsentation
+- [x] Leere Seite **„Koordinaten I“** im Hochformat: zwei Systeme, genug Platz (07.12.2026)
+- [ ] „Koordinaten I“ im **Querformat** – geht bisher nur hinter einer Seite im Querformat
+      (leere Seiten übernehmen das Format der aktuellen Seite); mit Etappe 14 per „Seite drehen“
 
 **0.13.1 auf dem Surface**
 
@@ -559,7 +571,7 @@ Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung
       bewegen → 0.13.1
 - [x] Mit dem Lasso verschieben und skalieren; mit dem Stift auf dem Bild schreiben – das Bild
       schränkt das Zeichnen nicht ein
-- [ ] Präsentationsfenster zeigt das Bild (auch eingefroren und nach Neuladen des Fensters)
+- [x] Präsentationsfenster zeigt das Bild (auch eingefroren und nach Neuladen des Fensters) – 07.12.2026
 - [x] Speichern, schließen, wieder öffnen: Bild bleibt bearbeitbar und transformierbar
 - [ ] Kopie in Edge/Acrobat (Bild sichtbar), Dateigröße nach mehrmaligem Speichern
 - [ ] Inkpane mit eingefügtem Bild schließen ohne Speichern, neu öffnen: Bild wiederhergestellt

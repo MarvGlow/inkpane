@@ -367,6 +367,57 @@ jede für sich auf dem Surface geprüft werden kann.
 **Optional (nicht geplant): Textfelder** – getippter Text (Bildschirmtastatur) in Objekten
 oder als eigenes Textfeld; nur bei Bedarf
 
+### 3.13 Werkzeuge und Seiten (Etappen 14–17, Wünsche vom 07.12.2026)
+
+Aufgeteilt in vier Etappen, damit jede für sich auf dem Surface geprüft werden kann. Die
+Reihenfolge ist ein Vorschlag; Etappe 14 zuerst, weil sie klein ist und die Vorlagen im
+Querformat möglich macht.
+
+**Etappe 14 – Seiten drehen und Radierergrößen (geplant)**
+
+- **Seite drehen** im Seitenmenü (Miniatur: Rechtsklick bzw. langes Drücken, Knopf „Seite“):
+  „Nach rechts drehen“ und „Nach links drehen“, je 90°. Die Zeichnungen (Striche, Formen,
+  Objekte, Bilder) drehen mit; Objekte und Bilder bleiben aufrecht (nur ihre Lage dreht sich)
+- **Leere Seiten** bekommen beim Drehen das andere Format (z. B. A4 quer) und das Muster wird
+  neu gezeichnet – so lassen sich alle Vorlagen auch im Querformat nutzen (Koordinaten I im
+  Querformat: zwei Systeme übereinander, solange die Höhe reicht, sonst eines)
+- Ein Schritt für Rückgängig; Präsentationsfenster und Miniaturen folgen. In der Kopie ist die
+  Seite gedreht (`/Rotate` bei PDF-Seiten, gedrehtes Format bei leeren Seiten); Inkpane-Daten
+  bleiben Version 4 oder bekommen die Drehung je Seite (Festlegung in der Etappe)
+- **Radierer in drei Größen:** klein, mittel (bisherige Größe), groß; Wahl in der Zeichenleiste,
+  wenn der Radierer gewählt ist (wie die Stärken des Stifts). Gilt auch für das Radierer-Ende
+  und die Seitentaste; die Größe wird gemerkt. Der Kreis zeigt die gewählte Größe
+
+**Etappe 15 – Lineal und Geodreieck (geplant)**
+
+- Knopf **„Lineal“** in der Zeichenleiste blendet ein Lineal bzw. ein Geodreieck über der
+  aktuellen Seite ein (Umschalten im Knopf). Verschieben mit einem Finger, Drehen mit zwei
+  Fingern; Gradanzeige beim Drehen, rastet bei 0°, 45°, 90° … leicht ein
+- Stift bzw. Textmarker nahe der Kante zeichnet **genau an der Kante entlang** (gerader Strich);
+  weiter weg zeichnet er frei. Skala in Zentimetern und Millimetern (bezogen auf die Seite, wie
+  die Vorlagen), Geodreieck mit Winkelskala
+- Lineal und Geodreieck sind Hilfsmittel, kein Teil der Seite: nicht gespeichert, nicht im
+  Präsentationsfenster (offene Frage: dort zeigen, damit die Klasse zusieht?)
+
+**Etappe 16 – Leeres Dokument (geplant)**
+
+- **„Neu“** in der Werkzeugleiste bzw. auf der Startseite: neues Dokument ohne PDF mit Format
+  (A4 hoch, A4 quer, 16:9) und Vorlage (wie bei leeren Seiten); weitere Seiten über das
+  Seitenmenü. Name im Tab „Unbenannt 1“ usw.
+- **Speichern** fragt beim ersten Mal nach Ort und Namen und schreibt eine neue PDF (kein
+  Original, das geschützt werden muss); danach wie eine Kopie. Zwischenspeicher und „Zuletzt
+  geöffnet“ wie bei anderen Dokumenten
+
+**Etappe 17 – Kopieren, Einfügen, Bild aus Datei (geplant)**
+
+- **Strg+C / Strg+X / Strg+V** (und Knöpfe in der Lasso-Leiste): die Lasso-Auswahl kopieren
+  bzw. ausschneiden und auf einer **anderen Seite oder in einem anderen Tab** einfügen (mittig
+  im sichtbaren Teil, danach gewählt). Strg+V entscheidet nach dem Inhalt der Zwischenablage:
+  zuletzt in Inkpane kopierte Auswahl oder Bild (Festlegung in der Etappe)
+- **Bild aus Datei:** Knopf „Bild aus Datei“ in der Leiste des Werkzeugs „Objekt“
+  (Dateidialog) und Bilddatei aus dem Explorer auf die Seite ziehen (an der Stelle des
+  Loslassens). PNG, JPEG, WebP, GIF (erstes Bild); Aufbereitung wie in Etappe 12
+
 ## 4. Nicht-funktionale Anforderungen
 
 - Stiftlatenz so gering wie im Browser möglich; Zeichnen darf nie durch Rendern blockiert werden
@@ -393,6 +444,10 @@ oder als eigenes Textfeld; nur bei Bedarf
 | 11 | Standardobjekte | Notizzettel, Aufgabe, Schreibfeld, Gedanken- und Sprechblase; Objekte im Datenmodell (0.12.0) |
 | 12 | Bilder | Bilder aus der Zwischenablage einfügen (0.13.0) |
 | 13 | Ebenen und Koordinatensystem | Nach vorne/hinten schicken, zwei Koordinatensysteme I. Quadrant je Seite |
+| 14 | Seiten drehen und Radierergrößen | Seiten um 90° drehen (auch leere Seiten ins Querformat), Radierer klein/mittel/groß |
+| 15 | Lineal und Geodreieck | Anlegen, drehen, am Rand entlang zeichnen |
+| 16 | Leeres Dokument | Neues Dokument ohne PDF, als neue PDF speichern |
+| 17 | Kopieren, Einfügen, Bild aus Datei | Lasso-Auswahl kopieren/ausschneiden/einfügen, Bilder per Dateidialog und Ziehen |
 | – | Textfelder (optional) | Getippter Text, nur bei Bedarf |
 
 Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
