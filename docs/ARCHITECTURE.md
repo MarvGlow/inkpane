@@ -164,7 +164,8 @@ PDF.js-Dokument freigegeben.
   Drehen, damit gerenderte Bilder nicht wiederverwendet werden).
 - **Drehen** (`rotatePage`): `rotateSource` dreht die Herkunft (PDF-Seite: `rotation` ± 90°,
   leere Seite: Breite und Höhe tauschen, Muster neu), `ink/rotate.ts` die Elemente (Striche und
-  Formen Punkt für Punkt, Objekte und Bilder bleiben aufrecht, nur die Mitte dreht sich). Der
+  Formen Punkt für Punkt; Objekte und Bilder bekommen seit 0.15.1 eine eigene Drehung
+  `rotation` und ihr gedrehtes Rechteck, siehe decisions/005). Der
   Schritt merkt sich alten und neuen Stand. PDF.js rendert mit `viewRotation` (Drehung im PDF
   + `rotation`).
 
@@ -645,12 +646,15 @@ neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Fo
 - Anhang `inkpane-strokes.json` im Namensbaum `/Names /EmbeddedFiles` (sortiert eingefügt; bei
   einem Baum mit Unterknoten als eigenes Blatt), Flate-komprimiert, mit Beschreibung.
 - JSON `{ format: 'inkpane-ink', version: 4, pageCount, pages: [{ page, strokes: [{ tool,
-  color, width, spread, z, points, shape? }], objects?: [{ kind, x, y, w, h, color?, image?, z }] }],
+  color, width, spread, z, points, shape? }], objects?: [{ kind, x, y, w, h, color?, image?, rotation?, z }] }],
   images?: [{ id, type, width, height, data }] }` in
   Anzeige-Koordinaten wie im Strichmodell, Koordinaten auf 0,01 pt gerundet. `shape`
   (`{ kind, fill }`) gibt es seit Version 2 (Formen, Etappe 9), `objects` seit Version 3
   (Etappe 11), Bilder seit Version 4 (Etappe 12: Objekt `kind: 'image'` mit `image` statt
-  `color`, Bilddaten Base64 in `images`, nur in der Kopie); gelesen werden Version 1 bis 4.
+  `color`, Bilddaten Base64 in `images`, nur in der Kopie), `rotation` seit Version 5 (0.15.1:
+  gedrehte Objekte, `x`/`y`/`w`/`h` = gedrehtes Rechteck); gelesen werden Version 1 bis 5.
+  Gezeichnet wird ein gedrehtes Objekt aufrecht in seinem Rahmen (`objectFrame`) und per Matrix
+  auf die Seite abgebildet (Canvas-Transformation bzw. Matrix im Erscheinungsbild der Kopie).
   `readInk` liefert zusätzlich die Bilddaten, die vor `InkDocument.load` in den `ImageStore`
   kommen. `parseInk` prüft jeden Strich und jedes Objekt
   und verwirft Kaputtes (unbekannte Formen werden gewöhnliche Striche); Striche und Objekte

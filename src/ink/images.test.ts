@@ -133,7 +133,7 @@ describe('Bilder im Datenformat', () => {
     expect(usedImageIds(pages)).toEqual([IMAGE]);
     const data = serializeInk(1, pages);
     expect(data.version).toBe(INK_DATA_VERSION);
-    expect(INK_DATA_VERSION).toBe(4);
+    expect(INK_DATA_VERSION).toBe(5);
     expect(data.pages[0]!.objects).toEqual([{ kind: 'image', x: 10, y: 20, w: 30, h: 40, image: IMAGE, z: img.z }]);
     data.images = [{ id: IMAGE, type: 'image/png', width: 1, height: 1, data: PNG_BASE64 }];
     const read = readInk(encodeInk(data))!;

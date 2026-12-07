@@ -349,7 +349,7 @@ jede für sich auf dem Surface geprüft werden kann.
 - Sichtbar in Präsentationsfenster, Miniaturen und auf dunklen Seiten (dort umgekehrt wie die
   Bilder im PDF). Gespeichert als **Bild im PDF** (Stempel-Anmerkung mit dem Bild als
   Erscheinungsbild, in Zeichenreihenfolge) und in den Inkpane-Daten bearbeitbar; Datenformat
-  Version 4 (siehe 004). Auch der Zwischenspeicher enthält die Bilder
+  Version 4 (siehe 004; seit 0.15.1 Version 5 mit gedrehten Objekten). Auch der Zwischenspeicher enthält die Bilder
 
 **Etappe 13 – Ebenen und Koordinatensystem (umgesetzt in 0.14.0; Wünsche aus der Prüfrunde vom 03.12.2026)**
 
@@ -378,15 +378,15 @@ Querformat möglich macht.
 
 - **Seite drehen** im Seitenmenü (Miniatur: Rechtsklick bzw. langes Drücken, Knopf „Seite“):
   „Nach rechts drehen“ und „Nach links drehen“, je 90°. Die Zeichnungen (Striche, Formen,
-  Objekte, Bilder) drehen mit; Objekte und Bilder bleiben aufrecht (nur ihre Lage dreht sich)
+  Objekte, Bilder) drehen mit – alles, wie bei einem gedrehten Blatt Papier (seit 0.15.1, siehe
+  `decisions/005-objekte-drehen.md`; in 0.15.0 blieben Objekte und Bilder aufrecht)
 - **Leere Seiten** bekommen beim Drehen das andere Format (z. B. A4 quer) und das Muster wird
   neu gezeichnet – so lassen sich alle Vorlagen auch im Querformat nutzen (Koordinaten I im
   Querformat: zwei Systeme übereinander, solange die Höhe reicht, sonst eines)
 - Ein Schritt für Rückgängig; Präsentationsfenster und Miniaturen folgen. In der Kopie ist die
-  Seite gedreht (`/Rotate` bei PDF-Seiten, gedrehtes Format bei leeren Seiten); Inkpane-Daten
-  bleiben Version 4 (festgelegt in Etappe 14: die Drehung steckt in der Kopie im PDF selbst, im
-  Zwischenspeicher in der Seitenfolge). Ragt ein Objekt nach dem Drehen über den Rand, wird es
-  auf die Seite geschoben
+  Seite gedreht (`/Rotate` bei PDF-Seiten, gedrehtes Format bei leeren Seiten). Die Drehung der
+  Seite steckt in der Kopie im PDF selbst, im Zwischenspeicher in der Seitenfolge; die Drehung
+  der Objekte steht in den Inkpane-Daten (Version 5)
 - **Radierer in drei Größen:** klein, mittel (bisherige Größe), groß; Wahl in der Zeichenleiste,
   wenn der Radierer gewählt ist (wie die Stärken des Stifts; Radius 5, 10 bzw. 24 Bildschirmpunkte,
   unabhängig vom Zoom). Gilt auch für das Radierer-Ende

@@ -1,6 +1,6 @@
 import { renderPoints, tangentQuad, type RenderPoint } from '../ink/draw';
 import { POINT_STRIDE, widthAt, type Stroke } from '../ink/stroke';
-import { objectBounds, objectGeometry, objectLineWidth, objectPalette, type PageObject, type PathCmd } from '../ink/objects';
+import { objectBounds, objectFrame, objectGeometry, objectLineWidth, objectPalette, type PageObject, type PathCmd } from '../ink/objects';
 
 /**
  * Umrechnung der Striche in PDF-Anmerkungen: Geometrie und Inhalt des Erscheinungsbilds
@@ -19,6 +19,22 @@ export function invertMatrix(m: Matrix): Matrix {
 
 export function applyMatrix(m: Matrix, x: number, y: number): [number, number] {
   return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+/** Erst `inner`, dann `outer` anwenden. */
+export function multiplyMatrix(outer: Matrix, inner: Matrix): Matrix {
+  const [a, b, c, d, e, f] = outer;
+  const [p, q, r, s, t, u] = inner;
+  return [a * p + c * q, b * p + d * q, a * r + c * s, b * r + d * s, a * t + c * u + e, b * t + d * u + f];
+}
+
+/**
+ * Geometrie eines Objekts und die Abbildung dafür ins PDF: bei gedrehten Objekten der aufrechte
+ * Rahmen samt Drehung, sonst das Objekt selbst mit `toPdf`.
+ */
+function objectSpace(obj: PageObject, toPdf: Matrix): { local: PageObject; m: Matrix } {
+  const frame = objectFrame(obj);
+  return frame ? { local: frame.local, m: multiplyMatrix(toPdf, frame.matrix) } : { local: obj, m: toPdf };
 }
 
 /** Längenfaktor der Matrix (Seiten werden nur gedreht und gleichmäßig skaliert). */
@@ -239,10 +255,11 @@ function pdfText(text: string): string {
  */
 export function objectToAnnotation(obj: PageObject, toPdf: Matrix): ObjectAnnotationData {
   const scale = matrixScale(toPdf);
-  const geometry = objectGeometry(obj);
+  const { local, m } = objectSpace(obj, toPdf);
+  const geometry = objectGeometry(local);
   let content = '1 J 1 j\n';
   for (const part of geometry.parts) {
-    const path = objectPath(part.path, toPdf);
+    const path = objectPath(part.path, m);
     if (part.fill) content += `${hexToRgb(part.fill).map(num).join(' ')} rg\n`;
     if (part.stroke) content += `${hexToRgb(part.stroke).map(num).join(' ')} RG\n${num((part.lineWidth ?? 1) * scale)} w\n`;
     // Fläche und Rand, nur Fläche oder nur Rand
@@ -251,11 +268,11 @@ export function objectToAnnotation(obj: PageObject, toPdf: Matrix): ObjectAnnota
   }
   const text = geometry.text;
   if (text) {
-    // Textrichtung (x nach rechts, Glyphen nach oben) wie auf der angezeigten Seite
-    const [ox, oy] = applyMatrix(toPdf, 0, 0);
-    const [ax, ay] = applyMatrix(toPdf, 1, 0);
-    const [bx, by] = applyMatrix(toPdf, 0, -1);
-    const [ex, ey] = applyMatrix(toPdf, text.x, text.y);
+    // Textrichtung (x nach rechts, Glyphen nach oben) wie im Objekt auf der angezeigten Seite
+    const [ox, oy] = applyMatrix(m, 0, 0);
+    const [ax, ay] = applyMatrix(m, 1, 0);
+    const [bx, by] = applyMatrix(m, 0, -1);
+    const [ex, ey] = applyMatrix(m, text.x, text.y);
     const tm = [ax - ox, ay - oy, bx - ox, by - oy, ex, ey].map(num).join(' ');
     content += `BT\n${hexToRgb(text.color).map(num).join(' ')} rg\n/F1 ${num(text.size)} Tf\n${tm} Tm\n(${pdfText(text.text)}) Tj\nET\n`;
   }
@@ -287,13 +304,13 @@ export interface ImageAnnotationData {
 
 /**
  * Erscheinungsbild eines eingefügten Bilds: Das Bild (Einheitsquadrat, Ursprung unten links)
- * wird auf sein Rechteck der angezeigten Seite abgebildet – auch auf gedrehten Seiten.
+ * wird auf sein Rechteck der angezeigten Seite abgebildet – auch auf gedrehten Seiten. Ein
+ * gedrehtes Bild steht aufrecht in seinem Rahmen; die Drehung steckt in der Matrix.
  */
 export function imageToAnnotation(obj: PageObject, toPdf: Matrix): ImageAnnotationData {
-  const [a, b, c, d, e, f] = toPdf;
+  const { local, m } = objectSpace(obj, toPdf);
+  const cm = unitSquareTo(m, local);
   const { x, y, w, h } = obj;
-  // (u, v) → Anzeige (x + u·w, y + h − v·h) → PDF
-  const cm = [a * w, b * w, -c * h, -d * h, a * x + c * (y + h) + e, b * x + d * (y + h) + f];
   const corners = [applyMatrix(toPdf, x, y), applyMatrix(toPdf, x + w, y), applyMatrix(toPdf, x, y + h), applyMatrix(toPdf, x + w, y + h)];
   const xs = corners.map((p) => p[0]);
   const ys = corners.map((p) => p[1]);
@@ -301,4 +318,12 @@ export function imageToAnnotation(obj: PageObject, toPdf: Matrix): ImageAnnotati
     rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
     content: `q\n${cm.map(num).join(' ')} cm\n/Im0 Do\nQ\n`,
   };
+}
+
+/** Matrix, die das Einheitsquadrat (Ursprung unten links) auf das Rechteck `r` abbildet, dann `m`. */
+function unitSquareTo(m: Matrix, r: { x: number; y: number; w: number; h: number }): number[] {
+  const [a, b, c, d, e, f] = m;
+  const { x, y, w, h } = r;
+  // (u, v) → Anzeige (x + u·w, y + h − v·h) → PDF
+  return [a * w, b * w, -c * h, -d * h, a * x + c * (y + h) + e, b * x + d * (y + h) + f];
 }

@@ -3,6 +3,17 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.15.1] – 07.12.2026 – Korrekturen nach der Prüfung von Etappe 14
+
+### Geändert
+
+- **Seite drehen dreht alles mit** – auch Notizzettel, Aufgaben, Sprech- und Gedankenblasen und
+  eingefügte Bilder (vorher blieben sie aufrecht). Bilder und die Schrift darauf passen nach dem
+  Drehen zusammen, wie bei einem gedrehten Blatt Papier (siehe `docs/decisions/005-objekte-drehen.md`).
+  Gedrehte Objekte lassen sich wie bisher mit dem Lasso wählen, verschieben und skalieren; die
+  gespeicherte Kopie zeigt sie gedreht
+- Datenformat der Inkpane-Daten: Version 5 (Objekte mit Drehung); ältere Kopien bleiben lesbar
+
 ## [0.15.0] – 07.12.2026 – Etappe 14: Seiten drehen und Radierergrößen
 
 ### Hinzugefügt

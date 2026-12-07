@@ -190,7 +190,7 @@ describe('Objekte speichern', () => {
     const obj = createObject('thought', { x: 10.123, y: 20, w: 150, h: 120 }, '#ffdde9');
     const b = line([[5, 5], [10, 10]], 'highlighter');
     const data = serializeInk(1, new Map([[0, [a, obj, b]]]));
-    expect(data.version).toBe(4);
+    expect(data.version).toBe(5);
     expect(data.pages[0]!.objects).toEqual([{ kind: 'thought', x: 10.12, y: 20, w: 150, h: 120, color: '#ffdde9', z: obj.z }]);
     const parsed = parseInk(encodeInk(data))!.get(0)!;
     expect(parsed.map((e) => (isPageObject(e) ? e.kind : e.tool))).toEqual(['pen', 'thought', 'highlighter']);

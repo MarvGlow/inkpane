@@ -25,7 +25,7 @@ export interface PageObject {
   /** Zeichenreihenfolge, gemeinsam mit den Strichen */
   z: number;
   kind: PageObjectKind;
-  /** Linke obere Ecke, Breite und Höhe in PDF-Punkten */
+  /** Linke obere Ecke, Breite und Höhe in PDF-Punkten (umgebendes Rechteck, wie angezeigt) */
   x: number;
   y: number;
   w: number;
@@ -34,6 +34,33 @@ export interface PageObject {
   color: string;
   /** Nur bei Bildern: Kennung der Bilddaten (`ink/images.ts`), die getrennt gespeichert sind */
   image?: string;
+  /**
+   * Drehung im Uhrzeigersinn (seit 0.15.1, „Seite drehen“); fehlt = aufrecht. Gezeichnet wird das
+   * Objekt aufrecht in seinem Rahmen (`objectFrame`) und dann gedreht; `x`, `y`, `w`, `h`
+   * beschreiben das gedrehte Rechteck auf der Seite.
+   */
+  rotation?: ObjectRotation;
+}
+
+export type ObjectRotation = 90 | 180 | 270;
+
+/** Affine Abbildung [a, b, c, d, e, f]: (u, v) → (a·u + c·v + e, b·u + d·v + f) */
+export type ObjectMatrix = [number, number, number, number, number, number];
+
+/**
+ * Aufrechter Rahmen eines gedrehten Objekts: dasselbe Objekt ohne Drehung mit Ursprung (0, 0)
+ * und die Abbildung von dort auf die Seite. `null` bei aufrechten Objekten.
+ */
+export function objectFrame(obj: PageObject): { local: PageObject; matrix: ObjectMatrix } | null {
+  const r = obj.rotation;
+  if (!r) return null;
+  const { x, y, w, h } = obj;
+  const quarter = r === 90 || r === 270;
+  const local: PageObject = { ...obj, x: 0, y: 0, w: quarter ? h : w, h: quarter ? w : h, rotation: undefined };
+  delete local.rotation;
+  const matrix: ObjectMatrix =
+    r === 90 ? [0, 1, -1, 0, x + w, y] : r === 180 ? [-1, 0, 0, -1, x + w, y + h] : [0, -1, 1, 0, x, y + h];
+  return { local, matrix };
 }
 
 /** Alles, was auf einer Seite liegt: Striche und Objekte, in Zeichenreihenfolge */

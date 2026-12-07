@@ -10,7 +10,7 @@
  * (dunkle Seiten: aufhellend) übertragen – so sehen sie aus wie auf der Textmarker-Ebene.
  */
 import { drawStroke } from './draw';
-import { isPageObject, objectGeometry, type InkElement, type PageObject, type PathCmd } from './objects';
+import { isPageObject, objectFrame, objectGeometry, type InkElement, type PageObject, type PathCmd } from './objects';
 import { DARK_PAGE_FILTER, darkInkColor } from './page-theme';
 import { imageStore } from './images';
 import { strokeBounds, type Stroke } from './stroke';
@@ -49,6 +49,16 @@ function toPath2D(path: readonly PathCmd[], scale: number): Path2D {
 
 /** Zeichnet ein Objekt. `dark`: Farben wie auf einer dunkel dargestellten Seite. */
 export function drawObject(ctx: CanvasRenderingContext2D, obj: PageObject, scale: number, dark = false): void {
+  const frame = objectFrame(obj);
+  if (frame) {
+    // Gedreht (Seite gedreht): aufrecht im eigenen Rahmen zeichnen, dann auf die Seite abbilden
+    const [a, b, c, d, e, f] = frame.matrix;
+    ctx.save();
+    ctx.transform(a, b, c, d, e * scale, f * scale);
+    drawObject(ctx, frame.local, scale, dark);
+    ctx.restore();
+    return;
+  }
   if (obj.kind === 'image') {
     drawImageObject(ctx, obj, scale, dark);
     return;

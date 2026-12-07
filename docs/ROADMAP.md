@@ -18,7 +18,7 @@ Stand: 07.12.2026
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
-| 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), Prüfung auf dem Surface steht aus |
+| 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1 |
 | 15 | Lineal und Geodreieck | ⏳ als Nächstes (SPEC 3.13) |
 | 16 | Leeres Dokument | geplant (SPEC 3.13) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
@@ -469,6 +469,21 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Miniatur folgt), „Koordinaten I“ im Querformat eingefügt und nach links ins Hochformat
   gedreht, großer Radierer mit passendem Kreis
 
+## 0.15.1 – Objekte und Bilder drehen mit (Korrektur nach der Prüfung, 07.12.2026)
+
+- Rückmeldung vom Surface: Auf einer karierten Seite mit eingefügten Bildern (Aufgabentext,
+  Zettel) und Schrift darauf stand die Schrift nach dem Drehen auf dem Kopf, die Bilder nicht;
+  Bild und Schrift ließen sich danach kaum trennen. Entscheidung: alles dreht mit
+  (`docs/decisions/005-objekte-drehen.md`)
+- `PageObject.rotation` (90/180/270), `objectFrame` (aufrechter Rahmen + Matrix);
+  `drawObject` transformiert das Canvas, `objectToAnnotation`/`imageToAnnotation` nehmen
+  `toPdf` × Rahmenmatrix. `rotateElements` dreht das Rechteck exakt (kein Verschieben auf die
+  Seite mehr nötig). Datenformat Version 5
+- Tests: Drehung von Objekten (auch viermal bzw. hin und zurück), Rahmen, Bild in der Kopie,
+  Version 5 lesen/schreiben – 228 Tests. Im Browser geprüft: Bild mit Unterstreichung und
+  Aufgabe mit Strich auf 180° und 270° gedreht (alles passt zusammen), gedrehtes Bild mit dem
+  Lasso gewählt und skaliert
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -566,17 +581,24 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung vom Surface (0.8.0)“).
 
-**0.15.0 (Etappe 14) auf dem Surface**
+**0.15.1 auf dem Surface**
 
-- [ ] PDF-Seite nach rechts bzw. links drehen (Seitenmenü über Knopf „Seite“ und über die
-      Miniatur): Striche, Formen, Notizzettel und Bilder an der richtigen Stelle, Objekte aufrecht
+- [ ] Seite mit eingefügten Bildern, Notizzettel/Aufgabe und Schrift darauf nach rechts bzw.
+      links drehen (auch zweimal): alles dreht zusammen, Schrift passt zu den Bildern
+- [ ] Gedrehtes Bild bzw. Objekt mit dem Lasso antippen, verschieben, skalieren, umfärben
+- [ ] Kopie speichern, in Inkpane und Edge/Acrobat öffnen: Bilder und Objekte gedreht an
+      derselben Stelle; Bild und Schrift lassen sich in Inkpane wieder getrennt wählen
+
+**0.15.0 (Etappe 14) auf dem Surface** – geprüft 07.12.2026
+
+- [x] Seite drehen: Bilder blieben aufrecht, die Schrift darauf drehte mit – passte nicht
+      zusammen → 0.15.1 (alles dreht mit)
 - [ ] Rückgängig/Wiederholen; Präsentationsfenster (auch eingefroren) und Miniaturen folgen
 - [ ] Leere Seite (z. B. „Koordinaten I“, Lineatur) drehen: Querformat mit neu gezeichnetem Muster
 - [ ] Kopie speichern, in Inkpane und Edge/Acrobat öffnen: Seite gedreht, Zeichnungen an
       derselben Stelle; auch bei einem PDF, das schon gedrehte Seiten enthält
 - [ ] Inkpane mit gedrehter Seite schließen ohne Speichern, neu öffnen: Drehung wiederhergestellt
-- [ ] Radierer klein/mittel/groß: Größe passt mit Spitze, Radierer-Ende und Seitentaste, wird
-      nach Neustart gemerkt
+- [x] Radierer klein/mittel/groß: Größen sind sehr gut (07.12.2026)
 
 **0.14.0 (Etappe 13) auf dem Surface** – geprüft 07.12.2026, alles wie geplant
 
@@ -611,8 +633,10 @@ Stand 01.12.2026 nach der Prüfrunde mit 0.8.0 (Erledigtes siehe „Rückmeldung
       schränkt das Zeichnen nicht ein
 - [x] Präsentationsfenster zeigt das Bild (auch eingefroren und nach Neuladen des Fensters) – 07.12.2026
 - [x] Speichern, schließen, wieder öffnen: Bild bleibt bearbeitbar und transformierbar
-- [ ] Kopie in Edge/Acrobat (Bild sichtbar), Dateigröße nach mehrmaligem Speichern
-- [ ] Inkpane mit eingefügtem Bild schließen ohne Speichern, neu öffnen: Bild wiederhergestellt
+- [x] Dateigröße nach mehrmaligem Speichern: wächst nicht merklich (2,63 → 2,62 MB, 07.12.2026)
+- [ ] Kopie in Edge/Acrobat: Bild sichtbar
+- ~~Inkpane mit eingefügtem Bild schließen ohne Speichern, neu öffnen~~ entfällt (07.12.2026):
+  Das Bild ist dann noch im Speicher bzw. es gilt der zuletzt gespeicherte Stand
 
 **0.12.0 (Etappe 11) auf dem Surface** – geprüft 03.12.2026
 

@@ -1,5 +1,5 @@
 import { createStroke, newElementId, DEFAULT_SPREAD, isClosedShape, POINT_STRIDE, SHAPE_KINDS, type ShapeInfo, type ShapeKind, type Stroke } from '../ink/stroke';
-import { createImageObject, createObject, isImageObject, isPageObject, OBJECT_KINDS, type InkElement, type ObjectKind, type PageObject, type PageObjectKind } from '../ink/objects';
+import { createImageObject, createObject, isImageObject, isPageObject, OBJECT_KINDS, type InkElement, type ObjectKind, type ObjectRotation, type PageObject, type PageObjectKind } from '../ink/objects';
 import { base64ToBytes, IMAGE_ID_PATTERN, IMAGE_TYPES, type ImageType } from '../ink/images';
 
 /**
@@ -12,7 +12,9 @@ import { base64ToBytes, IMAGE_ID_PATTERN, IMAGE_TYPES, type ImageType } from '..
  * Sprechblase …), die sich mit den Strichen die Zeichenreihenfolge `z` teilt. Version 4
  * (Etappe 12): Objekte der Art `image` verweisen über `image` auf ein Bild; die Bilddaten stehen
  * einmal je Bild in der Liste `images` (Base64) – im Zwischenspeicher fehlt sie, dort liegen die
- * Bilder als eigene Daten. Gelesen werden die Versionen 1 bis 4; geschrieben wird immer Version 4.
+ * Bilder als eigene Daten. Version 5 (0.15.1, „Seite drehen“): Objekte und Bilder können gedreht
+ * sein (`rotation` 90, 180, 270; `x`, `y`, `w`, `h` = gedrehtes Rechteck). Gelesen werden die
+ * Versionen 1 bis 5; geschrieben wird immer Version 5.
  */
 export interface InkData {
   format: 'inkpane-ink';
@@ -61,6 +63,8 @@ export interface InkDataObject {
   color?: string;
   /** Nur bei Bildern: Kennung der Bilddaten */
   image?: string;
+  /** Drehung im Uhrzeigersinn (ab Version 5; fehlt = aufrecht) */
+  rotation?: ObjectRotation;
   z: number;
 }
 
@@ -76,7 +80,7 @@ export interface InkDataStroke {
 }
 
 /** Version des Datenformats, die geschrieben wird */
-export const INK_DATA_VERSION = 4;
+export const INK_DATA_VERSION = 5;
 
 /** Name des eingebetteten Anhangs in der Kopie */
 export const INK_ATTACHMENT_NAME = 'inkpane-strokes.json';
@@ -97,7 +101,7 @@ export function serializeInk(pageCount: number, pages: ReadonlyMap<number, reado
     out.push({
       page,
       ...(objects.length > 0
-        ? { objects: objects.map((o): InkDataObject => ({ kind: o.kind, x: round(o.x), y: round(o.y), w: round(o.w), h: round(o.h), ...(isImageObject(o) ? { image: o.image } : { color: o.color }), z: o.z })) }
+        ? { objects: objects.map((o): InkDataObject => ({ kind: o.kind, x: round(o.x), y: round(o.y), w: round(o.w), h: round(o.h), ...(isImageObject(o) ? { image: o.image } : { color: o.color }), ...(o.rotation ? { rotation: o.rotation } : {}), z: o.z })) }
         : {}),
       strokes: strokes.map((s) => ({
         tool: s.tool,
@@ -141,7 +145,7 @@ export function readInk(input: string | Uint8Array | InkData): { pages: Map<numb
   } catch {
     return null;
   }
-  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || ![1, 2, 3, 4].includes(raw.version as number) || !Array.isArray(raw.pages)) return null;
+  if (!isRecord(raw) || raw.format !== 'inkpane-ink' || ![1, 2, 3, 4, 5].includes(raw.version as number) || !Array.isArray(raw.pages)) return null;
 
   const pages = new Map<number, InkElement[]>();
   for (const entry of raw.pages) {
@@ -207,13 +211,17 @@ function parseObject(value: unknown): { stroke: PageObject; z: number } | null {
   if (![x, y, w, h].every(isFiniteNumber)) return null;
   if ((w as number) <= 0 || (h as number) <= 0 || (w as number) > 20000 || (h as number) > 20000) return null;
   const rect = { x: x as number, y: y as number, w: w as number, h: h as number };
+  let object: PageObject;
   if (value.kind === 'image') {
     if (typeof value.image !== 'string' || !IMAGE_ID_PATTERN.test(value.image)) return null;
-    return { stroke: createImageObject(value.image, rect), z: isFiniteNumber(z) ? z : 0 };
+    object = createImageObject(value.image, rect);
+  } else {
+    if (!OBJECT_KINDS.includes(value.kind as ObjectKind)) return null;
+    if (typeof color !== 'string' || !COLOR.test(color)) return null;
+    object = createObject(value.kind as ObjectKind, rect, color.toLowerCase());
   }
-  if (!OBJECT_KINDS.includes(value.kind as ObjectKind)) return null;
-  if (typeof color !== 'string' || !COLOR.test(color)) return null;
-  const object = createObject(value.kind as ObjectKind, rect, color.toLowerCase());
+  const rotation = value.rotation;
+  if (rotation === 90 || rotation === 180 || rotation === 270) object.rotation = rotation;
   return { stroke: object, z: isFiniteNumber(z) ? z : 0 };
 }
 

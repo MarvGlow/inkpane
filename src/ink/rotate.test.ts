@@ -3,7 +3,9 @@ import { PDFDocument } from 'pdf-lib';
 import { rotateElements, rotatePoint } from './rotate';
 import { InkDocument } from './ink-document';
 import { createStroke, type Stroke } from './stroke';
-import { createObject, type PageObject } from './objects';
+import { createImageObject, createObject, objectFrame, type InkElement, type PageObject } from './objects';
+import { imageToAnnotation, type Matrix } from '../save/appearance';
+import { encodeInk, readInk, serializeInk } from '../save/ink-data';
 import { isIdentityPlan, parsePageSource, rotateSource, sourceKey, viewRotation, type PageSource } from '../pdf/page-source';
 import { sourceSize } from '../pdf/pages';
 import { applyPagePlan } from '../save/pdf-writer';
@@ -27,29 +29,59 @@ describe('Seite drehen: Umrechnung', () => {
     expect(rotatePoint(p.x, p.y, { width: 842, height: 595 }, -1)).toEqual({ x: 100, y: 200 });
   });
 
-  it('dreht Striche mit, Objekte bleiben aufrecht (nur die Mitte dreht sich)', () => {
+  it('dreht Striche, Objekte und Bilder mit (wie ein gedrehtes Blatt)', () => {
     const s = stroke([10, 20, 0.5, 30, 40, 0.7]);
-    const note = createObject('note', { x: 100, y: 100, w: 170, h: 170 });
-    const [rs, rn] = rotateElements([s, note], A4, 1) as [Stroke, PageObject];
+    const task = createObject('task', { x: 100, y: 50, w: 320, h: 190 });
+    const [rs, rt] = rotateElements([s, task], A4, 1) as [Stroke, PageObject];
     expect(rs.id).toBe(s.id);
     expect(rs.points).toEqual([822, 10, 0.5, 802, 30, 0.7]);
     // Original bleibt unverändert (Rückgängig)
     expect(s.points).toEqual([10, 20, 0.5, 30, 40, 0.7]);
-    expect(rn.w).toBe(170);
-    expect(rn.h).toBe(170);
-    // Mitte (185, 185) → (842 − 185, 185)
-    expect(rn.x + rn.w / 2).toBe(657);
-    expect(rn.y + rn.h / 2).toBe(185);
+    expect(task.rotation).toBeUndefined();
+    // Gedrehtes Rechteck: Ecken (100, 50) und (420, 240) → (792, 100) und (602, 420)
+    expect(rt).toMatchObject({ id: task.id, x: 602, y: 100, w: 190, h: 320, rotation: 90 });
   });
 
-  it('schiebt ein Objekt, das über den Rand ragen würde, auf die Seite', () => {
-    const wide = createObject('task', { x: 0, y: 700, w: 595, h: 100 });
-    const [r] = rotateElements([wide], A4, 1) as [PageObject];
-    // Querformat 842 × 595: Breite 595 passt, Lage innerhalb der Seite
-    expect(r.x).toBeGreaterThanOrEqual(0);
-    expect(r.x + r.w).toBeLessThanOrEqual(842);
-    expect(r.y).toBeGreaterThanOrEqual(0);
-    expect(r.y + r.h).toBeLessThanOrEqual(595);
+  it('viermal nach rechts bzw. hin und zurück ergibt das Ausgangsobjekt', () => {
+    const note = createObject('note', { x: 30, y: 60, w: 170, h: 120 });
+    let items: InkElement[] = [note];
+    let size = A4;
+    for (let i = 0; i < 4; i++) {
+      items = rotateElements(items, size, 1);
+      size = { width: size.height, height: size.width };
+    }
+    expect(items[0]).toEqual(note);
+    const [left] = rotateElements([note], A4, -1) as [PageObject];
+    expect(left.rotation).toBe(270);
+    const [back] = rotateElements([left], { width: 842, height: 595 }, 1) as [PageObject];
+    expect(back).toEqual(note);
+  });
+
+  it('Rahmen gedrehter Objekte: aufrecht gezeichnet, Ecke oben links an der richtigen Stelle', () => {
+    const image = { ...createImageObject('a'.repeat(32), { x: 100, y: 50, w: 200, h: 100 }), rotation: 90 as const };
+    const [r] = rotateElements([createImageObject('a'.repeat(32), { x: 100, y: 50, w: 200, h: 100 })], A4, 1) as [PageObject];
+    const frame = objectFrame(r)!;
+    expect(frame.local).toMatchObject({ x: 0, y: 0, w: 200, h: 100 });
+    expect(frame.local.rotation).toBeUndefined();
+    // Bildecke oben links (0, 0) liegt dort, wohin die Seite (100, 50) gedreht hat
+    const [a, b, c, d, e, f] = frame.matrix;
+    const corner = { x: a * 0 + c * 0 + e, y: b * 0 + d * 0 + f };
+    expect(corner).toEqual(rotatePoint(100, 50, A4, 1));
+    expect(objectFrame(image)).not.toBeNull();
+    expect(objectFrame(createObject('note', { x: 0, y: 0, w: 10, h: 10 }))).toBeNull();
+  });
+
+  it('Kopie: gedrehtes Bild bildet das Einheitsquadrat gedreht ab, Drehung bleibt in den Inkpane-Daten', () => {
+    const upright = createImageObject('b'.repeat(32), { x: 100, y: 50, w: 200, h: 100 });
+    const [r] = rotateElements([upright], A4, 1) as [PageObject];
+    const toPdf: Matrix = [1, 0, 0, -1, 0, 595];
+    const data = imageToAnnotation(r, toPdf);
+    const cm = data.content.split('\n')[1]!.split(' ').slice(0, 6).map(Number);
+    // Bild-Oberkante (v = 1) entlang der Seiten-y-Achse: um 90° gedreht
+    expect(cm[0]).toBeCloseTo(0);
+    expect(Math.abs(cm[1]!)).toBeCloseTo(200);
+    const parsed = readInk(encodeInk(serializeInk(1, new Map([[0, [r]]]))))!;
+    expect(parsed.pages.get(0)![0]).toMatchObject({ x: r.x, y: r.y, w: 100, h: 200, rotation: 90 });
   });
 });
 
