@@ -14,6 +14,8 @@ import { InkDocument, type PageClip } from '../ink/ink-document';
 import { InkOverlay } from '../ink/ink-overlay';
 import { PenInput } from '../ink/pen-input';
 import { ToolState } from '../ink/tool-state';
+import { RulerState } from '../ink/ruler-state';
+import { RulerOverlay } from '../ink/ruler-overlay';
 import { Presenter } from '../present/presenter';
 import { PresentControls } from './present-controls';
 import { DocumentPersistence } from '../save/persistence';
@@ -51,6 +53,8 @@ interface OpenTab {
   pages: PageSet;
   overlay: InkOverlay;
   pen: PenInput;
+  /** Lineal bzw. Geodreieck dieses Tabs */
+  ruler: RulerOverlay;
   persistence: DocumentPersistence;
   /** Kopierte Seiten („Seite kopieren“) – gelten nur in diesem Dokument */
   clip: PageClip | null;
@@ -62,6 +66,8 @@ export class Workspace {
   private readonly tabBar: TabBar;
   private readonly controls: ViewControls;
   private readonly tools = new ToolState();
+  /** Lineal bzw. Geodreieck: ein/aus und welches – für alle Tabs gemeinsam */
+  private readonly ruler = new RulerState();
   private readonly inkControls: InkControls;
   private readonly presenter: Presenter;
   private readonly recoveryList: RecoveryList;
@@ -105,7 +111,8 @@ export class Workspace {
       undo: () => this.tabs.active?.ink.undo(),
       redo: () => this.tabs.active?.ink.redo(),
       pasteImage: () => void this.pasteFromClipboard(),
-    });
+    }, this.ruler);
+    this.ruler.onChange(() => this.sendRuler());
     shell.inkbarHost.append(this.inkControls.element);
 
     this.pageMenu = new PageMenu(
@@ -255,10 +262,14 @@ export class Workspace {
     ink.onStructureChanged(({ focus }) => {
       overlay.reset();
       viewer.pagesChanged(focus);
+      ruler.refresh();
       thumbs.pagesChanged();
       if (this.tabs.active === tab) thumbs.setCurrent(viewer.state.page, true);
     });
-    viewer.onPagesShown((first, last) => overlay.sync(first, last));
+    viewer.onPagesShown((first, last) => {
+      overlay.sync(first, last);
+      ruler.refresh();
+    });
     const pen = new PenInput(viewer, overlay, ink, this.tools, this.app, {
       move: (page, points) => {
         if (this.tabs.active !== tab) return;
@@ -272,10 +283,17 @@ export class Workspace {
         if (this.laserPage >= 0) this.presenter.laser(this.laserPage, null, this.app.settings.laserColor);
       },
     });
+    // Lineal bzw. Geodreieck: Stift und Textmarker zeichnen an seinen Kanten entlang
+    const ruler = new RulerOverlay(viewer, this.ruler);
+    pen.setGuides(ruler);
+    viewer.onChange(() => ruler.refresh());
+    ruler.onChange(() => {
+      if (this.tabs.active === tab) this.sendRuler();
+    });
     // Laserspur wandert beim Scrollen mit
     viewer.element.addEventListener('scroll', () => this.laser.refresh(), { passive: true });
     const persistence = new DocumentPersistence(doc, ink, (message, kind, action) => showToast(message, kind, 6000, action));
-    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, pages, overlay, pen, persistence, clip: null };
+    const tab: OpenTab = { id: doc.id, doc, scheduler, viewer, thumbs, ink, pages, overlay, pen, ruler, persistence, clip: null };
     let wasDirty = false;
     ink.onStateChanged((state) => {
       if (this.tabs.active === tab) this.inkControls.updateInk(state);
@@ -343,6 +361,7 @@ export class Workspace {
     if (!tab) return false;
     if (wasActive) this.laser.clear();
     tab.pen.destroy();
+    tab.ruler.destroy();
     tab.overlay.destroy();
     tab.viewer.destroy();
     tab.thumbs.destroy();
@@ -644,8 +663,21 @@ export class Workspace {
       tab.thumbs.setActive(true);
       tab.thumbs.setCurrent(tab.viewer.state.page);
       tab.viewer.focus();
+      tab.ruler.refresh();
     }
     this.refresh();
+    this.sendRuler();
+  }
+
+  /** Lineal bzw. Geodreieck des aktiven Tabs ans Präsentationsfenster (wenn es dort erscheinen soll) */
+  private sendRuler(): void {
+    const tab = this.tabs.active;
+    const placed = tab?.ruler.current;
+    if (!tab || !placed || !this.ruler.settings.present) {
+      this.presenter.ruler(null);
+      return;
+    }
+    this.presenter.ruler({ docId: tab.doc.id, pageId: tab.ink.pageId(placed.page), pose: placed.pose });
   }
 
   private withTab(action: (tab: OpenTab) => void): void {

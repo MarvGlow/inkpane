@@ -19,8 +19,8 @@ Stand: 07.12.2026
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
 | 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026) |
-| 15 | Lineal und Geodreieck | ⏳ als Nächstes (SPEC 3.13) |
-| 16 | Leeres Dokument | geplant (SPEC 3.13) |
+| 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), Prüfung auf dem Surface steht aus |
+| 16 | Leeres Dokument | ⏳ als Nächstes (SPEC 3.13) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
 
@@ -484,6 +484,43 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Aufgabe mit Strich auf 180° und 270° gedreht (alles passt zusammen), gedrehtes Bild mit dem
   Lasso gewählt und skaliert
 
+## Etappe 15 – Lineal und Geodreieck (abgeschlossen, 0.16.0)
+
+- **Geometrie** (`ink/ruler.ts`, ohne DOM, getestet): Lage `RulerPose` (Art, Drehpunkt in
+  PDF-Punkten der Seite, Winkel im Uhrzeigersinn). Lineal 17 × 3,5 cm, Drehpunkt in der Mitte;
+  Geodreieck mit 16 cm langer Kante und 8 cm Höhe, Drehpunkt im Nullpunkt der Skalen.
+  `guideEdgeAt` sucht die Kante zum Aufsetzpunkt (auf dem Hilfsmittel: nächste Kante; außen:
+  höchstens `EDGE_SNAP_PX` = 22 CSS-Pixel entfernt und nicht neben ihrem Ende),
+  `projectToEdge` legt Punkte auf die Kante (um die halbe Strichbreite nach außen, nicht über
+  die Enden hinaus), `movedPose` verschiebt (ein Finger) bzw. dreht um die Fingermitte (zwei
+  Finger, `snapAngle` rastet bis 2,5° vor 0°, 45°, 90° … ein)
+- **Grafik** (`ink/ruler-graphic.ts`): ein SVG mit `viewBox` in PDF-Punkten, gesetzt per CSS
+  (`translate`/`rotate`) – scharf bei jedem Zoom; Striche mit `non-scaling-stroke`, unter
+  3,5 px/mm ohne Millimeter- und 1°-Striche, unter 1,4 px/mm ohne Zahlen. Dieselbe Grafik im
+  Präsentationsfenster
+- **Bedienansicht** (`ink/ruler-overlay.ts`, je Tab): Die Grafik hängt im Platzhalter ihrer Seite
+  (scrollt und zoomt so mit, auch während der Zoom-Geste), `z-index` 2 über Seite und
+  Nachbarseiten. Nur die Fläche nimmt Zeiger an: Finger und Maus bewegen (Pointer Capture,
+  `touch-action: none`), der Stift geht durch zu `PenInput`. Ein zweiter Finger neben dem
+  Hilfsmittel wird in der Capture-Phase abgefangen (auch `touchstart`, damit die
+  Zwei-Finger-Zoom-Geste der Seitenansicht nicht anspringt). Eingeblendet kommt es mittig in
+  den sichtbaren Teil der aktuellen Seite (an der alten Stelle, wenn es dieselbe Seite ist)
+- **Zeichnen:** `PenInput.setGuides`; beim Aufsetzen von Stift bzw. Textmarker fragt
+  `startPageGesture` nach einer Kante und legt danach jeden Punkt mit `projectToEdge` darauf;
+  keine Formerkennung für diesen Strich. Formen, Lasso, Radierer und Objekte unverändert
+- **Zustand** (`ink/ruler-state.ts`): ein/aus (für alle Tabs, nicht gemerkt), Art und
+  „im Präsentationsfenster“ (gemerkt unter `inkpane.ruler`). Knopf in der Zeichenleiste:
+  Antippen ein/aus, langes Drücken bzw. Rechtsklick öffnet die Auswahl
+- **Präsentationsfenster:** Nachricht `ruler` (Dokument, Seiten-ID, Lage oder `null`),
+  höchstens einmal pro Frame; eingefroren wird nichts übertragen. Gezeigt wird es nur, wenn es
+  auf der gezeigten Seite liegt
+- Tests: Umrechnung, Treffer auf Lineal/Geodreieck, Kantensuche (auch gedreht und schräge
+  Kanten), Projektion, Einrasten, Verschieben/Drehen um die Fingermitte, Wechsel der Art,
+  Einstellungen – 244 Tests. Im Browser (Vorschau-Build) geprüft: Strich mit Zittern nahe der
+  Kante wird gerade an der Kante, weiter weg bleibt er frei; Drehen mit zwei (simulierten)
+  Fingern, der zweite neben dem Lineal (Gradanzeige, rastet bei 45° ein); Geodreieck über das
+  Menü; Präsentationsfenster zeigt und entfernt es
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -505,7 +542,8 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
      bleibt
 7. ~~**Etappe 14 – Seiten drehen und Radierergrößen**~~ erledigt (0.15.0), Prüfung auf dem
    Surface steht aus (siehe „Noch zu prüfen“)
-8. **Etappe 15 – Lineal und Geodreieck** (SPEC 3.13)
+8. ~~**Etappe 15 – Lineal und Geodreieck**~~ erledigt (0.16.0), Prüfung auf dem Surface steht
+   aus (siehe „Noch zu prüfen“)
 9. **Etappe 16 – Leeres Dokument** (Tafelbild ohne PDF, SPEC 3.13)
 10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
     kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13)
@@ -530,6 +568,12 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   eine andere Seite); Finger verschieben die Auswahl nur mit „Mit Finger zeichnen“; kein Drehen,
   kein Kopieren/Einfügen der Auswahl zwischen Seiten (Strg+V fügt nur Bilder aus der
   Zwischenablage ein)
+
+- Lineal/Geodreieck: liegt auf einer Seite (über den Rand ragen geht, ein Strich bleibt aber auf
+  der Seite, auf der er beginnt); Drehen nur mit zwei Fingern (nicht mit Maus oder Stift); beim
+  Umblättern wandert es nicht mit – aus- und wieder eingeblendet kommt es auf die aktuelle
+  Seite. Formen (Werkzeug „Form“) richten sich nicht am Lineal aus. Das Vorschaubild der
+  Präsentation zeigt es nicht
 
 - Bilder: Nur aus der Zwischenablage (kein Ziehen einer Bilddatei ins Fenster, kein
   Dateidialog). Kein Drehen und kein Zuschneiden; skaliert wird nur gleichmäßig. In der Kopie
@@ -581,6 +625,16 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Nur noch offene Punkte (Stand 07.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
 Etappen und in der Git-Historie dieser Datei.
+
+**0.16.0 (Etappe 15) auf dem Surface**
+
+- [ ] Lineal mit einem Finger verschieben, mit zwei Fingern drehen (Gradanzeige, Einrasten bei
+      0°/45°/90°); zweiter Finger neben dem Lineal; die Seite zoomt dabei nicht
+- [ ] Mit dem Stift an der Kante entlang: gerader Strich genau an der Kante, auch mit dem
+      Textmarker; weiter weg frei. Fangbereich (22 px) angenehm?
+- [ ] Handballen auf dem Lineal beim Schreiben: Lineal bleibt liegen
+- [ ] Geodreieck: Skalen lesbar, Größe passend; Lineal bzw. Geodreieck im Präsentationsfenster
+      (umschaltbar, Standard aus)
 
 **0.15.0 (Etappe 14) auf dem Surface**
 

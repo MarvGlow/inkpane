@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 11 (Standardobjekte) · 02.12.2026
+Stand: Etappe 15 (Lineal und Geodreieck) · 07.12.2026
 
 ## Überblick
 
@@ -26,6 +26,7 @@ index.html ──► src/main.ts
                  │    ├─ app/theme.ts       Design (Wie Windows / Hell / Dunkel), Farbe der Titelleiste
                  │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
+                 │    ├─ ink/ruler-state.ts RulerState: Lineal/Geodreieck ein/aus, Art, im Präsentationsfenster
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
                  │    ├─ tabs/tab-bar.ts    Tab-Leiste
                  │    └─ je Tab:
@@ -39,6 +40,7 @@ index.html ──► src/main.ts
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
                  │         ├─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
                  │         │    └─ ink/lasso.ts      LassoSelection: Auswahl-Rahmen, Verschieben/Skalieren (Geometrie: ink/selection.ts)
+                 │         ├─ ink/ruler-overlay.ts   RulerOverlay: Lineal/Geodreieck über der Seite, Finger-Gesten (ink/ruler.ts, ink/ruler-graphic.ts)
                  │         ├─ ink/objects.ts         Standardobjekte: Modell, Platzierung, Geometrie (Bildschirm und PDF)
                  │         ├─ ink/compose.ts         Zeichnen mit Objekten: Ebenen aufteilen, Reihenfolge, Textmarker über Objekten
                  │         ├─ ink/images.ts          Eingefügte Bilder: Bilddaten je Fenster (ImageStore), Aufbereiten, Zwischenablage
@@ -416,6 +418,34 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
 - Testschalter: `?lowlatency=0` in der Adresse schaltet `desynchronized` an der Live-Ebene ab.
 - Geht ein `pointerup` verloren, wird der Strich beim nächsten Aufsetzen abgeschlossen.
 
+### Lineal und Geodreieck (Etappe 15, `ink/ruler*.ts`)
+
+- **Geometrie** (`ruler.ts`): Lage `RulerPose` = Art, Drehpunkt in PDF-Punkten der Seite,
+  Winkel (Bogenmaß, im Uhrzeigersinn wie CSS). Umriss im eigenen Koordinatensystem im
+  Uhrzeigersinn, damit `(d.y, −d.x)` die äußere Normale ist. `guideEdgeAt` (Kante zum
+  Aufsetzpunkt), `projectToEdge` (Punkt auf die Kante, um die halbe Strichbreite nach außen),
+  `movedPose` (ein Finger verschiebt, zwei Finger drehen um ihre Mitte, `snapAngle`)
+- **Grafik** (`ruler-graphic.ts`): SVG mit `viewBox` in PDF-Punkten; `place(pose, cssPerPt)`
+  setzt Größe und `transform` (scharf bei jedem Zoom). Feine Striche bzw. Zahlen fallen bei
+  kleinem Zoom weg (Klassen `ruler-coarse`, `ruler-tiny`). Bedienansicht und
+  Präsentationsfenster nutzen dieselbe Klasse
+- **Bedienansicht** (`ruler-overlay.ts`, `RulerOverlay` je Tab): Die Grafik ist ein Kind des
+  Seiten-Platzhalters (mit `z-index: 2` über den Nachbarseiten, unter Laser und Radierkreis) und
+  folgt so Scrollen und Zoom-Geste ohne eigene Rechnung; `refresh` nach Layout, Zoom und
+  geänderter Seitenfolge. Nur `.ruler-body` nimmt Zeiger an: Finger und Maus bewegen es
+  (`stopPropagation`, Pointer Capture), der **Stift** geht durch zu `PenInput`. Ein zweiter Finger
+  neben dem Hilfsmittel wird auf der Seitenansicht in der Capture-Phase abgefangen, ebenso
+  `touchstart` (sonst startete die Zwei-Finger-Zoom-Geste). Finger, die bei aktivem Stift
+  aufsetzen (`.pen-near`), bewegen nichts
+- **Zeichnen an der Kante:** `PenInput.setGuides(RulerOverlay)`. Beim Aufsetzen von Stift bzw.
+  Textmarker wird die Kante bestimmt (Fangbereich `EDGE_SNAP_PX` in CSS-Pixeln) und für den
+  ganzen Strich festgehalten; jeder Punkt aus `getCoalescedEvents` wird projiziert, sonst
+  läuft alles wie bei einem freien Strich (Live-Ebene, Druck). Keine Formerkennung dafür
+- **Zustand** (`ruler-state.ts`, `RulerState`): sichtbar (gemeinsam für alle Tabs, nicht
+  gemerkt), Art und „im Präsentationsfenster“ (`localStorage` `inkpane.ruler`). Die Lage gehört
+  zum Tab. `Workspace.sendRuler` meldet sie dem `Presenter` (höchstens einmal pro Frame,
+  eingefroren nicht; bei `hello` und „Freigeben“ erneut)
+
 ### Werkzeugzustand
 
 `ToolState` (Werkzeug, Farben, je drei Schnellwahl-Stärken pro Werkzeug aus festen Listen,
@@ -543,6 +573,7 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 | → Präsentation | `ink` | alle Striche der gezeigten Seite |
 | → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
 | → Präsentation | `laser` | Laserpointer: neue Punkte in PDF-Punkten der Seite oder `null`, Farbe |
+| → Präsentation | `ruler` | Lineal bzw. Geodreieck: Dokument, Seiten-ID, Lage (`RulerPose`) oder `null` (nur wenn „im Präsentationsfenster“ an ist) |
 | → Präsentation | `settings`, `forget`, `close` | Einpassen/Randfarbe/Seitendarstellung, Tab geschlossen, Präsentation beenden |
 | → Präsentation | `blank` | Schwarz-/Weißbild (`none` \| `black` \| `white`) |
 | → Präsentation | `preview` | Vorschaubild ein/aus |

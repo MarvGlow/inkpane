@@ -9,6 +9,7 @@ import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './str
 import type { AppSettingsStore } from '../app/app-settings';
 import { LassoSelection } from './lasso';
 import { coveredByObject, createObject, isPageObject, placeObjectRect, type InkElement, type ObjectKind } from './objects';
+import { EDGE_SNAP_PX, projectToEdge, type GuideEdge } from './ruler';
 
 /** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
 export interface LaserSink {
@@ -51,6 +52,11 @@ const MIN_SHAPE_PX = 4;
 const BUTTON_BARREL = 2;
 const BUTTON_ERASER = 32;
 
+/** Lineal bzw. Geodreieck: Kante, an der ein Strich ab `p` entlanglaufen soll (oder `null`) */
+export interface GuideProvider {
+  guideAt(page: number, p: { x: number; y: number }, maxDistance: number): GuideEdge | null;
+}
+
 /** Die Seitenansicht, auf der gezeichnet wird. */
 export interface DrawingSurface extends PageHost {
   readonly element: HTMLElement;
@@ -82,6 +88,8 @@ interface DrawGesture extends PageGesture {
   holdTimer: number;
   /** Der Strich wurde zur Form; weitere Bewegungen ändern ihn nicht mehr */
   shaped: boolean;
+  /** Am Lineal bzw. Geodreieck: Kante und Abstand der Strichmitte von ihr (PDF-Punkte) */
+  guide: { edge: GuideEdge; offset: number } | null;
 }
 
 /** Werkzeug „Form“: Form von `from` bis zur aktuellen Stelle aufziehen */
@@ -165,6 +173,8 @@ export class PenInput {
   readonly selection: LassoSelection;
   /** Zuletzt gewähltes Schreibwerkzeug (nach dem Einfügen eines Objekts wieder aktiv) */
   private lastDrawTool: 'pen' | 'highlighter' = 'pen';
+  /** Lineal bzw. Geodreieck dieser Seitenansicht */
+  private guides: GuideProvider | null = null;
 
   constructor(
     private readonly surface: DrawingSurface,
@@ -199,6 +209,11 @@ export class PenInput {
       unsubscribe();
       unsubscribeApp();
     });
+  }
+
+  /** Lineal bzw. Geodreieck, an dessen Kanten Stift und Textmarker entlangzeichnen */
+  setGuides(guides: GuideProvider | null): void {
+    this.guides = guides;
   }
 
   destroy(): void {
@@ -414,7 +429,11 @@ export class PenInput {
     } else {
       const strokeTool = settings.tool === 'highlighter' ? 'highlighter' : 'pen';
       const style = strokeStyle(settings, strokeTool);
-      this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0, hold: null, holdTimer: 0, shaped: false };
+      // Am Lineal: Strich genau an der Kante (seine Mitte um die halbe Breite nach außen)
+      const at = { x: (event.clientX - base.left) * base.ptPerCss, y: (event.clientY - base.top) * base.ptPerCss };
+      const edge = this.guides?.guideAt(page, at, EDGE_SNAP_PX * base.ptPerCss) ?? null;
+      const guide = edge ? { edge, offset: style.width / 2 } : null;
+      this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0, hold: null, holdTimer: 0, shaped: false, guide };
       if (touchActionBefore !== null) this.probe?.probe.down(event, touchActionBefore);
     }
     this.updateEraserCursor(event);
@@ -677,7 +696,10 @@ export class PenInput {
     const minDistance = MIN_POINT_DISTANCE_PX * g.ptPerCss;
     for (const e of events) {
       const pressure = e.pointerType === 'pen' ? e.pressure : 0.5;
-      appendPoint(g.stroke, (e.clientX - g.left) * g.ptPerCss, (e.clientY - g.top) * g.ptPerCss, pressure, minDistance);
+      let x = (e.clientX - g.left) * g.ptPerCss;
+      let y = (e.clientY - g.top) * g.ptPerCss;
+      if (g.guide) ({ x, y } = projectToEdge(g.guide.edge, { x, y }, g.guide.offset));
+      appendPoint(g.stroke, x, y, pressure, minDistance);
     }
     const count = pointCount(g.stroke);
     if (count > g.drawn) {
@@ -685,7 +707,8 @@ export class PenInput {
       g.drawn = count;
     }
     const last = events[events.length - 1];
-    if (last && this.app.settings.shapeRecognition) {
+    // Am Lineal ist der Strich ohnehin gerade: keine Formerkennung
+    if (last && this.app.settings.shapeRecognition && !g.guide) {
       this.trackHold(g, (last.clientX - g.left) * g.ptPerCss, (last.clientY - g.top) * g.ptPerCss);
     }
   }

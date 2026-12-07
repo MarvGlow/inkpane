@@ -3,6 +3,29 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.16.0] – 07.12.2026 – Etappe 15: Lineal und Geodreieck
+
+### Hinzugefügt
+
+- **Lineal und Geodreieck:** Knopf „Lineal“ in der Zeichenleiste (rechts, vor Rückgängig)
+  blendet das Hilfsmittel über der aktuellen Seite ein und aus. Langes Drücken bzw. Rechtsklick
+  auf den Knopf wählt **Lineal oder Geodreieck** und ob es **im Präsentationsfenster** erscheint
+  (Standard: nicht zeigen); beides wird gemerkt
+- **Bedienen mit den Fingern:** ein Finger verschiebt, zwei Finger drehen (der zweite darf auch
+  neben dem Hilfsmittel liegen). Beim Drehen zeigt eine Gradanzeige den Winkel; bei 0°, 45°,
+  90° … rastet es leicht ein. Mit der Maus lässt es sich verschieben. Liegt der Handballen beim
+  Schreiben darauf, bewegt es sich nicht
+- **An der Kante zeichnen:** Stift bzw. Textmarker, die auf dem Hilfsmittel oder bis ca. 22 px
+  neben einer Kante aufsetzen, zeichnen genau an der Kante entlang (gerader Strich, liegt außen
+  an der Kante an, nicht über ihre Enden hinaus); weiter weg zeichnen sie frei. Beim Lineal die
+  beiden langen Kanten, beim Geodreieck alle drei
+- **Aussehen:** von Inkpane als Vektorgrafik gezeichnet, halbtransparent; Skala in echten
+  Zentimetern der Seite (wie die Vorlagen). Lineal 17 cm mit Skala 0–16 cm; Geodreieck mit
+  16 cm langer Kante, Skala 7–0–7 cm und Winkelskala 0°–180° in beide Richtungen. Bei kleinem
+  Zoom entfallen Millimeter- und 1°-Striche
+- Lineal und Geodreieck sind Hilfsmittel: nicht gespeichert, nicht in den Miniaturen; nach dem
+  Start ausgeblendet
+
 ## [0.15.1] – 07.12.2026 – Korrekturen nach der Prüfung von Etappe 14
 
 ### Geändert

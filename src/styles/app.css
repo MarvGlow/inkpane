@@ -998,6 +998,86 @@ body {
   pointer-events: none;
 }
 
+/* Lineal und Geodreieck (ink/ruler-graphic.ts): über der Seite und den Nachbarseiten, unter dem Laser */
+.ruler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  overflow: visible;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.ruler-body {
+  fill: rgb(186 230 253 / 0.42);
+  stroke: rgb(3 105 161 / 0.85);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  /* Finger und Maus verschieben bzw. drehen es; der Stift zeichnet (siehe PenInput) */
+  pointer-events: all;
+  touch-action: none;
+  cursor: grab;
+}
+
+.ruler.ruler-moving .ruler-body {
+  cursor: grabbing;
+  fill: rgb(186 230 253 / 0.5);
+}
+
+.ruler-ticks,
+.ruler-line {
+  fill: none;
+  stroke: rgb(15 23 42 / 0.8);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.ruler-line {
+  stroke: rgb(3 105 161 / 0.7);
+}
+
+.ruler-label {
+  fill: rgb(15 23 42 / 0.85);
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.ruler-label-inner,
+.ruler-unit {
+  fill: rgb(3 105 161 / 0.85);
+}
+
+/* Bei kleinem Zoom: keine Millimeter- und 1°-Striche bzw. auch keine Zahlen */
+.ruler-coarse .ruler-fine,
+.ruler-tiny .ruler-labels {
+  display: none;
+}
+
+/* Gradanzeige beim Drehen */
+.ruler-angle {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.85);
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ruler-kinds .segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .ink-canvas {
   position: absolute;
   inset: 0;

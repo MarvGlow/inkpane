@@ -392,13 +392,16 @@ Querformat möglich macht.
   unabhängig vom Zoom). Gilt auch für das Radierer-Ende
   und die Seitentaste; die Größe wird gemerkt. Der Kreis zeigt die gewählte Größe
 
-**Etappe 15 – Lineal und Geodreieck (geplant)**
+**Etappe 15 – Lineal und Geodreieck (umgesetzt in 0.16.0)**
 
 - Knopf **„Lineal“** in der Zeichenleiste blendet ein Lineal bzw. ein Geodreieck über der
-  aktuellen Seite ein (Umschalten im Knopf). Verschieben mit einem Finger, Drehen mit zwei
+  aktuellen Seite ein (Umschalten im Knopf: langes Drücken bzw. Rechtsklick wählt Lineal oder
+  Geodreieck und „im Präsentationsfenster“; Antippen blendet ein/aus). Verschieben mit einem Finger, Drehen mit zwei
   Fingern; Gradanzeige beim Drehen, rastet bei 0°, 45°, 90° … leicht ein
-- Stift bzw. Textmarker nahe der Kante zeichnet **genau an der Kante entlang** (gerader Strich);
-  weiter weg zeichnet er frei. Skala in Zentimetern und Millimetern (bezogen auf die Seite, wie
+- Stift bzw. Textmarker nahe der Kante (bis ca. 22 px daneben oder auf dem Hilfsmittel) zeichnet
+  **genau an der Kante entlang** (gerader Strich, außen anliegend); weiter weg zeichnet er frei.
+  Der Handballen bewegt das Hilfsmittel nicht. Lineal 17 cm (Skala 0–16 cm), Geodreieck mit
+  16 cm langer Kante (Skala 7–0–7 cm, Winkel 0°–180° in beide Richtungen). Skala in Zentimetern und Millimetern (bezogen auf die Seite, wie
   die Vorlagen), Geodreieck mit Winkelskala
 - Lineal und Geodreieck sind Hilfsmittel, kein Teil der Seite: nicht gespeichert. **Im
   Präsentationsfenster** zeigen oder nicht – umschaltbar (Entscheidung 07.12.2026), Standard:

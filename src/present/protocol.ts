@@ -3,6 +3,7 @@ import type { InkElement } from '../ink/objects';
 import type { StoredImage } from '../ink/images';
 import type { PageSource } from '../pdf/page-source';
 import type { BlackKeyAction } from '../app/app-settings';
+import type { RulerPose } from '../ink/ruler';
 
 /**
  * Nachrichten zwischen Bedienansicht und Präsentationsfenster. Beide Fenster sprechen über einen
@@ -68,6 +69,13 @@ export interface Region {
   height: number;
 }
 
+/** Lineal bzw. Geodreieck für das Präsentationsfenster */
+export interface PresentRuler {
+  docId: string;
+  pageId: number;
+  pose: RulerPose;
+}
+
 export type ToPresentation =
   | { type: 'doc'; id: string; name: string; file: File }
   | { type: 'forget'; id: string }
@@ -78,6 +86,8 @@ export type ToPresentation =
   | { type: 'live'; docId: string; pageId: number; stroke: Stroke | null }
   /** Laserpointer: neue Punkte in PDF-Punkten der Seite (ältester zuerst) oder `null` (ausblenden) */
   | { type: 'laser'; docId: string; pageId: number; points: { x: number; y: number }[] | null; color: string }
+  /** Lineal bzw. Geodreieck auf einer Seite (Lage in PDF-Punkten) oder `null` (nicht zeigen) */
+  | { type: 'ruler'; ruler: PresentRuler | null }
   | { type: 'settings'; settings: PresentSettings }
   | { type: 'blank'; mode: BlankMode }
   /** Vorschaubild für die Bedienansicht ein/aus */

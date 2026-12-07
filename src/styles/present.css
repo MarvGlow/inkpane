@@ -96,6 +96,53 @@ body {
   mix-blend-mode: screen;
 }
 
+/* Lineal und Geodreieck (wie in der Bedienansicht, ohne Bedienung) */
+.ruler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  overflow: visible;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.ruler-body {
+  fill: rgb(186 230 253 / 0.42);
+  stroke: rgb(3 105 161 / 0.85);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.ruler-ticks,
+.ruler-line {
+  fill: none;
+  stroke: rgb(15 23 42 / 0.8);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.ruler-line {
+  stroke: rgb(3 105 161 / 0.7);
+}
+
+.ruler-label {
+  fill: rgb(15 23 42 / 0.85);
+  font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler-label-inner,
+.ruler-unit {
+  fill: rgb(3 105 161 / 0.85);
+}
+
+.ruler-coarse .ruler-fine,
+.ruler-tiny .ruler-labels {
+  display: none;
+}
+
 /* Schwarz- bzw. Weißbild: deckt alles ab, auch den Laserpointer */
 .present-blank {
   position: fixed;
@@ -108,6 +155,7 @@ body {
 .present-laser {
   position: fixed;
   inset: 0;
+  z-index: 3;
   width: 100%;
   height: 100%;
   pointer-events: none;

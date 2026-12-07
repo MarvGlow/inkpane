@@ -17,6 +17,7 @@ import {
   type FromPresentation,
   type PresentSettings,
   type Region,
+  type PresentRuler,
   type ShownView,
   type ToPresentation,
 } from './protocol';
@@ -95,6 +96,10 @@ export class Presenter {
   private pendingLaser: Extract<ToPresentation, { type: 'laser' }> | null = null;
   private laserFrame = 0;
   private laserTimer = 0;
+  /** Lineal bzw. Geodreieck, wie es das Präsentationsfenster zeigen soll (`null`: nicht) */
+  private rulerShown: PresentRuler | null = null;
+  private rulerFrame = 0;
+  private rulerTimer = 0;
   private readonly listeners = new Set<(state: PresenterState) => void>();
   private blank: BlankMode = 'none';
   private previewOn = false;
@@ -171,6 +176,7 @@ export class Presenter {
       this.lastView = undefined;
       this.inkDirty = this.liveDirty = true;
       this.flush();
+      this.post({ type: 'ruler', ruler: this.rulerShown });
     } else {
       this.flush(); // zuerst den neuesten Stand zeigen
       this.snapshot = this.takeSnapshot();
@@ -241,6 +247,23 @@ export class Presenter {
     };
     this.laserFrame = requestAnimationFrame(send);
     this.laserTimer = window.setTimeout(send, 50);
+  }
+
+  /**
+   * Lineal bzw. Geodreieck im Präsentationsfenster (oder `null`). Übertragen wird höchstens
+   * einmal pro Frame; eingefroren bleibt das Bild, wie es ist.
+   */
+  ruler(ruler: PresentRuler | null): void {
+    this.rulerShown = ruler ? { ...ruler, pose: { ...ruler.pose } } : null;
+    if (this.status !== 'on' || this.frozen || this.rulerFrame) return;
+    const send = (): void => {
+      cancelAnimationFrame(this.rulerFrame);
+      clearTimeout(this.rulerTimer);
+      this.rulerFrame = 0;
+      if (this.status === 'on' && !this.frozen) this.post({ type: 'ruler', ruler: this.rulerShown });
+    };
+    this.rulerFrame = requestAnimationFrame(send);
+    this.rulerTimer = window.setTimeout(send, 50);
   }
 
   setSettings(change: Partial<PresentSettings>): void {
@@ -319,6 +342,7 @@ export class Presenter {
           this.lastView = undefined;
           this.inkDirty = this.liveDirty = true;
           this.flush();
+          this.post({ type: 'ruler', ruler: this.rulerShown });
         }
         clearInterval(this.watchdog);
         this.watchdog = window.setInterval(() => {
@@ -355,6 +379,9 @@ export class Presenter {
     this.laserFrame = 0;
     this.pendingLaser = null;
     this.laserOn = false;
+    cancelAnimationFrame(this.rulerFrame);
+    clearTimeout(this.rulerTimer);
+    this.rulerFrame = 0;
     clearTimeout(this.startTimer);
     clearInterval(this.watchdog);
     this.channel?.close();

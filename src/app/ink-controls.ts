@@ -27,7 +27,13 @@ import {
 } from '../ink/tools';
 import { isClosedShape, type ShapeKind } from '../ink/stroke';
 import { OBJECT_CHOICES, type ObjectKind } from '../ink/objects';
+import type { RulerSettings, RulerState } from '../ink/ruler-state';
+import type { RulerKind } from '../ink/ruler';
 
+const RULER_KINDS: { kind: RulerKind; label: string; icon: IconName }[] = [
+  { kind: 'ruler', label: 'Lineal', icon: 'ruler' },
+  { kind: 'triangle', label: 'Geodreieck', icon: 'triangle' },
+];
 const OBJECT_ICONS: Record<ObjectKind, IconName> = {
   note: 'objNote',
   task: 'objTask',
@@ -124,10 +130,12 @@ export class InkControls {
   private readonly redoButton: HTMLButtonElement;
   private popover: HTMLDivElement | null = null;
   private popoverCleanup: (() => void) | null = null;
+  private readonly rulerButton: HTMLButtonElement;
 
   constructor(
     private readonly tools: ToolState,
     handlers: InkControlHandlers,
+    private readonly ruler: RulerState,
   ) {
     const toolGroup = h('div', { class: 'control-group', role: 'toolbar', 'aria-label': 'Werkzeug' });
     for (const t of TOOLS) {
@@ -217,6 +225,11 @@ export class InkControls {
       this.iconButton('image', 'Bild aus der Zwischenablage einfügen (Strg+V)', handlers.pasteImage),
     );
 
+    // Lineal bzw. Geodreieck: Antippen blendet ein/aus, langes Drücken (Rechtsklick) wählt
+    this.rulerButton = h('button', { type: 'button', class: 'icon-btn ruler-btn' });
+    this.rulerButton.addEventListener('click', () => ruler.update({ visible: !ruler.settings.visible }));
+    onLongPress(this.rulerButton, () => this.openRulerPopover());
+
     this.undoButton = this.iconButton('undo', 'Rückgängig (Strg+Z)', handlers.undo);
     this.redoButton = this.iconButton('redo', 'Wiederholen (Strg+Y)', handlers.redo);
 
@@ -235,11 +248,15 @@ export class InkControls {
       this.eraserGroup,
       this.eraserSizeGroup,
       h('div', { class: 'toolbar-spacer' }),
+      h('div', { class: 'control-group' }, this.rulerButton),
+      h('span', { class: 'separator', 'aria-hidden': 'true' }),
       h('div', { class: 'control-group' }, this.undoButton, this.redoButton),
     );
 
     tools.onChange((settings) => this.render(settings));
     this.render(tools.settings);
+    ruler.onChange((settings) => this.renderRuler(settings));
+    this.renderRuler(ruler.settings);
     this.updateInk(null);
   }
 
@@ -341,6 +358,96 @@ export class InkControls {
     for (const [size, button] of this.eraserSizeButtons) button.setAttribute('aria-pressed', String(size === settings.eraserSize));
   }
 
+  private renderRuler(settings: RulerSettings): void {
+    const choice = RULER_KINDS.find((k) => k.kind === settings.kind) ?? RULER_KINDS[0]!;
+    const label = `${choice.label} ${settings.visible ? 'ausblenden' : 'einblenden'} – lange drücken: Lineal oder Geodreieck, im Präsentationsfenster zeigen`;
+    this.rulerButton.title = label;
+    this.rulerButton.setAttribute('aria-label', label);
+    this.rulerButton.setAttribute('aria-pressed', String(settings.visible));
+    if (this.rulerButton.dataset.kind !== settings.kind) {
+      this.rulerButton.dataset.kind = settings.kind;
+      this.rulerButton.replaceChildren(icon(choice.icon));
+    }
+  }
+
+  /** Auswahl: Lineal oder Geodreieck (blendet es ein) und ob es im Präsentationsfenster erscheint */
+  private openRulerPopover(): void {
+    const wasOpen = this.popover?.classList.contains('ruler-popover');
+    this.closePopover();
+    if (wasOpen) return;
+    const kinds = h('div', { class: 'control-group segmented ruler-kinds', role: 'group', 'aria-label': 'Hilfsmittel' });
+    const kindButtons = RULER_KINDS.map((choice) => {
+      const button = h('button', { type: 'button', class: 'segment' }, icon(choice.icon), h('span', {}, choice.label));
+      button.addEventListener('click', () => {
+        this.ruler.update({ kind: choice.kind, visible: true });
+        this.closePopover();
+      });
+      kinds.append(button);
+      return { choice, button };
+    });
+    const present = h('div', { class: 'control-group segmented', role: 'group', 'aria-label': 'Im Präsentationsfenster' });
+    const presentButtons = [
+      { value: false, label: 'Nicht zeigen' },
+      { value: true, label: 'Zeigen' },
+    ].map((option) => {
+      const button = h('button', { type: 'button', class: 'segment' }, option.label);
+      button.addEventListener('click', () => this.ruler.update({ present: option.value }));
+      present.append(button);
+      return { option, button };
+    });
+    const render = (settings: RulerSettings): void => {
+      for (const { choice, button } of kindButtons) button.setAttribute('aria-pressed', String(choice.kind === settings.kind));
+      for (const { option, button } of presentButtons) button.setAttribute('aria-pressed', String(option.value === settings.present));
+    };
+    render(this.ruler.settings);
+    const unsubscribe = this.ruler.onChange(render);
+
+    const popover = h(
+      'div',
+      { class: 'popover ruler-popover', role: 'dialog', 'aria-label': 'Lineal und Geodreieck' },
+      h('div', { class: 'popover-title' }, 'Lineal und Geodreieck'),
+      kinds,
+      h('div', { class: 'popover-title popover-section' }, 'Im Präsentationsfenster'),
+      present,
+      h(
+        'p',
+        { class: 'popover-hint' },
+        'Mit einem Finger verschieben, mit zwei Fingern drehen (rastet bei 0°, 45°, 90° … ein). Stift und Textmarker zeichnen nahe der Kante genau an ihr entlang. Wird nicht gespeichert.',
+      ),
+    );
+    this.showPopover(popover, this.rulerButton);
+    const cleanup = this.popoverCleanup;
+    this.popoverCleanup = () => {
+      unsubscribe();
+      cleanup?.();
+    };
+  }
+
+  /** Popover neben `anchor` zeigen; schließt bei Tippen außerhalb oder Escape. */
+  private showPopover(popover: HTMLDivElement, anchor: HTMLElement): void {
+    document.body.append(popover);
+    const place = placeBesideAnchor(
+      anchor.getBoundingClientRect(),
+      { width: popover.offsetWidth, height: popover.offsetHeight },
+      this.position,
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+    popover.style.left = `${place.left}px`;
+    popover.style.top = `${place.top}px`;
+    this.popover = popover;
+
+    const controller = new AbortController();
+    this.popoverCleanup = () => controller.abort();
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!popover.contains(e.target as Node) && e.target !== anchor && !anchor.contains(e.target as Node)) this.closePopover();
+      },
+      { capture: true, signal: controller.signal },
+    );
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && this.closePopover(), { signal: controller.signal });
+  }
+
   /** Erstes Tippen wählt die Stärke, zweites Tippen auf die gewählte öffnet die feine Auswahl. */
   private handleSizeClick(index: number, button: HTMLButtonElement): void {
     const settings = this.tools.settings;
@@ -391,28 +498,7 @@ export class InkControls {
       h('p', { class: 'popover-hint' }, 'pt = Punkt auf der Seite (≈ 0,35 mm), unabhängig vom Zoom'),
     );
     if (settings.tool === 'pen') popover.append(...this.pressureSection());
-    document.body.append(popover);
-    const place = placeBesideAnchor(
-      anchor.getBoundingClientRect(),
-      { width: popover.offsetWidth, height: popover.offsetHeight },
-      this.position,
-      { width: window.innerWidth, height: window.innerHeight },
-    );
-    popover.style.left = `${place.left}px`;
-    popover.style.top = `${place.top}px`;
-    this.popover = popover;
-
-    // Schließen bei Tippen außerhalb oder Escape
-    const controller = new AbortController();
-    this.popoverCleanup = () => controller.abort();
-    window.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (!popover.contains(e.target as Node) && e.target !== anchor && !anchor.contains(e.target as Node)) this.closePopover();
-      },
-      { capture: true, signal: controller.signal },
-    );
-    window.addEventListener('keydown', (e) => e.key === 'Escape' && this.closePopover(), { signal: controller.signal });
+    this.showPopover(popover, anchor);
   }
 
   /** Druckempfindlichkeit (nur Stift): Stark / Mittel / Leicht / Keine */

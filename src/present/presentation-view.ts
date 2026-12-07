@@ -10,6 +10,7 @@ import { outputScale, releaseCanvas, renderSourceCanvas, renderSourceRegion } fr
 import { sourceKey, sourceRotation, viewRotation, type PageSource } from '../pdf/page-source';
 import { RenderScheduler, type RenderJob } from '../pdf/render-scheduler';
 import { LaserLayer } from '../ink/laser';
+import { RulerGraphic } from '../ink/ruler-graphic';
 import { DARK_PAGE_FILTER } from '../ink/page-theme';
 import {
   DEFAULT_SETTINGS,
@@ -17,6 +18,7 @@ import {
   fitPage,
   fitRegion,
   type BlankMode,
+  type PresentRuler,
   type PresentSettings,
   type Rect,
   type ShownView,
@@ -93,6 +95,9 @@ export class PresentationView {
   /** Schwarz- bzw. Weißbild über allem */
   private readonly blankCover: HTMLDivElement;
   private blank: BlankMode = 'none';
+  /** Lineal bzw. Geodreieck (nur über der Seite, auf der es liegt) */
+  private readonly ruler = new RulerGraphic();
+  private rulerShown: PresentRuler | null = null;
   private previewOn = false;
   private previewTimer = 0;
   private lastPreview = 0;
@@ -172,6 +177,10 @@ export class PresentationView {
         this.laser.move(message.points);
         break;
       }
+      case 'ruler':
+        this.rulerShown = message.ruler;
+        this.placeRuler();
+        break;
       case 'settings':
         this.settings = message.settings;
         this.applySettings();
@@ -388,6 +397,7 @@ export class PresentationView {
     style.width = `${rect.width}px`;
     style.height = `${rect.height}px`;
     this.laser.refresh();
+    this.placeRuler();
     if (this.settings.fit === 'view') {
       if (moved || !this.detail) this.scheduleDetail();
     } else {
@@ -403,6 +413,18 @@ export class PresentationView {
     } else {
       this.resizeInk(rect, size, redrawInk);
     }
+  }
+
+  /** Lineal bzw. Geodreieck auf die gezeigte Seite legen (oder entfernen, wenn es woanders liegt) */
+  private placeRuler(): void {
+    const ruler = this.rulerShown;
+    const placed = this.placed;
+    if (!ruler || !placed || inkKey(ruler.docId, ruler.pageId) !== this.shownInk) {
+      this.ruler.element.remove();
+      return;
+    }
+    if (this.ruler.element.parentElement !== this.box) this.box.append(this.ruler.element);
+    this.ruler.place(ruler.pose, placed.rect.width / placed.size.width);
   }
 
   private resizeInk(rect: Rect, size: Size, redraw: boolean): void {
