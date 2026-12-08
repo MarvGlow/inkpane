@@ -19,7 +19,7 @@ Stand: 07.12.2026
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
 | 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026) |
-| 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2 |
+| 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2, beides geprüft (08.12.2026) |
 | 16 | Leeres Dokument | ⏳ als Nächstes (SPEC 3.13) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
@@ -526,6 +526,9 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   (umgesetzt in 0.16.1): Lineal 1 cm schmaler; Geodreieck nach dem im Unterricht verwendeten
   Schul-Geodreieck (Vorlage als Bild, Winkel und Strecken ab dem Nullpunkt daraus vermessen;
   im Browser deckungsgleich über die Vorlage gelegt)
+- **Korrekturen in 0.16.2:** Wechsel der Art im ausgeblendeten Zustand erscheint sofort; mit
+  dem Hand-Werkzeug bewegt der Stift das Hilfsmittel. 0.16.1 und 0.16.2 auf dem Surface
+  geprüft (08.12.2026)
 
 ## Nächste Schritte
 
@@ -549,7 +552,8 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 7. ~~**Etappe 14 – Seiten drehen und Radierergrößen**~~ erledigt (0.15.0), Prüfung auf dem
    Surface steht aus (siehe „Noch zu prüfen“)
 8. ~~**Etappe 15 – Lineal und Geodreieck**~~ erledigt (0.16.0), auf dem Surface geprüft
-   (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1
+   (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in
+   0.16.2, beides geprüft (08.12.2026)
 9. **Etappe 16 – Leeres Dokument** (Tafelbild ohne PDF, SPEC 3.13)
 10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
     kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13)
@@ -631,18 +635,6 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Nur noch offene Punkte (Stand 08.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
 Etappen und in der Git-Historie dieser Datei.
-
-**0.16.1 auf dem Surface**
-
-- [ ] Geodreieck: entspricht dem Schul-Geodreieck, Zahlen bei üblichem Zoom lesbar (auch auf
-      dem Kopf stehend sinnvoll?), gelbes Band nicht zu kräftig; ebenso im Präsentationsfenster
-- [ ] Lineal 2,5 cm breit: Skala und Zahlen gut lesbar, lässt sich gut greifen
-
-**0.16.2 auf dem Surface**
-
-- [ ] Ausgeblendet über die Auswahl zwischen Lineal und Geodreieck wechseln: Es erscheint
-      sofort das gewählte
-- [ ] Hand-Werkzeug: Stift auf dem Lineal bzw. Geodreieck verschiebt es, daneben die Ansicht
 
 **0.15.0 (Etappe 14) auf dem Surface**
 
