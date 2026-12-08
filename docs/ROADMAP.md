@@ -18,9 +18,9 @@ Stand: 08.12.2026
 | 11 | Standardobjekte | ✅ abgeschlossen (02.12.2026, 0.12.0), auf dem Surface geprüft (03.12.2026) |
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
-| 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026) |
+| 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026); Restpunkte geprüft (08.12.2026) |
 | 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2, beides geprüft (08.12.2026) |
-| 16 | Leeres Dokument | ✅ abgeschlossen (08.12.2026, 0.17.0), Prüfung auf dem Surface steht aus |
+| 16 | Leeres Dokument | ✅ abgeschlossen (08.12.2026, 0.17.0), auf dem Surface geprüft (08.12.2026) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | ⏳ als Nächstes (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
 
@@ -577,15 +577,16 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
      übereinander auf einer Seite statt eines mit sehr langer y-Achse. Achsen samt Pfeilspitzen
      enden mindestens zwei Kästchen (1 cm) vor dem Seitenrand, damit Platz für die Beschriftung
      bleibt
-7. ~~**Etappe 14 – Seiten drehen und Radierergrößen**~~ erledigt (0.15.0), Prüfung auf dem
-   Surface steht aus (siehe „Noch zu prüfen“)
+7. ~~**Etappe 14 – Seiten drehen und Radierergrößen**~~ erledigt (0.15.0), Korrekturen in
+   0.15.1, auf dem Surface geprüft (07./08.12.2026)
 8. ~~**Etappe 15 – Lineal und Geodreieck**~~ erledigt (0.16.0), auf dem Surface geprüft
    (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in
    0.16.2, beides geprüft (08.12.2026)
-9. ~~**Etappe 16 – Leeres Dokument**~~ erledigt (0.17.0), Prüfung auf dem Surface steht aus
-   (siehe „Noch zu prüfen“)
+9. ~~**Etappe 16 – Leeres Dokument**~~ erledigt (0.17.0), auf dem Surface geprüft (08.12.2026)
 10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
-    kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13)
+    kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13). Ergänzt am 08.12.2026: Bilder
+    einzeln kopieren – Antippen wählt nur das Bild, Kopieren über Seiten hinweg, Originalbild in
+    die Windows-Zwischenablage, „Bild kopieren“ per Rechtsklick bzw. langem Drücken
 11. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
 
 ## Bekannte Grenzen / später
@@ -669,26 +670,6 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Nur noch offene Punkte (Stand 08.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
 Etappen und in der Git-Historie dieser Datei.
-
-**0.17.0 (Etappe 16) auf dem Surface**
-
-- [ ] „Neues Dokument“ (Werkzeugleiste und Startseite): Formate und Vorlagen, Tab „Unbenannt 1“,
-      weitere Seiten über das Seitenmenü, Präsentationsfenster zeigt die Seiten
-- [ ] Erstes Speichern: Dialog im Ordner Dokumente mit „Unbenannt 1.pdf“, Tab heißt danach wie
-      die Datei; Strg+S danach ohne Dialog; Datei in Edge/Acrobat öffnen (nur die leeren Seiten
-      mit Muster und Zeichnungen)
-- [ ] Gespeicherte Datei über „Zuletzt geöffnet“ öffnen: Zeichnungen bearbeitbar
-- [ ] Inkpane mit ungespeichertem neuen Dokument schließen (Fenster schließen, nicht „Nicht
-      speichern“), neu starten: Eintrag auf der Startseite, „Öffnen“ stellt alles wieder her
-
-**0.15.0 (Etappe 14) auf dem Surface**
-
-- [ ] Rückgängig/Wiederholen nach dem Drehen; Präsentationsfenster (auch eingefroren) und
-      Miniaturen folgen
-- [ ] Leere Seite (z. B. „Koordinaten I“, Lineatur) drehen: Querformat mit neu gezeichnetem Muster
-- [ ] Kopie speichern, in Inkpane und Edge/Acrobat öffnen: Seite gedreht, Zeichnungen an
-      derselben Stelle; auch bei einem PDF, das schon gedrehte Seiten enthält
-- [ ] Inkpane mit gedrehter Seite schließen ohne Speichern, neu öffnen: Drehung wiederhergestellt
 
 **0.13.0 (Etappe 12) auf dem Surface**
 

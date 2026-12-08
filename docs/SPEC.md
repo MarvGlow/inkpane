@@ -441,6 +441,23 @@ Querformat möglich macht.
   kopiert, ist die Kennung überschrieben und das Bild kommt. Nach einem Neustart von Inkpane
   gilt die Zwischenablage. Optional: zusätzlich ein Bild der Auswahl in die Zwischenablage,
   damit sie sich auch in Word o. Ä. einfügen lässt
+- **Bilder einzeln kopieren** (Wunsch vom 08.12.2026): Ein eingefügtes Bild soll sich – auch aus
+  einer gespeicherten und wieder geöffneten Datei – ohne die Notizen darauf auf eine andere
+  Seite derselben PDF (oder in einen anderen Tab) bringen lassen:
+  1. **Nur das Bild wählen:** Antippen eines Bildes mit dem Lasso wählt genau das Bild, nicht
+     die Striche darauf (eine Schlinge wählt weiterhin alles, was darin liegt)
+  2. **Über Seiten hinweg** mit Strg+C bzw. „Kopieren“ in der Lasso-Leiste und Strg+V auf der
+     Zielseite (wie oben: mittig im sichtbaren Teil, danach gewählt; Größe wie das Original)
+  3. **Originalbild in die Windows-Zwischenablage:** Ist genau ein Bild gewählt, legt
+     „Kopieren“ das Bild in voller Auflösung (PNG) in die Zwischenablage – zum Einfügen in Word,
+     PowerPoint usw. Die Kennung für „zuletzt Kopiertes“ (siehe oben) kommt zusätzlich hinein
+     (eigenes Format neben dem Bild), damit Strg+V in Inkpane das Bild-Objekt in seiner Größe
+     einfügt
+  4. **Ohne Werkzeugwechsel:** Rechtsklick (Maus) bzw. langes Drücken (Stift, Finger) auf ein
+     Bild öffnet ein kleines Menü mit „Bild kopieren“ (wirkt wie 1 + 3). Das bestehende
+     Seitenmenü per Rechtsklick auf die Seite bleibt außerhalb von Bildern erhalten
+  - Gilt für Bilder, die mit Inkpane eingefügt wurden. Bilder, die im ursprünglichen PDF stecken
+    (Seiteninhalt), lassen sich so nicht herauslösen
 - **Bild aus Datei:** Knopf „Bild aus Datei“ in der Leiste des Werkzeugs „Objekt“
   (Dateidialog) und Bilddatei aus dem Explorer auf die Seite ziehen (an der Stelle des
   Loslassens). PNG, JPEG, WebP, GIF (erstes Bild); Aufbereitung wie in Etappe 12
