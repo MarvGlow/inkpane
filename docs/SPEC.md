@@ -477,13 +477,22 @@ Querformat möglich macht.
   langem Drücken bzw. Rechtsklick; Antippen blendet ein/aus). Gezeichnet von der Seite gesehen:
   Spitze, zwei Schenkel mit Gelenk und Griff, Mine mit Griffring; dazu der Kreis der Mine als
   feine gestrichelte Linie
-- **Mittelpunkt setzen:** den Zirkel (Spitze, Schenkel oder Griff) mit dem Finger bzw. der Maus
-  (mit dem Hand-Werkzeug auch mit dem Stift) verschieben. Die Spitze **rastet auf Strichenden
-  und Ecken** ein (Anfang und Ende jedes Strichs, Ecken von Strecken, Rechtecken und Dreiecken;
-  Fangbereich ca. 14 Bildschirmpunkte) – nicht auf Gitterpunkte der Vorlagen (Entscheidung
-  08.12.2026)
-- **Radius einstellen:** die Mine (Griffring) ziehen; Anzeige „r = 4,5 cm“ (bezogen auf die
-  Seite, wie die Skalen von Lineal und Geodreieck), rastet auf halbe Millimeter. Zusätzlich
+- **Mittelpunkt setzen:** den Zirkel an Spitze oder Schenkeln mit dem Finger bzw. der Maus
+  (mit dem Hand-Werkzeug auch mit dem Stift) verschieben. Alle Teile haben unabhängig vom Zoom
+  einen Fangbereich von ca. 18 Bildschirmpunkten, damit der Finger nicht daneben die Ansicht
+  verschiebt (seit 0.19.1). Die Spitze **rastet ein** auf Strichenden und Ecken (Anfang und
+  Ende jedes Strichs, Ecken von Strecken, Rechtecken und Dreiecken) und **auf Gitterpunkte der
+  Vorlage** (Kariert, Millimeterpapier, Koordinatensysteme; seit 0.19.1 nach der Prüfung vom
+  08.12.2026 – ursprünglich nur Strichenden); Fangbereich ca. 14 Bildschirmpunkte, Strichenden
+  gehen bei gleichem Abstand vor
+- **Mit Finger bzw. Maus zeichnen** (seit 0.19.1): den **Griff** um die Spitze drehen zeichnet
+  einen Bogen (wie beim Schulzirkel). An der **Mine** entscheidet die erste Bewegung: von der
+  Spitze weg bzw. zu ihr hin stellt den Radius ein, seitlich zeichnet einen Bogen. Farbe und
+  Stärke von Stift bzw. Textmarker (bei anderen Werkzeugen das zuletzt gewählte); gilt auch
+  ohne „Mit Finger zeichnen“
+- **Radius einstellen:** die Mine (Griffring) von der Spitze weg bzw. zu ihr hin ziehen; Anzeige
+  „r = 4,5 cm“ (bezogen auf die Seite, wie die Skalen von Lineal und Geodreieck), rastet auf
+  halbe Millimeter. Zusätzlich
   **als Zahl** im Menü des Knopfs (Feld „Radius des Zirkels“, cm mit Komma oder Punkt,
   0,5–50 cm; Entscheidung 08.12.2026). Der Radius gilt für alle Tabs und wird gemerkt
 - **Zeichnen:** Stift bzw. Textmarker auf dem Zirkel oder nahe der Mine (bis ca. 22 px neben dem

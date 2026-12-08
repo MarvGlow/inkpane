@@ -1,4 +1,4 @@
-import { MM } from '../pdf/page-source';
+import { MM, patternLines, type PageSource, type PatternLine } from '../pdf/page-source';
 import { POINT_STRIDE, type Stroke } from './stroke';
 
 /**
@@ -40,8 +40,15 @@ export const LEAD_RING = 5 * MM;
 /** Schutzkreis um die Spitze */
 export const NEEDLE_RING = 3 * MM;
 
-/** So nah (CSS-Pixel) an einem Strichende bzw. einer Ecke rastet die Spitze ein */
+/** So nah (CSS-Pixel) an einem Strichende, einer Ecke bzw. einem Gitterpunkt rastet die Spitze ein */
 export const CENTER_SNAP_PX = 14;
+/**
+ * Fangbereich für Finger, Maus und Stift um die Teile des Zirkels (CSS-Pixel, halbe Breite):
+ * auch bei kleinem Zoom gut zu treffen, ohne dass daneben die Ansicht verschoben wird
+ */
+export const COMPASS_HIT_PX = 18;
+/** Finger bzw. Maus an der Mine: erst nach so viel Bewegung (CSS-Pixel) steht fest, ob Radius oder Bogen */
+export const LEAD_DECIDE_PX = 8;
 /** So nah (CSS-Pixel) neben der Mine beginnt der Stift einen Bogen */
 export const LEAD_SNAP_PX = 22;
 
@@ -116,18 +123,21 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
 }
 
+/** Teile des Zirkels: Mine (Radius bzw. Bogen), Griff (drehen = Bogen), Rest (verschieben) */
+export type CompassPart = 'lead' | 'handle' | 'body';
+
 /**
- * Welcher Teil des Zirkels liegt bei `p` (Seitenpunkt)? `'lead'`: Mine mit Griffring (Radius
- * einstellen), `'body'`: Spitze, Schenkel oder Griff (verschieben), sonst `null`.
+ * Welcher Teil des Zirkels liegt bei `p` (Seitenpunkt)? `'lead'`: Mine mit Griffring,
+ * `'handle'`: Griff über dem Gelenk, `'body'`: Spitze oder Schenkel, sonst `null`.
  * `margin`: zusätzlicher Fangbereich (PDF-Punkte) um die Teile.
  */
-export function compassPartAt(pose: CompassPose, p: Point, margin = 0): 'lead' | 'body' | null {
+export function compassPartAt(pose: CompassPose, p: Point, margin = 0): CompassPart | null {
   const q = compassToLocal(pose, p);
   const lead = { x: pose.radius, y: 0 };
   if (Math.hypot(q.x - lead.x, q.y - lead.y) <= LEAD_RING + margin) return 'lead';
   const hinge = compassHinge(pose.radius);
   const top = { x: hinge.x, y: hinge.y - HANDLE_LENGTH };
-  if (distanceToSegment(q, hinge, top) <= HANDLE_WIDTH / 2 + margin) return 'body';
+  if (distanceToSegment(q, hinge, top) <= HANDLE_WIDTH / 2 + margin) return 'handle';
   if (distanceToSegment(q, hinge, { x: 0, y: 0 }) <= LEG_WIDTH / 2 + margin) return 'body';
   if (distanceToSegment(q, hinge, lead) <= LEG_WIDTH / 2 + margin) return 'body';
   if (Math.hypot(q.x, q.y) <= NEEDLE_RING + margin) return 'body';
@@ -159,17 +169,101 @@ export function compassSnapPoints(strokes: readonly Stroke[]): Point[] {
   return out;
 }
 
-/** Nächster Rastpunkt höchstens `maxDistance` von `p` entfernt, sonst `p` selbst */
-export function snapCenter(p: Point, targets: readonly Point[], maxDistance: number): Point {
+/**
+ * Gitter einer Vorlage für das Einrasten: Lage der senkrechten und waagrechten Gitterlinien
+ * (sortiert) und das Rechteck, in dem sie sich kreuzen. Nur Vorlagen mit Gitter (Kariert,
+ * Millimeterpapier, Koordinatensysteme); Lineaturen haben keine Gitterpunkte.
+ */
+export interface SnapGrid {
+  xs: number[];
+  ys: number[];
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Gitterlinien müssen mindestens so lang sein (sonst Skalenstriche oder Pfeilspitzen) */
+const MIN_GRID_LINE = 20 * MM;
+
+export function snapGridFromLines(lines: readonly PatternLine[]): SnapGrid | null {
+  const xs = new Set<number>();
+  const ys = new Set<number>();
+  let left = Infinity;
+  let right = -Infinity;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const l of lines) {
+    if (l.x1 === l.x2 && Math.abs(l.y2 - l.y1) >= MIN_GRID_LINE) {
+      xs.add(l.x1);
+      top = Math.min(top, l.y1, l.y2);
+      bottom = Math.max(bottom, l.y1, l.y2);
+    } else if (l.y1 === l.y2 && Math.abs(l.x2 - l.x1) >= MIN_GRID_LINE) {
+      ys.add(l.y1);
+      left = Math.min(left, l.x1, l.x2);
+      right = Math.max(right, l.x1, l.x2);
+    }
+  }
+  if (xs.size === 0 || ys.size === 0) return null;
+  const sort = (set: Set<number>): number[] => [...set].sort((a, b) => a - b);
+  return { xs: sort(xs), ys: sort(ys), left, top, right, bottom };
+}
+
+/** Gitter der Vorlage einer Seite (nur leere Seiten haben eine Vorlage) */
+export function snapGridForSource(source: PageSource | undefined): SnapGrid | null {
+  if (!source || source.kind !== 'blank') return null;
+  return snapGridFromLines(patternLines(source.width, source.height, source.background));
+}
+
+/** Nächster Wert in der sortierten Liste */
+function nearest(sorted: readonly number[], v: number): number {
+  let lo = 0;
+  let hi = sorted.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]! < v) lo = mid;
+    else hi = mid;
+  }
+  const a = sorted[lo]!;
+  const b = sorted[hi]!;
+  return Math.abs(a - v) <= Math.abs(b - v) ? a : b;
+}
+
+/** Nächster Gitterpunkt (Kreuzung zweier Gitterlinien) zu `p` */
+export function nearestGridPoint(grid: SnapGrid, p: Point): Point | null {
+  const tolerance = 0.01;
+  if (p.x < grid.left - MIN_GRID_LINE || p.x > grid.right + MIN_GRID_LINE) return null;
+  if (p.y < grid.top - MIN_GRID_LINE || p.y > grid.bottom + MIN_GRID_LINE) return null;
+  const x = nearest(grid.xs, Math.min(grid.right, Math.max(grid.left, p.x)));
+  const y = nearest(grid.ys, Math.min(grid.bottom, Math.max(grid.top, p.y)));
+  if (x < grid.left - tolerance || x > grid.right + tolerance || y < grid.top - tolerance || y > grid.bottom + tolerance) return null;
+  return { x, y };
+}
+
+/** Wohin die Spitze einrasten kann: Strichenden und Ecken sowie das Gitter der Vorlage */
+export interface SnapTargets {
+  points: readonly Point[];
+  grid: SnapGrid | null;
+}
+
+/**
+ * Nächster Rastpunkt höchstens `maxDistance` von `p` entfernt, sonst `p` selbst. Strichenden
+ * und Ecken gehen bei gleichem Abstand dem Gitter vor.
+ */
+export function snapCenter(p: Point, targets: readonly Point[] | SnapTargets, maxDistance: number): Point {
+  const points = Array.isArray(targets) ? (targets as readonly Point[]) : (targets as SnapTargets).points;
+  const grid = Array.isArray(targets) ? null : (targets as SnapTargets).grid;
   let best: Point | null = null;
   let bestDistance = maxDistance;
-  for (const t of targets) {
+  for (const t of points) {
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     if (d <= bestDistance) {
       best = t;
       bestDistance = d;
     }
   }
+  const g = grid ? nearestGridPoint(grid, p) : null;
+  if (g && Math.hypot(g.x - p.x, g.y - p.y) < bestDistance) best = g;
   return best ? { x: best.x, y: best.y } : p;
 }
 

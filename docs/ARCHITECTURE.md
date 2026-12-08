@@ -487,16 +487,20 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   `poseCenter` gelten für alle drei Arten; `withKind` wechselt an derselben Stelle (der Zirkel
   steht dann aufrecht). Lineal-Funktionen mit geraden Kanten nehmen nur `StraightKind`
 - **Geometrie** (`compass.ts`): Gelenkhöhe aus fester Schenkellänge (flacher bei großem Radius),
-  `compassPartAt` (Mine bzw. Rest – dieselben Maße wie die Grafik), `snapRadius` (halbe mm,
-  0,5–50 cm), `compassSnapPoints`/`snapCenter` (Strichenden, Ecken von Strecke, Rechteck,
-  Dreieck), `ArcTracker` (Winkel fortlaufend, überstrichener Bereich höchstens 2π, Punkte alle
+  `compassPartAt` (Mine, Griff bzw. Rest – dieselben Maße wie die Grafik, mit Fangbereich),
+  `snapRadius` (halbe mm, 0,5–50 cm), `compassSnapPoints`/`snapCenter` (Strichenden, Ecken
+  von Strecke, Rechteck, Dreieck; dazu `SnapGrid` aus den Linien der Vorlage, `patternLines`,
+  nächster Gitterpunkt per Binärsuche), `ArcTracker` (Winkel fortlaufend, überstrichener Bereich höchstens 2π, Punkte alle
   ≤ 2°)
 - **Grafik:** `RulerGraphic.buildCompass` – Körper (Schenkel, Griff, Griffring, Ring an der
-  Spitze) ist `.ruler-body` und nimmt Zeiger an; Hilfskreis, Nadel, Mine, Gelenk und Kreuz der
+  Spitze) ist `.ruler-body` und nimmt Zeiger an, ebenso `.compass-hit` (unsichtbare Linie
+  Spitze–Gelenk–Mine und Griff, 36 px breit, `non-scaling-stroke`, `touch-action: none`); Hilfskreis, Nadel, Mine, Gelenk und Kreuz der
   Spitze nicht. Neu gebaut, wenn sich der Radius ändert
-- **Gesten** (`RulerOverlay`): ein Zeiger; am Griffring Radius (beim Loslassen in
-  `RulerState`), sonst verschieben mit Einrasten (Rastpunkte über `setSnapTargets`, einmal je
-  Geste gelesen). Keine Zwei-Finger-Drehung
+- **Gesten** (`RulerOverlay`): ein Zeiger; Griff: Bogen; Griffring: nach `LEAD_DECIDE_PX`
+  Bewegung radial = Radius (beim Loslassen in `RulerState`), seitlich = Bogen; sonst
+  verschieben mit Einrasten (Rastziele über `setSnapTargets`, einmal je Geste gelesen). Bögen
+  mit Finger bzw. Maus startet `PenInput.startArc` (über `setArcStarter`); danach lässt das
+  Overlay die Ereignisse dieses Zeigers zur Seitenansicht durch. Keine Zwei-Finger-Drehung
 - **Bögen:** `GuideProvider` hat neben `guideAt` jetzt `arcAt`, `followArc`, `endArc`.
   `PenInput` legt beim Aufsetzen einen `ArcTracker` an (Start an der Mine); jeder Punkt aus
   `getCoalescedEvents` liefert die überstrichenen Bogenpunkte, der Zirkel dreht über

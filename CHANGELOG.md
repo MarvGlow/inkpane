@@ -3,7 +3,23 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
-## [0.19.0] – 08.12.2026 – Etappe 18: Zirkel
+## [0.19.1] – 08.12.2026 – Zirkel mit Finger und Maus
+
+### Hinzugefügt
+
+- **Kreise mit Finger bzw. Maus:** den Griff des Zirkels um die Spitze drehen zeichnet einen
+  Bogen bzw. vollen Kreis. An der Mine entscheidet die erste Bewegung: von der Spitze weg bzw.
+  zu ihr hin stellt den Radius ein, seitlich zeichnet einen Bogen
+- Die Spitze rastet jetzt auch auf **Gitterpunkte der Vorlage** ein (Kariert, Millimeterpapier,
+  Koordinatensysteme)
+
+### Behoben
+
+- An der Mine sprang beim Ziehen nur der Radius vor und zurück, ein Kreis entstand nicht
+- Beim Verschieben des Zirkels bewegte sich manchmal die Ansicht: Spitze und Schenkel waren bei
+  kleinem Zoom nur wenige Pixel breit. Jetzt haben alle Teile einen Fangbereich von ca. 18 px
+
+ – 08.12.2026 – Etappe 18: Zirkel
 
 ### Hinzugefügt
 

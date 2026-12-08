@@ -1,7 +1,20 @@
 import { h } from '../app/dom';
 import { MM } from '../pdf/page-source';
 import { angleDegrees, compassRadius, guideEdgeAt, movedPose, poseCenter, toPage, type GuideEdge, type Point, type RulerKind, type RulerPose } from './ruler';
-import { CENTER_SNAP_PX, compassPartAt, formatRadius, LEAD_RING, leadPoint, snapCenter, snapRadius, sweepDegrees, type CompassPose } from './compass';
+import {
+  CENTER_SNAP_PX,
+  COMPASS_HIT_PX,
+  compassPartAt,
+  formatRadius,
+  LEAD_DECIDE_PX,
+  LEAD_RING,
+  leadPoint,
+  snapCenter,
+  snapRadius,
+  sweepDegrees,
+  type CompassPose,
+  type SnapTargets,
+} from './compass';
 import { RulerGraphic } from './ruler-graphic';
 import type { RulerSettings, RulerState } from './ruler-state';
 
@@ -22,6 +35,22 @@ export interface RulerPlacement {
 
 /** So lange (ms) bleibt die Gradanzeige nach dem Drehen stehen */
 const ANGLE_LABEL_MS = 700;
+
+/** Zeiger, mit dem ein Bogen beginnt (Finger bzw. Maus am Zirkel) */
+export interface ArcPointer {
+  pointerId: number;
+  pointerType: string;
+  clientX: number;
+  clientY: number;
+  pressure: number;
+}
+
+/**
+ * Bogen mit Finger bzw. Maus am Zirkel beginnen (`PenInput.startArc`): Der Strich läuft dann wie
+ * ein Stiftstrich am Zirkel; die weiteren Zeiger-Ereignisse gehen an die Seitenansicht.
+ * `false`, wenn gerade nicht gezeichnet werden kann.
+ */
+export type ArcStarter = (page: number, guide: ArcGuide, start: ArcPointer) => boolean;
 
 /** Zirkel: Mittelpunkt, Radius und Lage der Mine, um die ein Strich als Bogen läuft */
 export interface ArcGuide {
@@ -50,11 +79,18 @@ export class RulerOverlay {
   private readonly touchIds = new Set<number>();
   /** Bezug der laufenden Bewegung: Lage und Zeigerpunkte (PDF-Punkte der Seite) zu Beginn */
   private gesture: { pose: RulerPose; points: Point[] } | null = null;
-  /** Zirkel: Finger bzw. Maus verschiebt ihn (`move`) oder stellt an der Mine den Radius ein (`radius`) */
-  private compassDrag: 'move' | 'radius' | null = null;
-  /** Rastpunkte für die Zirkelspitze (Strichenden, Ecken) auf einer Seite */
-  private snapTargets: ((page: number) => Point[]) | null = null;
-  private snapCache: { page: number; points: Point[] } | null = null;
+  /**
+   * Zirkel, Finger bzw. Maus: verschieben (`move`), Radius einstellen (`radius`), an der Mine
+   * noch unentschieden (`lead`: radial gezogen = Radius, seitlich = Bogen) oder Bogen zeichnen
+   * (`arc`, die Ereignisse gehen dann an `PenInput`)
+   */
+  private compassDrag: 'move' | 'radius' | 'lead' | 'arc' | null = null;
+  /** Aufsetzen an der Mine (für die Entscheidung Radius oder Bogen) */
+  private leadDown: ArcPointer | null = null;
+  /** Rastziele für die Zirkelspitze (Strichenden, Ecken, Gitter der Vorlage) auf einer Seite */
+  private snapTargets: ((page: number) => SnapTargets) | null = null;
+  private snapCache: { page: number; targets: SnapTargets } | null = null;
+  private arcStarter: ArcStarter | null = null;
   private labelTimer = 0;
   private readonly listeners = new Set<() => void>();
   private readonly abort = new AbortController();
@@ -66,13 +102,15 @@ export class RulerOverlay {
     this.angleLabel = h('div', { class: 'ruler-angle', hidden: true, 'aria-hidden': 'true' });
     host.element.append(this.angleLabel);
     const options = { signal: this.abort.signal };
-    const body = this.graphic.body;
-    body.addEventListener('pointerdown', (e) => this.handleDown(e), options);
-    body.addEventListener('pointermove', (e) => this.handleMove(e), options);
-    body.addEventListener('pointerup', (e) => this.handleUp(e), options);
-    body.addEventListener('pointercancel', (e) => this.handleUp(e), options);
-    body.addEventListener('lostpointercapture', (e) => this.handleUp(e), options);
-    body.addEventListener('contextmenu', (e) => e.preventDefault(), options);
+    // Die Fläche des Hilfsmittels und (beim Zirkel) der breite Fangbereich nehmen Zeiger an
+    for (const target of [this.graphic.body, this.graphic.hit]) {
+      target.addEventListener('pointerdown', (e) => this.handleDown(e), options);
+      target.addEventListener('pointermove', (e) => this.handleMove(e), options);
+      target.addEventListener('pointerup', (e) => this.handleUp(e), options);
+      target.addEventListener('pointercancel', (e) => this.handleUp(e), options);
+      target.addEventListener('lostpointercapture', (e) => this.handleUp(e), options);
+      target.addEventListener('contextmenu', (e) => e.preventDefault(), options);
+    }
     // Zweiter Finger neben dem Hilfsmittel: dreht mit, statt zu zoomen bzw. zu zeichnen
     host.element.addEventListener('pointerdown', (e) => this.handleSecondFinger(e), { capture: true, signal: this.abort.signal });
     host.element.addEventListener(
@@ -116,22 +154,28 @@ export class RulerOverlay {
     return guideEdgeAt(placed.pose, p, maxDistance);
   }
 
-  /** Rastpunkte für die Zirkelspitze liefern (Strichenden und Ecken der Seite) */
-  setSnapTargets(targets: ((page: number) => Point[]) | null): void {
+  /** Rastziele für die Zirkelspitze liefern (Strichenden und Ecken der Seite, Gitter der Vorlage) */
+  setSnapTargets(targets: ((page: number) => SnapTargets) | null): void {
     this.snapTargets = targets;
+  }
+
+  /** Bögen mit Finger bzw. Maus: zeichnet `PenInput` (Werkzeug, Farbe, Rückgängig) */
+  setArcStarter(starter: ArcStarter | null): void {
+    this.arcStarter = starter;
   }
 
   /**
    * Zirkel: Bogen, den ein Strich ab `p` (PDF-Punkte der Seite `page`) zeichnen soll – wenn der
-   * Stift auf dem Zirkel aufsetzt oder höchstens `maxDistance` neben der Mine. Sonst `null`.
+   * Stift auf dem Zirkel (samt Fangbereich) aufsetzt oder höchstens `maxDistance` neben der
+   * Mine. Sonst `null`. `ptPerCss`: PDF-Punkte pro CSS-Pixel (für den Fangbereich).
    */
-  arcAt(page: number, p: Point, maxDistance: number): ArcGuide | null {
+  arcAt(page: number, p: Point, maxDistance: number, ptPerCss: number): ArcGuide | null {
     const placed = this.current;
     if (!placed || placed.page !== page || placed.pose.kind !== 'compass') return null;
     const pose = compassPose(placed.pose);
     const lead = leadPoint(pose);
-    if (compassPartAt(pose, p) === null && Math.hypot(p.x - lead.x, p.y - lead.y) > LEAD_RING + maxDistance) return null;
-    return { center: { x: pose.x, y: pose.y }, radius: pose.radius, angle: pose.angle };
+    if (compassPartAt(pose, p, COMPASS_HIT_PX * ptPerCss) === null && Math.hypot(p.x - lead.x, p.y - lead.y) > LEAD_RING + maxDistance) return null;
+    return arcGuideOf(pose);
   }
 
   /** Zirkel folgt dem gezeichneten Bogen: Mine bei `angle`, Gradanzeige mit dem überstrichenen Winkel */
@@ -249,17 +293,35 @@ export class RulerOverlay {
     if (event.pointerType === 'touch' && this.pointers.size === 0 && this.host.element.classList.contains('pen-near')) return;
     const placed = this.placement;
     if (placed?.pose.kind === 'compass') {
-      // Zirkel: nur ein Zeiger; an der Mine den Radius einstellen, sonst verschieben
+      // Zirkel: nur ein Zeiger. Griff: drehen und dabei zeichnen; Mine: Radius oder Bogen
+      // (entscheidet die erste Bewegung); Spitze und Schenkel: verschieben. Mit dem
+      // Hand-Werkzeug zeichnet der Stift nicht: Griff verschiebt, Mine stellt den Radius ein
       if (this.pointers.size > 0) return;
       const at = this.clientToPage(event.clientX, event.clientY);
-      this.compassDrag = at && compassPartAt(compassPose(placed.pose), at) === 'lead' ? 'radius' : 'move';
+      const slot = this.host.pageElement(placed.page);
+      const ptPerCss = slot ? this.ptPerCss(placed.page, slot.getBoundingClientRect()) : 1;
+      const part = at ? compassPartAt(compassPose(placed.pose), at, COMPASS_HIT_PX * ptPerCss) : null;
+      const mayDraw = event.pointerType !== 'pen';
+      const start: ArcPointer = { pointerId: event.pointerId, pointerType: event.pointerType, clientX: event.clientX, clientY: event.clientY, pressure: event.pressure };
       this.snapCache = null;
+      this.leadDown = null;
+      if (part === 'handle' && mayDraw) {
+        this.addPointer(event);
+        if (!this.beginArc(start)) this.compassDrag = 'move';
+        return;
+      }
+      if (part === 'lead') {
+        this.compassDrag = mayDraw ? 'lead' : 'radius';
+        this.leadDown = start;
+      } else {
+        this.compassDrag = 'move';
+      }
     }
     this.addPointer(event);
   }
 
   private handleSecondFinger(event: PointerEvent): void {
-    if (event.pointerType !== 'touch' || this.pointers.size !== 1 || this.graphic.body.contains(event.target as Node)) return;
+    if (event.pointerType !== 'touch' || this.pointers.size !== 1 || this.graphic.element.contains(event.target as Node)) return;
     if (this.placement?.pose.kind === 'compass') return; // Zirkel dreht nicht mit zwei Fingern
     if (![...this.pointers.keys()].every((id) => this.touchIds.has(id))) return;
     event.stopPropagation();
@@ -282,6 +344,22 @@ export class RulerOverlay {
 
   private handleMove(event: PointerEvent): void {
     if (!this.pointers.has(event.pointerId)) return;
+    // Bogen mit Finger bzw. Maus: zeichnet PenInput (das Ereignis läuft zur Seitenansicht weiter)
+    if (this.compassDrag === 'arc') return;
+    const down = this.leadDown;
+    if (this.compassDrag === 'lead' && down) {
+      const dx = event.clientX - down.clientX;
+      const dy = event.clientY - down.clientY;
+      if (Math.hypot(dx, dy) < LEAD_DECIDE_PX) return;
+      // Radial (von der Spitze weg bzw. zu ihr hin) = Radius, seitlich = Bogen zeichnen
+      const placed = this.placement;
+      const pose = placed ? compassPose(placed.pose) : null;
+      const radial = pose ? { x: Math.cos(pose.angle), y: Math.sin(pose.angle) } : { x: 1, y: 0 };
+      const along = Math.abs(dx * radial.x + dy * radial.y);
+      const across = Math.abs(dx * radial.y - dy * radial.x);
+      if (across > along && this.beginArc(down)) return; // PenInput übernimmt ab diesem Ereignis
+      this.compassDrag = 'radius';
+    }
     event.stopPropagation();
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const placed = this.placement;
@@ -299,6 +377,12 @@ export class RulerOverlay {
 
   private handleUp(event: PointerEvent): void {
     if (!this.pointers.delete(event.pointerId)) return;
+    if (this.compassDrag === 'arc') {
+      // PenInput schließt den Bogen ab (das Ereignis läuft weiter)
+      this.touchIds.delete(event.pointerId);
+      this.endGesture();
+      return;
+    }
     event.stopPropagation();
     this.touchIds.delete(event.pointerId);
     if (this.pointers.size > 0) {
@@ -338,10 +422,20 @@ export class RulerOverlay {
     this.emit();
   }
 
-  private snapPoints(page: number): Point[] {
-    if (!this.snapTargets) return [];
-    if (this.snapCache?.page !== page) this.snapCache = { page, points: this.snapTargets(page) };
-    return this.snapCache.points;
+  /** Bogen mit Finger bzw. Maus ab `start` beginnen; `false`, wenn PenInput gerade nicht kann */
+  private beginArc(start: ArcPointer): boolean {
+    const placed = this.placement;
+    if (!placed || placed.pose.kind !== 'compass' || !this.arcStarter) return false;
+    if (!this.arcStarter(placed.page, arcGuideOf(compassPose(placed.pose)), start)) return false;
+    this.compassDrag = 'arc';
+    this.leadDown = null;
+    return true;
+  }
+
+  private snapPoints(page: number): SnapTargets {
+    if (!this.snapTargets) return { points: [], grid: null };
+    if (this.snapCache?.page !== page) this.snapCache = { page, targets: this.snapTargets(page) };
+    return this.snapCache.targets;
   }
 
   /** Bildschirmpunkt → PDF-Punkte der Seite, auf der das Hilfsmittel liegt */
@@ -372,6 +466,7 @@ export class RulerOverlay {
     this.touchIds.clear();
     this.gesture = null;
     this.compassDrag = null;
+    this.leadDown = null;
     this.graphic.element.classList.remove('ruler-moving');
     this.hideLabelSoon();
   }
@@ -420,6 +515,11 @@ export function withKind(pose: RulerPose, kind: RulerKind, radius = compassRadiu
   const next: RulerPose = { kind, x: 0, y: 0, angle: keepAngle ? pose.angle : 0 };
   if (kind === 'compass') next.radius = radius;
   return centeredAt(next, center);
+}
+
+/** Bogen um die Spitze, beginnend an der Mine */
+function arcGuideOf(pose: CompassPose): ArcGuide {
+  return { center: { x: pose.x, y: pose.y }, radius: pose.radius, angle: pose.angle };
 }
 
 /** Lage des Zirkels mit Radius */

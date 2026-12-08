@@ -13,7 +13,7 @@ import { imageAt } from './selection';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP } from '../app/long-press';
 import { EDGE_SNAP_PX, projectToEdge, type GuideEdge } from './ruler';
 import { ArcTracker, LEAD_SNAP_PX } from './compass';
-import type { ArcGuide } from './ruler-overlay';
+import type { ArcGuide, ArcPointer } from './ruler-overlay';
 
 /** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
 export interface LaserSink {
@@ -61,7 +61,7 @@ export interface GuideProvider {
   /** Lineal bzw. Geodreieck: Kante, an der ein Strich ab `p` entlanglaufen soll (oder `null`) */
   guideAt(page: number, p: { x: number; y: number }, maxDistance: number): GuideEdge | null;
   /** Zirkel: Bogen, den ein Strich ab `p` zeichnen soll (oder `null`) */
-  arcAt(page: number, p: { x: number; y: number }, maxDistance: number): ArcGuide | null;
+  arcAt(page: number, p: { x: number; y: number }, maxDistance: number, ptPerCss: number): ArcGuide | null;
   /** Zirkel folgt dem Bogen (Mine bei `angle`, überstrichener Winkel `sweep`) */
   followArc(angle: number, sweep: number): void;
   endArc(): void;
@@ -246,6 +246,34 @@ export class PenInput {
   /** Langes Drücken mit Stift oder Finger auf ein Bild öffnet dieses Menü (Etappe 17) */
   setImageMenu(handler: ImageMenuHandler | null): void {
     this.imageMenu = handler;
+  }
+
+  /**
+   * Bogen am Zirkel, mit Finger bzw. Maus begonnen (der Zirkel hat das Aufsetzen abgefangen):
+   * Farbe und Stärke von Stift bzw. Textmarker (bei anderen Werkzeugen das zuletzt gewählte),
+   * sonst wie ein Stiftstrich am Zirkel. Die weiteren Ereignisse des Zeigers kommen über die
+   * Seitenansicht. `false`, wenn gerade eine andere Geste läuft.
+   */
+  startArc(page: number, guide: ArcGuide, start: ArcPointer): boolean {
+    if (this.gesture) return false;
+    const slot = this.surface.pageElement(page);
+    if (!slot) return false;
+    const settings = this.tools.settings;
+    const strokeTool = settings.tool === 'pen' || settings.tool === 'highlighter' ? settings.tool : this.lastDrawTool;
+    const style = strokeStyle(settings, strokeTool);
+    const base: PageGesture = { pointerId: start.pointerId, page, slot, left: 0, top: 0, ptPerCss: 1 };
+    this.locate(base);
+    this.surface.focus();
+    if (start.pointerType !== 'touch') this.holdScroll();
+    this.gestureStart = performance.now();
+    const at = { x: (start.clientX - base.left) * base.ptPerCss, y: (start.clientY - base.top) * base.ptPerCss };
+    const arc = new ArcTracker(guide.center, guide.radius, guide.angle, at);
+    const stroke = createStroke(strokeTool, style.color, style.width, style.spread);
+    const g: DrawGesture = { ...base, kind: 'draw', stroke, drawn: 0, hold: null, holdTimer: 0, shaped: false, guide: null, arc };
+    this.gesture = g;
+    this.touchGesture = start.pointerType === 'touch';
+    this.addStrokePoints(g, [start as unknown as PointerEvent]);
+    return true;
   }
 
   /** Lineal bzw. Geodreieck, an dessen Kanten Stift und Textmarker entlangzeichnen */
@@ -473,7 +501,7 @@ export class PenInput {
       const edge = this.guides?.guideAt(page, at, EDGE_SNAP_PX * base.ptPerCss) ?? null;
       const guide = edge ? { edge, offset: style.width / 2 } : null;
       // Am Zirkel: Bogen ab der Mine (die Strichmitte liegt genau auf dem Kreis)
-      const arcGuide = this.guides?.arcAt(page, at, LEAD_SNAP_PX * base.ptPerCss) ?? null;
+      const arcGuide = this.guides?.arcAt(page, at, LEAD_SNAP_PX * base.ptPerCss, base.ptPerCss) ?? null;
       const arc = arcGuide ? new ArcTracker(arcGuide.center, arcGuide.radius, arcGuide.angle, at) : null;
       this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0, hold: null, holdTimer: 0, shaped: false, guide, arc };
       if (touchActionBefore !== null) this.probe?.probe.down(event, touchActionBefore);

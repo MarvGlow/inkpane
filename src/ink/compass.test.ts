@@ -7,7 +7,9 @@ import {
   formatRadius,
   hingeHeight,
   leadPoint,
+  nearestGridPoint,
   parseRadiusCm,
+  snapGridForSource,
   snapCenter,
   snapRadius,
   sweepDegrees,
@@ -61,10 +63,19 @@ describe('Teile des Zirkels', () => {
   it('erkennt Mine, Schenkel, Spitze und freie Fläche', () => {
     expect(compassPartAt(pose, leadPoint(pose))).toBe('lead');
     expect(compassPartAt(pose, { x: 300, y: 400 })).toBe('body');
-    // Gelenk liegt über der Mitte zwischen Spitze und Mine
-    expect(compassPartAt(pose, { x: 300 + 20 * MM, y: 400 - hingeHeight(pose.radius) })).toBe('body');
+    // Gelenk mit Griff liegt über der Mitte zwischen Spitze und Mine
+    expect(compassPartAt(pose, { x: 300 + 20 * MM, y: 400 - hingeHeight(pose.radius) - 5 * MM })).toBe('handle');
+    // Schenkel zur Spitze
+    expect(compassPartAt(pose, { x: 300 + 5 * MM, y: 400 - hingeHeight(pose.radius) / 4 })).toBe('body');
     // Unter der Verbindungslinie ist nichts
     expect(compassPartAt(pose, { x: 300 + 20 * MM, y: 400 + 15 * MM })).toBeNull();
+  });
+
+  it('hat einen Fangbereich um die schmalen Teile', () => {
+    // 6 mm neben der Spitze: ohne Fangbereich nichts, mit 8 mm die Spitze
+    const near = { x: 300 - 6 * MM, y: 400 };
+    expect(compassPartAt(pose, near)).toBeNull();
+    expect(compassPartAt(pose, near, 8 * MM)).toBe('body');
   });
 
   it('dreht mit: Mine liegt in Richtung des Winkels', () => {
@@ -124,6 +135,41 @@ describe('Rastpunkte der Spitze', () => {
     ];
     expect(snapCenter({ x: 8, y: 1 }, targets, 5)).toEqual({ x: 10, y: 0 });
     expect(snapCenter({ x: 5, y: 9 }, targets, 5)).toEqual({ x: 5, y: 9 });
+  });
+});
+
+describe('Gitter der Vorlage', () => {
+  const a4 = { kind: 'blank' as const, width: 210 * MM, height: 297 * MM };
+
+  it('rastet auf Kästchen-Ecken ein (5 mm)', () => {
+    const grid = snapGridForSource({ ...a4, background: 'grid' })!;
+    expect(grid).not.toBeNull();
+    const x = grid.xs[3]!;
+    const y = grid.ys[7]!;
+    expect(grid.xs[4]! - x).toBeCloseTo(5 * MM);
+    const snapped = snapCenter({ x: x + 1.2 * MM, y: y - 1 * MM }, { points: [], grid }, 3 * MM);
+    expect(snapped.x).toBeCloseTo(x);
+    expect(snapped.y).toBeCloseTo(y);
+  });
+
+  it('kennt Millimeterpapier und Koordinatensysteme, aber keine Lineatur und keine PDF-Seite', () => {
+    const mm = snapGridForSource({ ...a4, background: 'mm' })!;
+    expect(mm.xs[1]! - mm.xs[0]!).toBeCloseTo(MM);
+    expect(snapGridForSource({ ...a4, background: 'coord1' })).not.toBeNull();
+    expect(snapGridForSource({ ...a4, background: 'coord4' })).not.toBeNull();
+    expect(snapGridForSource({ ...a4, background: 'lined' })).toBeNull();
+    expect(snapGridForSource({ ...a4, background: 'plain' })).toBeNull();
+    expect(snapGridForSource({ kind: 'pdf', index: 0 })).toBeNull();
+    expect(snapGridForSource(undefined)).toBeNull();
+  });
+
+  it('rastet nicht weit außerhalb des Gitters ein, Strichenden gehen vor', () => {
+    const grid = snapGridForSource({ ...a4, background: 'grid' })!;
+    expect(nearestGridPoint(grid, { x: -100 * MM, y: 50 * MM })).toBeNull();
+    const x = grid.xs[2]!;
+    const y = grid.ys[2]!;
+    const end = { x: x + 1 * MM, y };
+    expect(snapCenter({ x: x + 1 * MM, y: y + 0.2 }, { points: [end], grid }, 3 * MM)).toEqual(end);
   });
 });
 

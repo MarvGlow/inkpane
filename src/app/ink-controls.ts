@@ -489,7 +489,7 @@ export class InkControls {
       radiusRow.hidden = !compass;
       if (document.activeElement !== radiusInput) radiusInput.value = radiusText(settings.compassRadiusMm);
       hint.textContent = compass
-        ? 'Spitze mit einem Finger verschieben (rastet an Strichenden und Ecken ein), an der Mine den Radius einstellen. Stift und Textmarker zeichnen auf dem Zirkel bzw. an der Mine einen Bogen um die Spitze. Wird nicht gespeichert.'
+        ? 'An Spitze oder Schenkel verschieben (rastet an Strichenden, Ecken und Gitterpunkten ein). Griff um die Spitze drehen zeichnet einen Bogen; an der Mine: nach außen bzw. innen ziehen = Radius, seitlich = Bogen. Stift und Textmarker zeichnen auf dem Zirkel einen Bogen. Wird nicht gespeichert.'
         : 'Mit einem Finger verschieben, mit zwei Fingern drehen (rastet bei 0°, 45°, 90° … ein). Stift und Textmarker zeichnen nahe der Kante genau an ihr entlang. Wird nicht gespeichert.';
     };
     render(this.ruler.settings);

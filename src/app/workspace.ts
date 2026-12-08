@@ -16,7 +16,7 @@ import { PenInput } from '../ink/pen-input';
 import { ToolState } from '../ink/tool-state';
 import { RulerState } from '../ink/ruler-state';
 import { RulerOverlay } from '../ink/ruler-overlay';
-import { compassSnapPoints } from '../ink/compass';
+import { compassSnapPoints, snapGridForSource } from '../ink/compass';
 import { Presenter } from '../present/presenter';
 import { PresentControls } from './present-controls';
 import { DocumentPersistence } from '../save/persistence';
@@ -347,9 +347,11 @@ export class Workspace {
     });
     pen.setImageMenu((page, image, at) => this.openImageMenu(tab, page, image, at.clientX, at.clientY));
     // Lineal bzw. Geodreieck: Stift und Textmarker zeichnen an seinen Kanten entlang; am Zirkel
-    // Bögen (seine Spitze rastet auf Strichenden und Ecken der Seite ein)
+    // Bögen (seine Spitze rastet auf Strichenden, Ecken und Gitterpunkten der Vorlage ein)
     const ruler = new RulerOverlay(viewer, this.ruler);
-    ruler.setSnapTargets((page) => compassSnapPoints(ink.strokes(page)));
+    ruler.setSnapTargets((page) => ({ points: compassSnapPoints(ink.strokes(page)), grid: snapGridForSource(ink.pageSource(page)) }));
+    // Finger bzw. Maus am Griff oder seitlich an der Mine: Bogen zeichnen wie mit dem Stift
+    ruler.setArcStarter((page, guide, start) => pen.startArc(page, guide, start));
     pen.setGuides(ruler);
     viewer.onChange(() => ruler.refresh());
     ruler.onChange(() => {

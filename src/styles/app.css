@@ -1195,6 +1195,19 @@ body {
 }
 
 /* Zirkel (Etappe 18): Kreis der Mine, Nadel, Mine, Gelenk, Mittelpunkt */
+.compass-hit {
+  fill: none;
+  stroke: transparent;
+  /* Fangbereich: doppelt COMPASS_HIT_PX (ink/compass.ts), unabhängig vom Zoom */
+  stroke-width: 36px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  touch-action: none;
+  cursor: grab;
+}
+
 .compass-circle {
   fill: none;
   stroke: rgb(3 105 161 / 0.5);

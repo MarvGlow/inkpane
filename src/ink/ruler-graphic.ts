@@ -196,12 +196,15 @@ export class RulerGraphic {
   readonly element: SVGSVGElement;
   /** Die Fläche des Hilfsmittels (nimmt Finger und Maus an) */
   readonly body: SVGPathElement;
+  /** Zirkel: breiter, unsichtbarer Fangbereich um Spitze, Schenkel, Griff und Mine (in Bildschirmpixeln) */
+  readonly hit: SVGPathElement;
   /** Gebaute Form: Art und beim Zirkel der Radius */
   private built = '';
 
   constructor() {
     this.element = svg('svg', { class: 'ruler', 'aria-hidden': 'true' });
     this.body = svg('path', { class: 'ruler-body' });
+    this.hit = svg('path', { class: 'compass-hit' });
   }
 
   /** Lage `pose` auf einer Seite mit `cssPerPt` CSS-Pixeln pro PDF-Punkt */
@@ -278,6 +281,8 @@ export class RulerGraphic {
     const lead = svg('path', { class: 'compass-lead', d: `M${p(leadEnd.x, leadEnd.y)}L${round(radius)} 0` });
     const hingeDot = svg('circle', { class: 'compass-hinge', cx: round(hinge.x), cy: round(hinge.y), r: round(1.6 * MM) });
     const center = svg('path', { class: 'compass-center', d: `M${round(-1.4 * MM)} 0h${round(2.8 * MM)}M0 ${round(-1.4 * MM)}v${round(2.8 * MM)}` });
-    this.element.replaceChildren(guide, this.body, needle, lead, hingeDot, center);
+    const top = { x: hinge.x, y: hinge.y - HANDLE_LENGTH };
+    this.hit.setAttribute('d', `M0 0L${p(hinge.x, hinge.y)}L${round(radius)} 0M${p(hinge.x, hinge.y)}L${p(top.x, top.y)}`);
+    this.element.replaceChildren(guide, this.hit, this.body, needle, lead, hingeDot, center);
   }
 }

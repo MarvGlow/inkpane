@@ -22,7 +22,7 @@ Stand: 08.12.2026
 | 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2, beides geprüft (08.12.2026) |
 | 16 | Leeres Dokument | ✅ abgeschlossen (08.12.2026, 0.17.0), auf dem Surface geprüft (08.12.2026) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | ✅ abgeschlossen (08.12.2026, 0.18.0), Prüfung auf dem Surface steht aus |
-| 18 | Zirkel | ✅ abgeschlossen (08.12.2026, 0.19.0), Prüfung auf dem Surface steht aus |
+| 18 | Zirkel | ✅ abgeschlossen (08.12.2026, 0.19.0), auf dem Surface geprüft (08.12.2026); Korrekturen in 0.19.1, Prüfung steht aus |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -607,6 +607,20 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Bogenende, Radius „3,5“ im Menü. **Nicht prüfbar** dort: Surface Pen und Finger (Druck,
   Handballen, Gradanzeige beim echten Zeichnen), Präsentationsfenster auf dem zweiten Bildschirm
 
+### Korrekturen in 0.19.1 (Prüfung vom 08.12.2026)
+
+- Rückmeldung: Mit Finger und Maus ließ sich kein Kreis ziehen (an der Mine sprang nur der
+  Radius), die Spitze rastete nicht am Gitter der Vorlage ein, und beim Verschieben bewegte sich
+  manchmal die Ansicht
+- Ursachen: Finger und Maus konnten nur verschieben bzw. den Radius ändern; Spitze und Schenkel
+  waren bei kleinem Zoom nur wenige Pixel breit, daneben scrollte der Finger die Seite; das
+  Einrasten kannte nur Strichenden und Ecken
+- Behoben: Griff drehen zeichnet; an der Mine entscheidet die erste Bewegung (radial = Radius,
+  seitlich = Bogen); unsichtbarer Fangbereich von 18 px um alle Teile; Einrasten auch auf
+  Gitterpunkte (Kariert, Millimeterpapier, Koordinatensysteme). Im Browser mit der Maus
+  geprüft (voller Kreis am Griff, Radius 35 → 49,5 mm radial, Bogen 120° seitlich, Greifen
+  12 px neben der Spitze ohne Scrollen, Einrasten am Kästchengitter); 286 Tests
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -746,6 +760,13 @@ Etappen und in der Git-Historie dieser Datei.
 - [ ] Zeichenleiste oben: alle Knöpfe sichtbar, nichts überlappt, Höhe bleibt beim Werkzeugwechsel
 - [ ] Zeichenleiste unten, links und rechts (Einstellungen): ebenso
 - [ ] Obere Leiste: nichts unter den Fensterknöpfen; „Kopieren“ grau ohne Auswahl, aktiv mit Auswahl
+
+**0.19.1 auf dem Surface**
+
+- [ ] Mit dem Finger am Griff einen vollen Kreis ziehen; an der Mine seitlich (Bogen) und
+  radial (Radius) ziehen
+- [ ] Spitze auf Kästchen-, Millimeter- und Koordinaten-Gitter ziehen: rastet ein
+- [ ] Zirkel bei kleinem Zoom an Spitze und Schenkeln greifen: die Ansicht bleibt stehen
 
 **0.19.0 (Etappe 18) auf dem Surface**
 
