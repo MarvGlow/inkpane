@@ -29,10 +29,12 @@ import { isClosedShape, type ShapeKind } from '../ink/stroke';
 import { OBJECT_CHOICES, type ObjectKind } from '../ink/objects';
 import type { RulerSettings, RulerState } from '../ink/ruler-state';
 import type { RulerKind } from '../ink/ruler';
+import { MAX_COMPASS_RADIUS_MM, MIN_COMPASS_RADIUS_MM, parseRadiusCm } from '../ink/compass';
 
 const RULER_KINDS: { kind: RulerKind; label: string; icon: IconName }[] = [
   { kind: 'ruler', label: 'Lineal', icon: 'ruler' },
   { kind: 'triangle', label: 'Geodreieck', icon: 'triangle' },
+  { kind: 'compass', label: 'Zirkel', icon: 'compass' },
 ];
 const OBJECT_ICONS: Record<ObjectKind, IconName> = {
   note: 'objNote',
@@ -253,7 +255,7 @@ export class InkControls {
       this.iconButton('paste', 'Einfügen (Strg+V): zuletzt kopierte Auswahl bzw. Bild aus der Zwischenablage', handlers.paste),
     );
 
-    // Lineal bzw. Geodreieck: Antippen blendet ein/aus, langes Drücken (Rechtsklick) wählt
+    // Lineal, Geodreieck bzw. Zirkel: Antippen blendet ein/aus, langes Drücken (Rechtsklick) wählt
     this.rulerButton = h('button', { type: 'button', class: 'icon-btn ruler-btn' });
     this.rulerButton.addEventListener('click', () => ruler.update({ visible: !ruler.settings.visible }));
     onLongPress(this.rulerButton, () => this.openRulerPopover());
@@ -412,7 +414,7 @@ export class InkControls {
 
   private renderRuler(settings: RulerSettings): void {
     const choice = RULER_KINDS.find((k) => k.kind === settings.kind) ?? RULER_KINDS[0]!;
-    const label = `${choice.label} ${settings.visible ? 'ausblenden' : 'einblenden'} – lange drücken: Lineal oder Geodreieck, im Präsentationsfenster zeigen`;
+    const label = `${choice.label} ${settings.visible ? 'ausblenden' : 'einblenden'} – lange drücken: Lineal, Geodreieck oder Zirkel, Radius, im Präsentationsfenster zeigen`;
     this.rulerButton.title = label;
     this.rulerButton.setAttribute('aria-label', label);
     this.rulerButton.setAttribute('aria-pressed', String(settings.visible));
@@ -422,7 +424,7 @@ export class InkControls {
     }
   }
 
-  /** Auswahl: Lineal oder Geodreieck (blendet es ein) und ob es im Präsentationsfenster erscheint */
+  /** Auswahl: Lineal, Geodreieck oder Zirkel (blendet es ein), Radius des Zirkels und ob es im Präsentationsfenster erscheint */
   private openRulerPopover(): void {
     const wasOpen = this.popover?.classList.contains('ruler-popover');
     this.closePopover();
@@ -447,25 +449,61 @@ export class InkControls {
       present.append(button);
       return { option, button };
     });
+    // Zirkel: Radius als Zahl (cm); Ziehen an der Mine bleibt der Hauptweg
+    const radiusInput = h('input', {
+      type: 'text',
+      inputmode: 'decimal',
+      class: 'page-input compass-radius-input',
+      'aria-label': 'Radius in Zentimetern',
+      title: `Radius in cm (${MIN_COMPASS_RADIUS_MM / 10} bis ${MAX_COMPASS_RADIUS_MM / 10}, auf halbe Millimeter)`,
+    }) as HTMLInputElement;
+    const applyRadius = (): void => {
+      const mm = parseRadiusCm(radiusInput.value);
+      if (mm === null) {
+        showToast(`Bitte einen Radius zwischen ${MIN_COMPASS_RADIUS_MM / 10} und ${MAX_COMPASS_RADIUS_MM / 10} cm eingeben.`, 'error');
+        radiusInput.value = radiusText(this.ruler.settings.compassRadiusMm);
+        return;
+      }
+      this.ruler.update({ compassRadiusMm: mm, kind: 'compass', visible: true });
+    };
+    radiusInput.addEventListener('change', applyRadius);
+    radiusInput.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // Tastenkürzel der Seite nicht auslösen
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyRadius();
+        radiusInput.select();
+      }
+    });
+    const radiusRow = h(
+      'div',
+      { class: 'compass-radius' },
+      h('div', { class: 'popover-title popover-section' }, 'Radius des Zirkels'),
+      h('label', { class: 'compass-radius-row' }, radiusInput, h('span', {}, 'cm')),
+    );
+    const hint = h('p', { class: 'popover-hint' });
     const render = (settings: RulerSettings): void => {
       for (const { choice, button } of kindButtons) button.setAttribute('aria-pressed', String(choice.kind === settings.kind));
       for (const { option, button } of presentButtons) button.setAttribute('aria-pressed', String(option.value === settings.present));
+      const compass = settings.kind === 'compass';
+      radiusRow.hidden = !compass;
+      if (document.activeElement !== radiusInput) radiusInput.value = radiusText(settings.compassRadiusMm);
+      hint.textContent = compass
+        ? 'Spitze mit einem Finger verschieben (rastet an Strichenden und Ecken ein), an der Mine den Radius einstellen. Stift und Textmarker zeichnen auf dem Zirkel bzw. an der Mine einen Bogen um die Spitze. Wird nicht gespeichert.'
+        : 'Mit einem Finger verschieben, mit zwei Fingern drehen (rastet bei 0°, 45°, 90° … ein). Stift und Textmarker zeichnen nahe der Kante genau an ihr entlang. Wird nicht gespeichert.';
     };
     render(this.ruler.settings);
     const unsubscribe = this.ruler.onChange(render);
 
     const popover = h(
       'div',
-      { class: 'popover ruler-popover', role: 'dialog', 'aria-label': 'Lineal und Geodreieck' },
-      h('div', { class: 'popover-title' }, 'Lineal und Geodreieck'),
+      { class: 'popover ruler-popover', role: 'dialog', 'aria-label': 'Lineal, Geodreieck und Zirkel' },
+      h('div', { class: 'popover-title' }, 'Lineal, Geodreieck und Zirkel'),
       kinds,
+      radiusRow,
       h('div', { class: 'popover-title popover-section' }, 'Im Präsentationsfenster'),
       present,
-      h(
-        'p',
-        { class: 'popover-hint' },
-        'Mit einem Finger verschieben, mit zwei Fingern drehen (rastet bei 0°, 45°, 90° … ein). Stift und Textmarker zeichnen nahe der Kante genau an ihr entlang. Wird nicht gespeichert.',
-      ),
+      hint,
     );
     this.showPopover(popover, this.rulerButton);
     const cleanup = this.popoverCleanup;
@@ -628,4 +666,9 @@ function describePreset(preset: PenPreset): string {
   const name = colors.find((c) => c.value === preset.color)?.label ?? 'eigene Farbe';
   const pressure = preset.tool === 'pen' ? `, Druck ${PRESSURE_LEVELS.find((l) => l.level === preset.pressure)?.label ?? ''}` : '';
   return `${preset.tool === 'pen' ? 'Stift' : 'Textmarker'} ${name} ${formatSize(preset.size)}${pressure}`;
+}
+
+/** Radius fürs Eingabefeld: „4,5“ (cm, ohne Einheit) */
+function radiusText(mm: number): string {
+  return (mm / 10).toLocaleString('de-DE', { maximumFractionDigits: 2, useGrouping: false });
 }

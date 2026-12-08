@@ -371,7 +371,7 @@ jede für sich auf dem Surface geprüft werden kann.
 **Optional (nicht geplant): Textfelder** – getippter Text (Bildschirmtastatur) in Objekten
 oder als eigenes Textfeld; nur bei Bedarf
 
-### 3.13 Werkzeuge und Seiten (Etappen 14–17, Wünsche vom 07.12.2026)
+### 3.13 Werkzeuge und Seiten (Etappen 14–18, Wünsche vom 07. und 08.12.2026)
 
 Aufgeteilt in vier Etappen, damit jede für sich auf dem Surface geprüft werden kann. Die
 Reihenfolge ist ein Vorschlag; Etappe 14 zuerst, weil sie klein ist und die Vorlagen im
@@ -469,27 +469,33 @@ Querformat möglich macht.
   (mittig an der Stelle des Loslassens; neben der Seite: aktuelle Seite). PNG, JPEG, WebP, GIF
   (erstes Bild); Aufbereitung wie in Etappe 12
 
-**Etappe 18 – Zirkel (geplant; Idee vom 08.12.2026)**
+**Etappe 18 – Zirkel (umgesetzt in 0.19.0; Idee vom 08.12.2026)**
 
 - Ziel: Kreisbögen und Kreise mit festem Radius um einen gewählten Mittelpunkt zeichnen – wie mit
   dem Schulzirkel an der Tafel (Konstruktionen, Mittelsenkrechte, Dreiecke aus drei Seiten)
-- Entwurf der Bedienung (vor der Umsetzung abzustimmen):
-  - **Zirkel als drittes Hilfsmittel** neben Lineal und Geodreieck (gleicher Knopf, Wahl per
-    langem Drücken bzw. Rechtsklick; Antippen blendet ein/aus)
-  - **Mittelpunkt setzen:** die Zirkelspitze mit dem Finger (bzw. mit dem Hand-Werkzeug auch mit
-    dem Stift) an die gewünschte Stelle ziehen
-  - **Radius einstellen:** den Schenkel mit der Mine ziehen; Anzeige des Radius in cm (bezogen
-    auf die Seite, wie die Skalen von Lineal und Geodreieck), rastet leicht auf ganze bzw. halbe
-    Millimeter ein
-  - **Zeichnen:** Stift bzw. Textmarker nahe der Mine (bzw. irgendwo auf dem Zirkel) bewegen –
-    gezeichnet wird ein Bogen mit genau diesem Radius; der Bogen folgt dem Winkel der
-    Stiftbewegung (auch über 360° zum vollen Kreis), Gradanzeige des überstrichenen Winkels
+- **Zirkel als drittes Hilfsmittel** neben Lineal und Geodreieck (gleicher Knopf, Wahl per
+  langem Drücken bzw. Rechtsklick; Antippen blendet ein/aus). Gezeichnet von der Seite gesehen:
+  Spitze, zwei Schenkel mit Gelenk und Griff, Mine mit Griffring; dazu der Kreis der Mine als
+  feine gestrichelte Linie
+- **Mittelpunkt setzen:** den Zirkel (Spitze, Schenkel oder Griff) mit dem Finger bzw. der Maus
+  (mit dem Hand-Werkzeug auch mit dem Stift) verschieben. Die Spitze **rastet auf Strichenden
+  und Ecken** ein (Anfang und Ende jedes Strichs, Ecken von Strecken, Rechtecken und Dreiecken;
+  Fangbereich ca. 14 Bildschirmpunkte) – nicht auf Gitterpunkte der Vorlagen (Entscheidung
+  08.12.2026)
+- **Radius einstellen:** die Mine (Griffring) ziehen; Anzeige „r = 4,5 cm“ (bezogen auf die
+  Seite, wie die Skalen von Lineal und Geodreieck), rastet auf halbe Millimeter. Zusätzlich
+  **als Zahl** im Menü des Knopfs (Feld „Radius des Zirkels“, cm mit Komma oder Punkt,
+  0,5–50 cm; Entscheidung 08.12.2026). Der Radius gilt für alle Tabs und wird gemerkt
+- **Zeichnen:** Stift bzw. Textmarker auf dem Zirkel oder nahe der Mine (bis ca. 22 px neben dem
+  Griffring) aufsetzen – gezeichnet wird ein Bogen mit genau diesem Radius, beginnend an der
+  Mine; der Bogen folgt dem Winkel der Stiftbewegung um die Spitze (auch über 360° zum vollen
+  Kreis, mehr nicht), der Zirkel dreht mit, Gradanzeige des überstrichenen Winkels. Nur
+  Antippen zeichnet nichts. Keine Formerkennung für Bögen
 - Ergebnis ist ein gewöhnlicher Strich (Farbe und Stärke des Werkzeugs), wird gespeichert,
   lässt sich radieren, mit dem Lasso wählen und rückgängig machen. Der Zirkel selbst ist wie
   Lineal und Geodreieck ein Hilfsmittel: nicht gespeichert, im Präsentationsfenster umschaltbar
-- Offene Fragen: Mittelpunkt zusätzlich als kleines Kreuz auf der Seite markieren? Radius auch
-  per Zahl eingeben? Einrasten des Mittelpunkts auf Gitterpunkte der Vorlagen bzw. auf
-  Strichenden?
+- **Kein Kreuz** am Mittelpunkt (Entscheidung 08.12.2026): Die Spitze zeigt den Mittelpunkt,
+  solange der Zirkel eingeblendet ist; ein Kreuz zeichnet man bei Bedarf selbst
 
 ## 4. Nicht-funktionale Anforderungen
 
@@ -521,7 +527,7 @@ Querformat möglich macht.
 | 15 | Lineal und Geodreieck | Anlegen, drehen, am Rand entlang zeichnen |
 | 16 | Leeres Dokument | Neues Dokument ohne PDF, als neue PDF speichern |
 | 17 | Kopieren, Einfügen, Bild aus Datei | Lasso-Auswahl kopieren/ausschneiden/einfügen, Bilder per Dateidialog und Ziehen |
-| 18 | Zirkel (geplant) | Mittelpunkt setzen, Radius einstellen, Kreisbögen und Kreise zeichnen |
+| 18 | Zirkel | Mittelpunkt setzen, Radius einstellen, Kreisbögen und Kreise zeichnen |
 | – | Textfelder (optional) | Getippter Text, nur bei Bedarf |
 
 Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).

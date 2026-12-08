@@ -12,6 +12,8 @@ import { coveredByObject, createObject, isPageObject, placeObjectRect, type InkE
 import { imageAt } from './selection';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP } from '../app/long-press';
 import { EDGE_SNAP_PX, projectToEdge, type GuideEdge } from './ruler';
+import { ArcTracker, LEAD_SNAP_PX } from './compass';
+import type { ArcGuide } from './ruler-overlay';
 
 /** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
 export interface LaserSink {
@@ -54,9 +56,15 @@ const MIN_SHAPE_PX = 4;
 const BUTTON_BARREL = 2;
 const BUTTON_ERASER = 32;
 
-/** Lineal bzw. Geodreieck: Kante, an der ein Strich ab `p` entlanglaufen soll (oder `null`) */
+/** Lineal, Geodreieck bzw. Zirkel, an dem Stift und Textmarker entlangzeichnen */
 export interface GuideProvider {
+  /** Lineal bzw. Geodreieck: Kante, an der ein Strich ab `p` entlanglaufen soll (oder `null`) */
   guideAt(page: number, p: { x: number; y: number }, maxDistance: number): GuideEdge | null;
+  /** Zirkel: Bogen, den ein Strich ab `p` zeichnen soll (oder `null`) */
+  arcAt(page: number, p: { x: number; y: number }, maxDistance: number): ArcGuide | null;
+  /** Zirkel folgt dem Bogen (Mine bei `angle`, überstrichener Winkel `sweep`) */
+  followArc(angle: number, sweep: number): void;
+  endArc(): void;
 }
 
 /** Die Seitenansicht, auf der gezeichnet wird. */
@@ -92,6 +100,8 @@ interface DrawGesture extends PageGesture {
   shaped: boolean;
   /** Am Lineal bzw. Geodreieck: Kante und Abstand der Strichmitte von ihr (PDF-Punkte) */
   guide: { edge: GuideEdge; offset: number } | null;
+  /** Am Zirkel: der Bogen, der der Drehung des Stifts um den Mittelpunkt folgt */
+  arc: ArcTracker | null;
 }
 
 /** Werkzeug „Form“: Form von `from` bis zur aktuellen Stelle aufziehen */
@@ -462,7 +472,10 @@ export class PenInput {
       const at = { x: (event.clientX - base.left) * base.ptPerCss, y: (event.clientY - base.top) * base.ptPerCss };
       const edge = this.guides?.guideAt(page, at, EDGE_SNAP_PX * base.ptPerCss) ?? null;
       const guide = edge ? { edge, offset: style.width / 2 } : null;
-      this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0, hold: null, holdTimer: 0, shaped: false, guide };
+      // Am Zirkel: Bogen ab der Mine (die Strichmitte liegt genau auf dem Kreis)
+      const arcGuide = this.guides?.arcAt(page, at, LEAD_SNAP_PX * base.ptPerCss) ?? null;
+      const arc = arcGuide ? new ArcTracker(arcGuide.center, arcGuide.radius, arcGuide.angle, at) : null;
+      this.gesture = { ...base, kind: 'draw', stroke: createStroke(strokeTool, style.color, style.width, style.spread), drawn: 0, hold: null, holdTimer: 0, shaped: false, guide, arc };
       if (touchActionBefore !== null) this.probe?.probe.down(event, touchActionBefore);
     }
     this.updateEraserCursor(event);
@@ -631,7 +644,10 @@ export class PenInput {
     this.releaseScroll();
     const gesture = this.gesture;
     if (gesture?.kind === 'draw' || gesture?.kind === 'shape') {
-      if (gesture.kind === 'draw') clearTimeout(gesture.holdTimer);
+      if (gesture.kind === 'draw') {
+        clearTimeout(gesture.holdTimer);
+        if (gesture.arc) this.guides?.endArc();
+      }
       this.gesture = null;
       this.touchGesture = false;
       this.overlay.cancelLive(gesture.page);
@@ -673,6 +689,14 @@ export class PenInput {
       case 'draw':
         clearTimeout(gesture.holdTimer);
         // Der Strich ist schon gezeichnet; nur noch ins Dokument übernehmen
+        if (gesture.arc) {
+          this.guides?.endArc();
+          // Nur auf den Zirkel getippt (kein Bogen): nichts zeichnen
+          if (pointCount(gesture.stroke) < 2) {
+            this.overlay.cancelLive(gesture.page);
+            break;
+          }
+        }
         this.overlay.endLive(gesture.page);
         if (gesture.stroke.points.length > 0) this.ink.addStroke(gesture.page, gesture.stroke, true);
         if (this.probe) {
@@ -767,6 +791,16 @@ export class PenInput {
       const pressure = e.pointerType === 'pen' ? e.pressure : 0.5;
       let x = (e.clientX - g.left) * g.ptPerCss;
       let y = (e.clientY - g.top) * g.ptPerCss;
+      if (g.arc) {
+        const arc = g.arc;
+        // Erster Punkt: an der Mine; danach die überstrichenen Punkte des Bogens
+        if (g.stroke.points.length === 0) {
+          const start = arc.pointAt(arc.angle);
+          appendPoint(g.stroke, start.x, start.y, pressure, 0);
+        }
+        for (const q of arc.follow({ x, y })) appendPoint(g.stroke, q.x, q.y, pressure, minDistance);
+        continue;
+      }
       if (g.guide) ({ x, y } = projectToEdge(g.guide.edge, { x, y }, g.guide.offset));
       appendPoint(g.stroke, x, y, pressure, minDistance);
     }
@@ -774,6 +808,10 @@ export class PenInput {
     if (count > g.drawn) {
       this.overlay.drawLive(g.page, g.stroke);
       g.drawn = count;
+    }
+    if (g.arc) {
+      this.guides?.followArc(g.arc.angle, g.arc.sweep);
+      return; // Bogen am Zirkel: keine Formerkennung
     }
     const last = events[events.length - 1];
     // Am Lineal ist der Strich ohnehin gerade: keine Formerkennung

@@ -16,6 +16,7 @@ import { PenInput } from '../ink/pen-input';
 import { ToolState } from '../ink/tool-state';
 import { RulerState } from '../ink/ruler-state';
 import { RulerOverlay } from '../ink/ruler-overlay';
+import { compassSnapPoints } from '../ink/compass';
 import { Presenter } from '../present/presenter';
 import { PresentControls } from './present-controls';
 import { DocumentPersistence } from '../save/persistence';
@@ -345,8 +346,10 @@ export class Workspace {
       if (this.tabs.active === tab) this.inkControls.setCanCopy(hasSelection);
     });
     pen.setImageMenu((page, image, at) => this.openImageMenu(tab, page, image, at.clientX, at.clientY));
-    // Lineal bzw. Geodreieck: Stift und Textmarker zeichnen an seinen Kanten entlang
+    // Lineal bzw. Geodreieck: Stift und Textmarker zeichnen an seinen Kanten entlang; am Zirkel
+    // Bögen (seine Spitze rastet auf Strichenden und Ecken der Seite ein)
     const ruler = new RulerOverlay(viewer, this.ruler);
+    ruler.setSnapTargets((page) => compassSnapPoints(ink.strokes(page)));
     pen.setGuides(ruler);
     viewer.onChange(() => ruler.refresh());
     ruler.onChange(() => {

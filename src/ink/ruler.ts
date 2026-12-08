@@ -1,4 +1,5 @@
 import { MM } from '../pdf/page-source';
+import { compassBounds, compassPartAt, DEFAULT_COMPASS_RADIUS_MM } from './compass';
 
 /**
  * Lineal und Geodreieck (Etappe 15): Hilfsmittel über der Seite, kein Teil des Dokuments.
@@ -8,13 +9,25 @@ import { MM } from '../pdf/page-source';
  * ist: beim Lineal die Mitte, beim Geodreieck die Mitte der langen Kante (Nullpunkt der Skalen).
  * Auf der Seite liegt es bei `x`, `y`, gedreht um `angle` (Bogenmaß, im Uhrzeigersinn wie CSS).
  */
-export type RulerKind = 'ruler' | 'triangle';
+export type RulerKind = 'ruler' | 'triangle' | 'compass';
+/** Hilfsmittel mit geraden Kanten */
+export type StraightKind = Exclude<RulerKind, 'compass'>;
 
 export interface RulerPose {
   kind: RulerKind;
   x: number;
   y: number;
   angle: number;
+  /**
+   * Nur Zirkel (Etappe 18, siehe compass.ts): Abstand Spitze–Mine in PDF-Punkten. Beim Zirkel
+   * ist (`x`, `y`) die Spitze und `angle` die Richtung zur Mine.
+   */
+  radius?: number;
+}
+
+/** Radius des Zirkels (PDF-Punkte) */
+export function compassRadius(pose: RulerPose): number {
+  return pose.radius ?? DEFAULT_COMPASS_RADIUS_MM * MM;
 }
 
 export interface Point {
@@ -36,7 +49,7 @@ export const EDGE_SNAP_PX = 22;
 export const ANGLE_SNAP_DEG = 2.5;
 
 /** Umriss im lokalen System, im Uhrzeigersinn (y nach unten) – Normale `(d.y, −d.x)` zeigt nach außen */
-export function rulerOutline(kind: RulerKind): Point[] {
+export function rulerOutline(kind: StraightKind): Point[] {
   if (kind === 'ruler') {
     const l = RULER_LENGTH / 2;
     const w = RULER_WIDTH / 2;
@@ -56,20 +69,32 @@ export function rulerOutline(kind: RulerKind): Point[] {
 }
 
 /** Kanten, an denen gezeichnet werden kann: beim Lineal die langen Seiten, beim Geodreieck alle drei */
-function drawingEdges(kind: RulerKind): [Point, Point][] {
+function drawingEdges(kind: StraightKind): [Point, Point][] {
   const o = rulerOutline(kind);
   const edges = o.map((a, i): [Point, Point] => [a, o[(i + 1) % o.length]!]);
   return kind === 'ruler' ? [edges[0]!, edges[2]!] : edges;
 }
 
 /** Umgebendes Rechteck im lokalen System */
-export function rulerBounds(kind: RulerKind): { x: number; y: number; width: number; height: number } {
+export function rulerBounds(kind: StraightKind): { x: number; y: number; width: number; height: number } {
   const o = rulerOutline(kind);
   const xs = o.map((p) => p.x);
   const ys = o.map((p) => p.y);
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** Umgebendes Rechteck im lokalen System für jedes Hilfsmittel (beim Zirkel abhängig vom Radius) */
+export function poseBounds(pose: RulerPose): { x: number; y: number; width: number; height: number } {
+  return pose.kind === 'compass' ? compassBounds(compassRadius(pose)) : rulerBounds(pose.kind);
+}
+
+/** Mitte des Hilfsmittels im lokalen System (beim Zirkel die Mitte zwischen Spitze und Mine) */
+export function poseCenter(pose: RulerPose): Point {
+  if (pose.kind === 'compass') return { x: compassRadius(pose) / 2, y: 0 };
+  const b = rulerBounds(pose.kind);
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
 export function toPage(pose: RulerPose, p: Point): Point {
@@ -88,6 +113,7 @@ export function toLocal(pose: RulerPose, p: Point): Point {
 
 /** Liegt der Seitenpunkt `p` auf dem Hilfsmittel? */
 export function insideRuler(pose: RulerPose, p: Point): boolean {
+  if (pose.kind === 'compass') return compassPartAt({ ...pose, radius: compassRadius(pose) }, p) !== null;
   const q = toLocal(pose, p);
   const o = rulerOutline(pose.kind);
   let inside = false;
@@ -112,6 +138,7 @@ export interface GuideEdge {
  * entfernt ist und neben der er liegt (nicht hinter ihrem Ende). Sonst `null` (frei zeichnen).
  */
 export function guideEdgeAt(pose: RulerPose, p: Point, maxDistance: number): GuideEdge | null {
+  if (pose.kind === 'compass') return null;
   const inside = insideRuler(pose, p);
   const q = toLocal(pose, p);
   let best: { edge: [Point, Point]; distance: number } | null = null;

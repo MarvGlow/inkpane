@@ -22,7 +22,7 @@ Stand: 08.12.2026
 | 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2, beides geprüft (08.12.2026) |
 | 16 | Leeres Dokument | ✅ abgeschlossen (08.12.2026, 0.17.0), auf dem Surface geprüft (08.12.2026) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | ✅ abgeschlossen (08.12.2026, 0.18.0), Prüfung auf dem Surface steht aus |
-| 18 | Zirkel | geplant (Idee vom 08.12.2026), Bedienung vor dem Start abstimmen |
+| 18 | Zirkel | ✅ abgeschlossen (08.12.2026, 0.19.0), Prüfung auf dem Surface steht aus |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -588,6 +588,25 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Clipboard API ist dort gesperrt (Bild in die Windows-Zwischenablage, Lesen beim Knopf
   „Einfügen“), und echtes Strg+V löst dort kein Einfügen-Ereignis aus – das gehört auf das Surface
 
+## Etappe 18 – Zirkel (abgeschlossen, 0.19.0)
+
+- Bedienung am 08.12.2026 abgestimmt: kein Kreuz am Mittelpunkt, Radius zusätzlich als Zahl im
+  Menü, Spitze rastet auf Strichenden und Ecken ein (nicht auf Gitterpunkte)
+- **Zirkel** als drittes Hilfsmittel im Knopf von Lineal und Geodreieck: verschieben mit Finger
+  bzw. Maus, Radius an der Mine ziehen (halbe Millimeter, Anzeige in cm) oder im Menü eingeben;
+  Stift bzw. Textmarker auf dem Zirkel oder an der Mine zeichnet einen Bogen um die Spitze, der
+  der Stiftdrehung folgt (höchstens ein voller Kreis), mit Gradanzeige
+- Umsetzung: `ink/compass.ts` (Geometrie, Rastpunkte, `ArcTracker`), Erweiterung von
+  `RulerPose` um den Radius, Grafik in `RulerGraphic`, Gesten in `RulerOverlay`, Bögen in
+  `PenInput`; das Präsentationsfenster zeigt den Zirkel über die bestehende Nachricht `ruler`
+- Tests: Radius (Rasten, Anzeige, Eingabe), Teile des Zirkels, Rastpunkte, Bogen (Vierteldrehung,
+  voller Kreis, Gegenrichtung, Stift über der Spitze), Einstellungen, Wechsel Lineal ↔ Zirkel –
+  282 Tests. Im Browser (Entwicklungsserver, Bereich von Claude) mit der Maus geprüft: Zirkel im
+  Menü wählen, Radius an der Mine ziehen (gemerkt als 55 mm), Bogen mit dem Stift-Werkzeug ab der
+  Mine (liegt genau auf dem Kreis, Zirkel dreht mit, Rückgängig aktiv), Spitze rastet auf das
+  Bogenende, Radius „3,5“ im Menü. **Nicht prüfbar** dort: Surface Pen und Finger (Druck,
+  Handballen, Gradanzeige beim echten Zeichnen), Präsentationsfenster auf dem zweiten Bildschirm
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -615,9 +634,8 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 9. ~~**Etappe 16 – Leeres Dokument**~~ erledigt (0.17.0), auf dem Surface geprüft (08.12.2026)
 10. ~~**Etappe 17 – Kopieren, Einfügen, Bild aus Datei**~~ erledigt (0.18.0), **Prüfung auf dem
     Surface steht aus** (siehe „Noch zu prüfen“)
-11. **Etappe 18 – Zirkel** (Idee vom 08.12.2026): ausgehend von einem gewählten Mittelpunkt
-    Kreisbögen mit festem Radius zeichnen; Entwurf und offene Fragen in SPEC, Etappe 18.
-    Vorher: Prüfung von 0.18.0/0.18.1 auf dem Surface
+11. ~~**Etappe 18 – Zirkel**~~ erledigt (0.19.0), **Prüfung auf dem Surface steht aus**
+    (zusammen mit 0.18.0/0.18.1, siehe „Noch zu prüfen“)
 12. Optional, nur bei Bedarf: **Textfelder** (getippter Text); ebenfalls offen: ein Bild der
     ganzen Auswahl zusätzlich in die Zwischenablage (für Word)
 
@@ -728,6 +746,19 @@ Etappen und in der Git-Historie dieser Datei.
 - [ ] Zeichenleiste oben: alle Knöpfe sichtbar, nichts überlappt, Höhe bleibt beim Werkzeugwechsel
 - [ ] Zeichenleiste unten, links und rechts (Einstellungen): ebenso
 - [ ] Obere Leiste: nichts unter den Fensterknöpfen; „Kopieren“ grau ohne Auswahl, aktiv mit Auswahl
+
+**0.19.0 (Etappe 18) auf dem Surface**
+
+- [ ] Zirkel im Menü des Lineal-Knopfs wählen; mit dem Finger verschieben, Handballen beim
+  Schreiben bewegt ihn nicht
+- [ ] Radius an der Mine mit dem Finger ziehen (Anzeige „r = … cm“, halbe Millimeter) und im
+  Menü eingeben; nach einem Neustart gemerkt
+- [ ] Bogen mit dem Stift ab der Mine: liegt genau auf dem Kreis, Druck wirkt, Gradanzeige,
+  voller Kreis endet bei 360°; Textmarker ebenso; Rückgängig, Radieren, Lasso, Speichern
+- [ ] Spitze auf eine Ecke eines Dreiecks bzw. ein Strichende ziehen: rastet ein
+  (Mittelsenkrechte konstruieren)
+- [ ] Im Präsentationsfenster zeigen bzw. nicht zeigen; Zirkel dreht dort beim Zeichnen mit
+- [ ] Mit dem Hand-Werkzeug verschiebt auch der Stift den Zirkel
 
 **0.13.0 (Etappe 12) auf dem Surface**
 

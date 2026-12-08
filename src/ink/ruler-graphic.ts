@@ -1,5 +1,6 @@
 import { MM } from '../pdf/page-source';
-import { RULER_LENGTH, RULER_SCALE_CM, RULER_WIDTH, TRIANGLE_HALF, TRIANGLE_SCALE_CM, rulerBounds, rulerOutline, type RulerKind, type RulerPose } from './ruler';
+import { RULER_LENGTH, RULER_SCALE_CM, RULER_WIDTH, TRIANGLE_HALF, TRIANGLE_SCALE_CM, compassRadius, poseBounds, rulerOutline, type RulerPose, type StraightKind } from './ruler';
+import { HANDLE_LENGTH, HANDLE_WIDTH, LEAD_RING, LEG_WIDTH, NEEDLE_RING, compassHinge } from './compass';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -195,7 +196,8 @@ export class RulerGraphic {
   readonly element: SVGSVGElement;
   /** Die Fläche des Hilfsmittels (nimmt Finger und Maus an) */
   readonly body: SVGPathElement;
-  private kind: RulerKind | null = null;
+  /** Gebaute Form: Art und beim Zirkel der Radius */
+  private built = '';
 
   constructor() {
     this.element = svg('svg', { class: 'ruler', 'aria-hidden': 'true' });
@@ -204,8 +206,13 @@ export class RulerGraphic {
 
   /** Lage `pose` auf einer Seite mit `cssPerPt` CSS-Pixeln pro PDF-Punkt */
   place(pose: RulerPose, cssPerPt: number): void {
-    if (pose.kind !== this.kind) this.build(pose.kind);
-    const b = rulerBounds(pose.kind);
+    const key = pose.kind === 'compass' ? `compass:${compassRadius(pose)}` : pose.kind;
+    if (key !== this.built) {
+      this.built = key;
+      if (pose.kind === 'compass') this.buildCompass(compassRadius(pose));
+      else this.build(pose.kind);
+    }
+    const b = poseBounds(pose);
     const k = cssPerPt;
     const style = this.element.style;
     style.width = `${b.width * k}px`;
@@ -216,9 +223,8 @@ export class RulerGraphic {
     this.element.classList.toggle('ruler-tiny', pxPerMm < LABELS_MIN_PX_PER_MM);
   }
 
-  private build(kind: RulerKind): void {
-    this.kind = kind;
-    const b = rulerBounds(kind);
+  private build(kind: StraightKind): void {
+    const b = poseBounds({ kind, x: 0, y: 0, angle: 0 });
     this.element.setAttribute('viewBox', `${round(b.x)} ${round(b.y)} ${round(b.width)} ${round(b.height)}`);
     this.element.dataset.kind = kind;
     const outline = rulerOutline(kind);
@@ -234,5 +240,44 @@ export class RulerGraphic {
       labels,
     );
     this.element.replaceChildren(...parts);
+  }
+
+  /**
+   * Zirkel (Etappe 18) von der Seite gesehen: Spitze im Ursprung, Mine bei (radius, 0), Gelenk
+   * mit Griff darüber. Dazu der Kreis, den die Mine beschreibt, als feine gestrichelte Linie.
+   */
+  private buildCompass(radius: number): void {
+    const b = poseBounds({ kind: 'compass', x: 0, y: 0, angle: 0, radius });
+    this.element.setAttribute('viewBox', `${round(b.x)} ${round(b.y)} ${round(b.width)} ${round(b.height)}`);
+    this.element.dataset.kind = 'compass';
+    const hinge = compassHinge(radius);
+    const p = (x: number, y: number): string => `${round(x)} ${round(y)}`;
+    // Schenkel als schmales Trapez vom Gelenk zur Spitze bzw. Mine
+    const leg = (tip: { x: number; y: number }, tipWidth: number): string => {
+      const dx = tip.x - hinge.x;
+      const dy = tip.y - hinge.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const nx = -dy / length;
+      const ny = dx / length;
+      const w0 = LEG_WIDTH / 2;
+      const w1 = tipWidth / 2;
+      return `M${p(hinge.x + nx * w0, hinge.y + ny * w0)}L${p(tip.x + nx * w1, tip.y + ny * w1)}L${p(tip.x - nx * w1, tip.y - ny * w1)}L${p(hinge.x - nx * w0, hinge.y - ny * w0)}Z`;
+    };
+    const ring = (cx: number, r: number): string => `M${p(cx - r, 0)}a${round(r)} ${round(r)} 0 1 0 ${round(2 * r)} 0a${round(r)} ${round(r)} 0 1 0 ${round(-2 * r)} 0Z`;
+    const handle = `M${p(hinge.x - HANDLE_WIDTH / 2, hinge.y)}h${round(HANDLE_WIDTH)}v${round(-HANDLE_LENGTH)}h${round(-HANDLE_WIDTH)}Z`;
+    // Die Schenkel enden kurz vor Spitze bzw. Mine; den Rest zeichnen Nadel und Mine
+    const toward = (from: { x: number; y: number }, to: { x: number; y: number }, distance: number): { x: number; y: number } => {
+      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+      return { x: from.x + ((to.x - from.x) * distance) / length, y: from.y + ((to.y - from.y) * distance) / length };
+    };
+    const needleEnd = toward({ x: 0, y: 0 }, hinge, 2.4 * MM);
+    const leadEnd = toward({ x: radius, y: 0 }, hinge, 2.4 * MM);
+    this.body.setAttribute('d', [leg(needleEnd, 1.6 * MM), leg(leadEnd, 2.4 * MM), handle, ring(radius, LEAD_RING), ring(0, NEEDLE_RING)].join(''));
+    const guide = svg('circle', { class: 'compass-circle', cx: 0, cy: 0, r: round(radius) });
+    const needle = svg('path', { class: 'compass-needle', d: `M${p(needleEnd.x, needleEnd.y)}L0 0` });
+    const lead = svg('path', { class: 'compass-lead', d: `M${p(leadEnd.x, leadEnd.y)}L${round(radius)} 0` });
+    const hingeDot = svg('circle', { class: 'compass-hinge', cx: round(hinge.x), cy: round(hinge.y), r: round(1.6 * MM) });
+    const center = svg('path', { class: 'compass-center', d: `M${round(-1.4 * MM)} 0h${round(2.8 * MM)}M0 ${round(-1.4 * MM)}v${round(2.8 * MM)}` });
+    this.element.replaceChildren(guide, this.body, needle, lead, hingeDot, center);
   }
 }

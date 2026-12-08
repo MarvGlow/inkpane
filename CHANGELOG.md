@@ -3,7 +3,24 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
-## [0.18.1] – 08.12.2026 – Knopf „Kopieren“, Leisten neu geordnet
+## [0.19.0] – 08.12.2026 – Etappe 18: Zirkel
+
+### Hinzugefügt
+
+- **Zirkel** als drittes Hilfsmittel neben Lineal und Geodreieck (Knopf lange drücken bzw.
+  Rechtsklick → „Zirkel“; Antippen blendet ein/aus). Kreisbögen und Kreise mit festem Radius
+  um einen gewählten Mittelpunkt – für Konstruktionen wie mit dem Schulzirkel
+- **Verschieben** mit Finger bzw. Maus (mit dem Hand-Werkzeug auch mit dem Stift); die Spitze
+  rastet auf Strichenden und Ecken von Formen ein
+- **Radius** an der Mine ziehen (Anzeige „r = 4,5 cm“, rastet auf halbe Millimeter) oder im
+  Menü als Zahl eingeben (0,5–50 cm); wird gemerkt
+- **Bogen zeichnen:** Stift bzw. Textmarker auf dem Zirkel oder an der Mine aufsetzen und um die
+  Spitze herumführen – der Bogen beginnt an der Mine, liegt genau auf dem Kreis und folgt der
+  Drehung (bis zum vollen Kreis); der Zirkel dreht mit, Gradanzeige des überstrichenen Winkels.
+  Der Bogen ist ein gewöhnlicher Strich (speichern, radieren, Lasso, Rückgängig)
+- Im Präsentationsfenster wie Lineal und Geodreieck zeigbar (Einstellung im selben Menü)
+
+ – 08.12.2026 – Knopf „Kopieren“, Leisten neu geordnet
 
 ### Hinzugefügt
 

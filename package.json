@@ -1,6 +1,6 @@
 {
   "name": "inkpane",
-  "version": "0.18.1",
+  "version": "0.19.0",
   "private": true,
   "description": "Schlankes PDF-Präsentations- und Zeichenwerkzeug für Surface Pro und Slim Pen 2",
   "type": "module",

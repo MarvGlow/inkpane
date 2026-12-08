@@ -27,7 +27,7 @@ index.html ──► src/main.ts
                  │    ├─ app/theme.ts       Design (Wie Windows / Hell / Dunkel), Farbe der Titelleiste
                  │    ├─ present/presenter.ts  Presenter: öffnet das Präsentationsfenster, überträgt den Stand
                  │    ├─ ink/tool-state.ts  ToolState: gewähltes Werkzeug, für alle Tabs gemeinsam
-                 │    ├─ ink/ruler-state.ts RulerState: Lineal/Geodreieck ein/aus, Art, im Präsentationsfenster
+                 │    ├─ ink/ruler-state.ts RulerState: Lineal/Geodreieck/Zirkel ein/aus, Art, Radius, im Präsentationsfenster
                  │    ├─ tabs/tab-list.ts   Reihenfolge und aktiver Tab (ohne DOM)
                  │    ├─ tabs/tab-bar.ts    Tab-Leiste
                  │    └─ je Tab:
@@ -41,7 +41,7 @@ index.html ──► src/main.ts
                  │         ├─ ink/ink-overlay.ts     InkOverlay: Zeichen-Canvas der sichtbaren Seiten
                  │         ├─ ink/pen-input.ts       PenInput: Pointer Events → Striche, Radierer, Handballen
                  │         │    └─ ink/lasso.ts      LassoSelection: Auswahl-Rahmen, Verschieben/Skalieren (Geometrie: ink/selection.ts)
-                 │         ├─ ink/ruler-overlay.ts   RulerOverlay: Lineal/Geodreieck über der Seite, Finger-Gesten (ink/ruler.ts, ink/ruler-graphic.ts)
+                 │         ├─ ink/ruler-overlay.ts   RulerOverlay: Lineal/Geodreieck/Zirkel über der Seite, Finger-Gesten (ink/ruler.ts, ink/compass.ts, ink/ruler-graphic.ts)
                  │         ├─ ink/objects.ts         Standardobjekte: Modell, Platzierung, Geometrie (Bildschirm und PDF)
                  │         ├─ ink/compose.ts         Zeichnen mit Objekten: Ebenen aufteilen, Reihenfolge, Textmarker über Objekten
                  │         ├─ ink/images.ts          Eingefügte Bilder: Bilddaten je Fenster (ImageStore), Aufbereiten, Zwischenablage
@@ -476,9 +476,31 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   ganzen Strich festgehalten; jeder Punkt aus `getCoalescedEvents` wird projiziert, sonst
   läuft alles wie bei einem freien Strich (Live-Ebene, Druck). Keine Formerkennung dafür
 - **Zustand** (`ruler-state.ts`, `RulerState`): sichtbar (gemeinsam für alle Tabs, nicht
-  gemerkt), Art und „im Präsentationsfenster“ (`localStorage` `inkpane.ruler`). Die Lage gehört
-  zum Tab. `Workspace.sendRuler` meldet sie dem `Presenter` (höchstens einmal pro Frame,
-  eingefroren nicht; bei `hello` und „Freigeben“ erneut)
+  gemerkt), Art, Radius des Zirkels (mm) und „im Präsentationsfenster“ (`localStorage`
+  `inkpane.ruler`). Die Lage gehört zum Tab. `Workspace.sendRuler` meldet sie dem `Presenter`
+  (höchstens einmal pro Frame, eingefroren nicht; bei `hello` und „Freigeben“ erneut)
+
+### Zirkel (Etappe 18, `ink/compass.ts`)
+
+- Drittes Hilfsmittel derselben Maschinerie: `RulerKind` `'compass'`, `RulerPose` mit
+  `radius`; (`x`, `y`) ist die Spitze, `angle` die Richtung zur Mine. `poseBounds` und
+  `poseCenter` gelten für alle drei Arten; `withKind` wechselt an derselben Stelle (der Zirkel
+  steht dann aufrecht). Lineal-Funktionen mit geraden Kanten nehmen nur `StraightKind`
+- **Geometrie** (`compass.ts`): Gelenkhöhe aus fester Schenkellänge (flacher bei großem Radius),
+  `compassPartAt` (Mine bzw. Rest – dieselben Maße wie die Grafik), `snapRadius` (halbe mm,
+  0,5–50 cm), `compassSnapPoints`/`snapCenter` (Strichenden, Ecken von Strecke, Rechteck,
+  Dreieck), `ArcTracker` (Winkel fortlaufend, überstrichener Bereich höchstens 2π, Punkte alle
+  ≤ 2°)
+- **Grafik:** `RulerGraphic.buildCompass` – Körper (Schenkel, Griff, Griffring, Ring an der
+  Spitze) ist `.ruler-body` und nimmt Zeiger an; Hilfskreis, Nadel, Mine, Gelenk und Kreuz der
+  Spitze nicht. Neu gebaut, wenn sich der Radius ändert
+- **Gesten** (`RulerOverlay`): ein Zeiger; am Griffring Radius (beim Loslassen in
+  `RulerState`), sonst verschieben mit Einrasten (Rastpunkte über `setSnapTargets`, einmal je
+  Geste gelesen). Keine Zwei-Finger-Drehung
+- **Bögen:** `GuideProvider` hat neben `guideAt` jetzt `arcAt`, `followArc`, `endArc`.
+  `PenInput` legt beim Aufsetzen einen `ArcTracker` an (Start an der Mine); jeder Punkt aus
+  `getCoalescedEvents` liefert die überstrichenen Bogenpunkte, der Zirkel dreht über
+  `followArc` mit (Gradanzeige). Ein Bogen mit weniger als zwei Punkten wird verworfen
 
 ### Werkzeugzustand
 
@@ -607,7 +629,7 @@ Beide Fenster sprechen über `BroadcastChannel('inkpane-present-<Sitzung>')`.
 | → Präsentation | `ink` | alle Striche der gezeigten Seite |
 | → Präsentation | `live` | der Strich, der gerade entsteht (oder `null`) |
 | → Präsentation | `laser` | Laserpointer: neue Punkte in PDF-Punkten der Seite oder `null`, Farbe |
-| → Präsentation | `ruler` | Lineal bzw. Geodreieck: Dokument, Seiten-ID, Lage (`RulerPose`) oder `null` (nur wenn „im Präsentationsfenster“ an ist) |
+| → Präsentation | `ruler` | Lineal, Geodreieck bzw. Zirkel: Dokument, Seiten-ID, Lage (`RulerPose`) oder `null` (nur wenn „im Präsentationsfenster“ an ist) |
 | → Präsentation | `settings`, `forget`, `close` | Einpassen/Randfarbe/Seitendarstellung, Tab geschlossen, Präsentation beenden |
 | → Präsentation | `blank` | Schwarz-/Weißbild (`none` \| `black` \| `white`) |
 | → Präsentation | `preview` | Vorschaubild ein/aus |

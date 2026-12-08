@@ -1194,6 +1194,55 @@ body {
   gap: 6px;
 }
 
+/* Zirkel (Etappe 18): Kreis der Mine, Nadel, Mine, Gelenk, Mittelpunkt */
+.compass-circle {
+  fill: none;
+  stroke: rgb(3 105 161 / 0.5);
+  stroke-width: 1px;
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.compass-needle,
+.compass-lead {
+  fill: none;
+  stroke: rgb(51 65 85 / 0.95);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.compass-lead {
+  stroke: rgb(15 23 42 / 0.95);
+  stroke-width: 3.5px;
+}
+
+.compass-hinge {
+  fill: rgb(3 105 161 / 0.85);
+  pointer-events: none;
+}
+
+.compass-center {
+  fill: none;
+  stroke: rgb(220 38 38 / 0.9);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.compass-radius-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.compass-radius-input {
+  width: 5em;
+  height: var(--touch);
+}
+
 .ink-canvas {
   position: absolute;
   inset: 0;

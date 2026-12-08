@@ -166,13 +166,13 @@ describe('Lineal: drehen und verschieben', () => {
 
 describe('Lineal: Einstellungen', () => {
   it('ist nach dem Start nie eingeblendet und merkt Art und Präsentation', () => {
-    expect(parseRulerSettings({ visible: true, kind: 'triangle', present: true })).toEqual({ visible: false, kind: 'triangle', present: true });
-    expect(parseRulerSettings('kaputt')).toEqual({ visible: false, kind: 'ruler', present: false });
+    expect(parseRulerSettings({ visible: true, kind: 'triangle', present: true })).toEqual({ visible: false, kind: 'triangle', present: true, compassRadiusMm: 40 });
+    expect(parseRulerSettings('kaputt')).toEqual({ visible: false, kind: 'ruler', present: false, compassRadiusMm: 40 });
     const store = memoryStore();
     const state = new RulerState(store);
     state.update({ visible: true, kind: 'triangle' });
     expect(state.settings.visible).toBe(true);
-    expect(JSON.parse(store.data.get('inkpane.ruler')!)).toEqual({ kind: 'triangle', present: false });
-    expect(new RulerState(store).settings).toEqual({ visible: false, kind: 'triangle', present: false });
+    expect(JSON.parse(store.data.get('inkpane.ruler')!)).toEqual({ kind: 'triangle', present: false, compassRadiusMm: 40 });
+    expect(new RulerState(store).settings).toEqual({ visible: false, kind: 'triangle', present: false, compassRadiusMm: 40 });
   });
 });
