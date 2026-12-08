@@ -131,11 +131,11 @@ export class RulerOverlay {
       return;
     }
     const placed = this.placement;
+    // Andere Art (auch wenn sie im ausgeblendeten Zustand gewählt wurde): an derselben Stelle
+    if (placed && placed.pose.kind !== settings.kind) placed.pose = withKind(placed.pose, settings.kind);
     if (!wasVisible) {
       // Eingeblendet: über der aktuellen Seite (an der alten Stelle, wenn es dieselbe Seite ist)
       this.needsPlace = !placed || placed.page !== this.host.state.page;
-    } else if (placed && placed.pose.kind !== settings.kind) {
-      placed.pose = withKind(placed.pose, settings.kind);
     }
     this.refresh();
     this.emit();
@@ -178,8 +178,9 @@ export class RulerOverlay {
   }
 
   private handleDown(event: PointerEvent): void {
-    // Der Stift zeichnet an der Kante entlang (PenInput); Finger und Maus bewegen das Hilfsmittel
-    if (event.pointerType === 'pen') return;
+    // Der Stift zeichnet an der Kante entlang (PenInput); Finger und Maus bewegen das Hilfsmittel.
+    // Mit dem Hand-Werkzeug zeichnet der Stift nicht – dann bewegt auch er es (statt die Ansicht)
+    if (event.pointerType === 'pen' && this.host.element.dataset.tool !== 'hand') return;
     event.stopPropagation();
     event.preventDefault();
     if (event.pointerType === 'mouse' && event.button !== 0) return;

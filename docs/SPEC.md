@@ -396,7 +396,8 @@ Querformat möglich macht.
 
 - Knopf **„Lineal“** in der Zeichenleiste blendet ein Lineal bzw. ein Geodreieck über der
   aktuellen Seite ein (Umschalten im Knopf: langes Drücken bzw. Rechtsklick wählt Lineal oder
-  Geodreieck und „im Präsentationsfenster“; Antippen blendet ein/aus). Verschieben mit einem Finger, Drehen mit zwei
+  Geodreieck und „im Präsentationsfenster“; Antippen blendet ein/aus). Verschieben mit einem Finger (mit dem Hand-Werkzeug auch mit dem
+  Stift), Drehen mit zwei
   Fingern; Gradanzeige beim Drehen, rastet bei 0°, 45°, 90° … leicht ein
 - Stift bzw. Textmarker nahe der Kante (bis ca. 22 px daneben oder auf dem Hilfsmittel) zeichnet
   **genau an der Kante entlang** (gerader Strich, außen anliegend); weiter weg zeichnet er frei.

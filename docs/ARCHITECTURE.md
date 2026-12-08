@@ -434,7 +434,8 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   Seiten-Platzhalters (mit `z-index: 2` über den Nachbarseiten, unter Laser und Radierkreis) und
   folgt so Scrollen und Zoom-Geste ohne eigene Rechnung; `refresh` nach Layout, Zoom und
   geänderter Seitenfolge. Nur `.ruler-body` nimmt Zeiger an: Finger und Maus bewegen es
-  (`stopPropagation`, Pointer Capture), der **Stift** geht durch zu `PenInput`. Ein zweiter Finger
+  (`stopPropagation`, Pointer Capture), der **Stift** geht durch zu `PenInput` (außer beim
+  Hand-Werkzeug: dann bewegt auch er es, `data-tool` der Seitenansicht). Ein zweiter Finger
   neben dem Hilfsmittel wird auf der Seitenansicht in der Capture-Phase abgefangen, ebenso
   `touchstart` (sonst startete die Zwei-Finger-Zoom-Geste). Finger, die bei aktivem Stift
   aufsetzen (`.pen-near`), bewegen nichts

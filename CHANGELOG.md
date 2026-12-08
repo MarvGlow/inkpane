@@ -3,6 +3,20 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.16.2] – 08.12.2026 – Korrekturen am Lineal
+
+### Behoben
+
+- Wechsel zwischen Lineal und Geodreieck bei ausgeblendetem Hilfsmittel: Beim Einblenden
+  erschien noch das vorher gewählte, wenn es auf derselben Seite lag. Jetzt erscheint sofort
+  das gewählte (an derselben Stelle)
+
+### Geändert
+
+- **Hand-Werkzeug:** Der Stift bewegt jetzt Lineal bzw. Geodreieck, wenn er darauf aufsetzt
+  (bisher verschob er die Ansicht). Neben dem Hilfsmittel verschiebt er weiter die Ansicht;
+  bei den Zeichenwerkzeugen zeichnet der Stift wie bisher an der Kante entlang
+
 ## [0.16.1] – 08.12.2026 – Geodreieck nach Vorlage, schmaleres Lineal
 
 Nach der Prüfung von Etappe 15 auf dem Surface (Verschieben, Drehen, Zeichnen an der Kante,

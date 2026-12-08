@@ -19,7 +19,7 @@ Stand: 07.12.2026
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
 | 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026) |
-| 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1 |
+| 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2 |
 | 16 | Leeres Dokument | ⏳ als Nächstes (SPEC 3.13) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
@@ -501,7 +501,8 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 - **Bedienansicht** (`ink/ruler-overlay.ts`, je Tab): Die Grafik hängt im Platzhalter ihrer Seite
   (scrollt und zoomt so mit, auch während der Zoom-Geste), `z-index` 2 über Seite und
   Nachbarseiten. Nur die Fläche nimmt Zeiger an: Finger und Maus bewegen (Pointer Capture,
-  `touch-action: none`), der Stift geht durch zu `PenInput`. Ein zweiter Finger neben dem
+  `touch-action: none`), der Stift geht durch zu `PenInput` (seit 0.16.2 außer beim
+  Hand-Werkzeug: dann bewegt auch er es). Ein zweiter Finger neben dem
   Hilfsmittel wird in der Capture-Phase abgefangen (auch `touchstart`, damit die
   Zwei-Finger-Zoom-Geste der Seitenansicht nicht anspringt). Eingeblendet kommt es mittig in
   den sichtbaren Teil der aktuellen Seite (an der alten Stelle, wenn es dieselbe Seite ist)
@@ -636,6 +637,12 @@ Etappen und in der Git-Historie dieser Datei.
 - [ ] Geodreieck: entspricht dem Schul-Geodreieck, Zahlen bei üblichem Zoom lesbar (auch auf
       dem Kopf stehend sinnvoll?), gelbes Band nicht zu kräftig; ebenso im Präsentationsfenster
 - [ ] Lineal 2,5 cm breit: Skala und Zahlen gut lesbar, lässt sich gut greifen
+
+**0.16.2 auf dem Surface**
+
+- [ ] Ausgeblendet über die Auswahl zwischen Lineal und Geodreieck wechseln: Es erscheint
+      sofort das gewählte
+- [ ] Hand-Werkzeug: Stift auf dem Lineal bzw. Geodreieck verschiebt es, daneben die Ansicht
 
 **0.15.0 (Etappe 14) auf dem Surface**
 
