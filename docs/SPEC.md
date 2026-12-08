@@ -443,7 +443,7 @@ Querformat möglich macht.
   dann „Inkpane-Auswahl“). Optional, noch offen: zusätzlich ein Bild der ganzen Auswahl in die
   Zwischenablage, damit sie sich auch in Word o. Ä. einfügen lässt
 - **Ausschneiden** = kopieren und löschen (ein Schritt für Rückgängig). Ohne Tastatur: Knöpfe
-  „Kopieren“ und „Ausschneiden“ in der Leiste der Auswahl, „Einfügen“ in der Zeichenleiste beim
+  „Kopieren“ und „Ausschneiden“ in der Leiste der Auswahl, „Kopieren“ (seit 0.18.1) und „Einfügen“ in der Zeichenleiste beim
   Werkzeug „Auswahl“ und beim Werkzeug „Objekt“ (liest die Zwischenablage; Edge fragt einmal)
 - **Bilder einzeln kopieren** (Wunsch vom 08.12.2026): Ein eingefügtes Bild soll sich – auch aus
   einer gespeicherten und wieder geöffneten Datei – ohne die Notizen darauf auf eine andere

@@ -129,6 +129,7 @@ export class Workspace {
     this.inkControls = new InkControls(this.tools, {
       undo: () => this.tabs.active?.ink.undo(),
       redo: () => this.tabs.active?.ink.redo(),
+      copy: () => this.copySelection(false),
       paste: () => void this.pasteFromClipboard(),
       imageFromFile: () => void this.imageFromFile(),
     }, this.ruler);
@@ -340,6 +341,9 @@ export class Workspace {
     });
     // Kopieren/Ausschneiden in der Leiste der Auswahl; langes Drücken auf ein Bild: Bildmenü
     pen.selection.setClipboard({ copy: () => this.copySelection(false), cut: () => this.copySelection(true) });
+    pen.selection.onChange((hasSelection) => {
+      if (this.tabs.active === tab) this.inkControls.setCanCopy(hasSelection);
+    });
     pen.setImageMenu((page, image, at) => this.openImageMenu(tab, page, image, at.clientX, at.clientY));
     // Lineal bzw. Geodreieck: Stift und Textmarker zeichnen an seinen Kanten entlang
     const ruler = new RulerOverlay(viewer, this.ruler);
@@ -928,6 +932,7 @@ export class Workspace {
     this.shell.sidebar.hidden = tab === null || !this.sidebarOpen;
     this.controls.update(tab?.viewer.state ?? null, this.sidebarOpen);
     this.inkControls.updateInk(tab?.ink.state ?? null);
+    this.inkControls.setCanCopy(!!tab?.pen.selection.hasSelection);
     document.title = tab ? `${tab.doc.name} – Inkpane` : 'Inkpane';
     this.presenter.setTab(tab);
   }

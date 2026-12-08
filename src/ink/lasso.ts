@@ -99,6 +99,8 @@ export class LassoSelection {
   private refreshFrame = 0;
   private readonly unsubscribe: (() => void)[] = [];
   private clipboard: SelectionClipboard | null = null;
+  private readonly changeListeners = new Set<(hasSelection: boolean) => void>();
+  private lastNotified = false;
 
   constructor(
     private readonly host: PageHost,
@@ -135,6 +137,19 @@ export class LassoSelection {
 
   get hasSelection(): boolean {
     return this.ids.size > 0;
+  }
+
+  /** Meldet, wenn eine Auswahl entsteht bzw. aufgehoben wird (z. B. für den Knopf „Kopieren“). */
+  onChange(listener: (hasSelection: boolean) => void): () => void {
+    this.changeListeners.add(listener);
+    return () => this.changeListeners.delete(listener);
+  }
+
+  private notify(): void {
+    const has = this.hasSelection;
+    if (has === this.lastNotified) return;
+    this.lastNotified = has;
+    for (const listener of this.changeListeners) listener(has);
   }
 
   /** Knöpfe „Kopieren“ und „Ausschneiden“ der Leiste */
@@ -259,6 +274,7 @@ export class LassoSelection {
     this.closeColors();
     this.frame.hidden = true;
     this.frame.remove();
+    this.notify();
   }
 
   /** Löscht die gewählten Striche (ein Schritt). */
@@ -339,6 +355,7 @@ export class LassoSelection {
     this.page = page;
     this.ids = new Set(ids);
     this.refresh();
+    this.notify();
   }
 
   private scheduleRefresh(): void {

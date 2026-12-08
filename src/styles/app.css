@@ -124,8 +124,11 @@ body {
 
 .toolbar {
   display: flex;
+  /* Passt nicht alles in eine Zeile (sehr schmales bzw. geteiltes Fenster): umbrechen statt
+     überlagern */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   min-height: calc(var(--touch) + 8px);
   padding: 4px 12px;
   padding-left: max(12px, env(titlebar-area-x, 0px));
@@ -164,6 +167,14 @@ body {
 
 .toolbar-spacer {
   flex: 1;
+}
+
+.toolbar-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: inherit;
+  margin-left: auto;
 }
 
 .workspace {
@@ -365,7 +376,7 @@ body {
 
 .toolbar-controls {
   display: flex;
-  min-width: 0;
+  flex: none;
 }
 
 .view-controls {
@@ -486,6 +497,72 @@ body {
   background: var(--border);
 }
 
+/* Schmaler Trenner zwischen den Werkzeug-Gruppen (Ansehen · Schreiben · Einfügen · Zeigen) */
+.tool-sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 5px;
+  background: var(--border);
+}
+
+#app[data-inkbar='left'] .inkbar .tool-sep,
+#app[data-inkbar='right'] .inkbar .tool-sep {
+  width: 22px;
+  height: 1px;
+  margin: 3px 0;
+}
+
+/* Zeilenumbruch der Zeichenleiste (nur in schmaleren Fenstern sichtbar, siehe unten) */
+.inkbar-break {
+  display: none;
+}
+
+/* Schmalere Fenster (u. a. Surface hochkant, nicht maximierte Fenster): Die Zeichenleiste oben
+   bzw. unten bekommt zwei feste Zeilen – oben Werkzeuge, Speicherplätze, Lineal, Rückgängig;
+   darunter die Optionen des gewählten Werkzeugs. Feste Höhe, damit die Seite beim
+   Werkzeugwechsel nicht springt. Ab 1440 px (Surface quer) passt alles in eine Zeile. */
+@media (max-width: 1439.98px) {
+  #app:not([data-inkbar='left']):not([data-inkbar='right']) .inkbar {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 4px;
+    overflow-x: hidden;
+  }
+
+  /* Hält die zweite Zeile auch ohne Optionen (Hand, Laser) offen */
+  #app:not([data-inkbar='left']):not([data-inkbar='right']) .inkbar::after {
+    content: '';
+    order: 3;
+    width: 0;
+    height: var(--btn);
+  }
+
+  #app:not([data-inkbar='left']):not([data-inkbar='right']) .inkbar-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+    order: 1;
+  }
+
+  #app:not([data-inkbar='left']):not([data-inkbar='right']) .inkbar .tool-options {
+    order: 2;
+  }
+
+  #app:not([data-inkbar='left']):not([data-inkbar='right']) .inkbar .options-sep {
+    display: none;
+  }
+}
+
+/* Sehr schmal (geteiltes Fenster): kleinere Knöpfe und Abstände */
+@media (max-width: 760px) {
+  #app:not([data-inkbar='left']):not([data-inkbar='right']) .inkbar {
+    --btn: 34px;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+}
+
 /* Stift-Speicherplätze: Werkzeug-Symbol, Farbpunkt (Größe nach Stärke) mit Ring, damit auch
    Schwarz auf dunklem Design sichtbar ist */
 .preset-btn {
@@ -550,6 +627,37 @@ body {
   overflow-x: hidden;
   overflow-y: auto;
   border-bottom: 0;
+}
+
+/* Zwei feste Spalten: links Werkzeuge, Speicherplätze, Lineal, Rückgängig; rechts die Optionen
+   des gewählten Werkzeugs (in einer Spalte passte z. B. „Form“ nicht einmal bei 1080 px Höhe).
+   Feste Breite, damit die Seite beim Werkzeugwechsel nicht springt. */
+#app[data-inkbar='left'] .inkbar,
+#app[data-inkbar='right'] .inkbar {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  column-gap: 4px;
+  /* zweite Spalte etwas breiter für die Radiermodi (Text) */
+  width: calc(2 * var(--btn) + 4px + 6px + 12px);
+}
+
+#app[data-inkbar='left'] .inkbar-break,
+#app[data-inkbar='right'] .inkbar-break {
+  display: block;
+  flex-basis: 100%;
+  width: 0;
+  order: 1;
+}
+
+#app[data-inkbar='left'] .inkbar .tool-options,
+#app[data-inkbar='right'] .inkbar .tool-options {
+  order: 2;
+}
+
+#app[data-inkbar='left'] .inkbar .options-sep,
+#app[data-inkbar='right'] .inkbar .options-sep {
+  display: none;
 }
 
 #app[data-inkbar='left'] .inkbar {
@@ -1443,8 +1551,9 @@ body {
 }
 
 /* Schmale Fenster (Surface hochkant ≈ 912 px, mit Fensterknöpfen noch weniger): Zoom in ein
-   Popover, Präsentieren/Einfrieren nur als Symbol, kein Schriftzug, engere Abstände */
-@media (max-width: 1180px) {
+   Popover, Präsentieren/Einfrieren nur als Symbol, kein Schriftzug, engere Abstände. In der
+   installierten App liegen rechts die Fensterknöpfe (ca. 140 px) – dort schon unter 1360 px */
+@media (max-width: 1180px), (display-mode: window-controls-overlay) and (max-width: 1360px) {
   .toolbar {
     --btn: 38px;
     gap: 6px;
@@ -1458,7 +1567,8 @@ body {
     width: 2.6em;
   }
 
-  .toolbar > .separator {
+  .toolbar > .separator,
+  .toolbar-end > .separator {
     display: none;
   }
 

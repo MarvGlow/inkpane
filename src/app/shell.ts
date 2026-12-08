@@ -136,10 +136,8 @@ export function createShell(root: HTMLElement): Shell {
       h('div', { class: 'control-group file-group', role: 'group', 'aria-label': 'Datei' }, toolbarNew, toolbarOpen, saveButton, closeButton),
       controlsHost,
       h('div', { class: 'toolbar-spacer' }),
-      presentHost,
-      h('span', { class: 'separator', 'aria-hidden': 'true' }),
-      settingsButton,
-      quitButton,
+      // Rechte Gruppe bricht nur gemeinsam in eine zweite Zeile um (sehr schmale Fenster)
+      h('div', { class: 'toolbar-end' }, presentHost, h('span', { class: 'separator', 'aria-hidden': 'true' }), settingsButton, quitButton),
     ),
     ...(browserNotice ? [browserNotice] : []),
     inkbarHost,

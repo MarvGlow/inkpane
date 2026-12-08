@@ -836,13 +836,28 @@ Präsentieren/Einfrieren zeigen nur das Symbol, Knöpfe sind 38 px groß, Abstä
 Fensterknöpfen (Window Controls Overlay) entfällt auch die Versionsnummer (steht im Tooltip des
 Logos). Hochkant mit Fensterknöpfen bleiben so ca. 20 px Luft.
 
+Seit 0.18.1 bricht `.toolbar` um (`flex-wrap`), statt zu überlaufen; Präsentieren, Einstellungen
+und Beenden bilden die Gruppe `.toolbar-end` (bricht nur gemeinsam um). Die kompakte Leiste
+greift mit Fensterknöpfen schon unter 1360 px. Trenner (`.separator`) gliedern Datei, Blättern,
+Zoom und Präsentieren.
+
+### Zeichenleiste: Gruppen und zwei Zeilen (0.18.1)
+
+`InkControls` baut die Werkzeuge in Gruppen (`TOOL_GROUPS`, getrennt durch `.tool-sep`). Die
+Einstellungs-Gruppen der Werkzeuge tragen `.tool-options`. Unter 1440 px Breite wird die
+waagerechte Leiste zweizeilig: `.inkbar-break` (`flex-basis: 100%`, `order: 1`) erzwingt den
+Umbruch, `.tool-options` stehen mit `order: 2` in Zeile 2; ein `::after` mit Knopfhöhe
+(`order: 3`) hält die Höhe auch für Werkzeuge ohne Einstellungen konstant. Senkrecht gilt
+dasselbe als zwei Spalten (Leiste 94 px breit). Der Knopf „Kopieren“ folgt
+`LassoSelection.onChange` (feuert nur, wenn sich `hasSelection` ändert).
+
 ### Lage der Zeichenleiste
 
 `#app` ist eine Flex-Spalte (vorher Grid mit fester Zeilenzahl). `Workspace.applyInkbarPosition`
 hängt `.inkbar-host` um: vor die Tab-Leiste (oben), hinter die Arbeitsfläche (unten) oder als
 erstes bzw. letztes Kind in die Arbeitsfläche (links/rechts) und setzt `#app[data-inkbar]`. Senkrecht
 steht alles in einer Spalte (seit 0.9.2; Knöpfe 36 px, Radiermodus als zwei kleine
-Textknöpfe), die Leiste ist 48 px breit. `placeBesideAnchor` legt das Stärke-Popover unter, über,
+Textknöpfe), die Leiste ist 48 px breit; seit 0.18.1 zwei Spalten, siehe unten. `placeBesideAnchor` legt das Stärke-Popover unter, über,
 rechts oder links neben den Knopf.
 
 ### Seiten dunkel (`ink/page-theme.ts`)

@@ -53,11 +53,19 @@ const SHAPE_ICONS: Record<ShapeKind, IconName> = {
 export interface InkControlHandlers {
   undo(): void;
   redo(): void;
+  /** Lasso-Auswahl kopieren (wie Strg+C) */
+  copy(): void;
   /** Einfügen auf der aktuellen Seite: kopierte Auswahl bzw. Bild aus der Zwischenablage (wie Strg+V) */
   paste(): void;
   /** Bild aus einer Datei auf der aktuellen Seite einfügen (Dateidialog) */
   imageFromFile(): void;
 }
+
+/**
+ * Werkzeuge in Gruppen (in der Leiste durch schmale Trenner abgesetzt): Ansehen · Schreiben
+ * (Stift, Textmarker, Form, Radierer) · Einfügen und Bearbeiten (Objekt, Auswahl) · Zeigen (Laser)
+ */
+const TOOL_GROUPS: Tool[][] = [['hand'], ['pen', 'highlighter', 'shape', 'eraser'], ['object', 'lasso'], ['laser']];
 
 const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'hand', icon: 'hand', label: 'Ansehen und verschieben, nicht zeichnen (H)' },
@@ -126,8 +134,9 @@ export class InkControls {
   private readonly shapeButtons = new Map<ShapeKind, HTMLButtonElement>();
   private readonly fillButton: HTMLButtonElement;
   private readonly objectGroup: HTMLDivElement;
-  /** Werkzeug „Auswahl“: Einfügen (ohne Tastatur) */
+  /** Werkzeug „Auswahl“: Kopieren und Einfügen (ohne Tastatur) */
   private readonly lassoGroup: HTMLDivElement;
+  private readonly copyButton: HTMLButtonElement;
   private readonly objectButtons = new Map<ObjectKind, HTMLButtonElement>();
   private position: InkbarPosition = 'top';
   private readonly undoButton: HTMLButtonElement;
@@ -141,13 +150,17 @@ export class InkControls {
     handlers: InkControlHandlers,
     private readonly ruler: RulerState,
   ) {
-    const toolGroup = h('div', { class: 'control-group', role: 'toolbar', 'aria-label': 'Werkzeug' });
-    for (const t of TOOLS) {
-      const button = h('button', { type: 'button', class: 'icon-btn tool-btn', title: t.label, 'aria-label': t.label }, icon(t.icon));
-      button.addEventListener('click', () => tools.update({ tool: t.tool }));
-      this.toolButtons.set(t.tool, button);
-      toolGroup.append(button);
-    }
+    const toolGroup = h('div', { class: 'control-group tool-group', role: 'toolbar', 'aria-label': 'Werkzeug' });
+    TOOL_GROUPS.forEach((group, index) => {
+      if (index > 0) toolGroup.append(h('span', { class: 'tool-sep', 'aria-hidden': 'true' }));
+      for (const tool of group) {
+        const t = TOOLS.find((entry) => entry.tool === tool)!;
+        const button = h('button', { type: 'button', class: 'icon-btn tool-btn', title: t.label, 'aria-label': t.label }, icon(t.icon));
+        button.addEventListener('click', () => tools.update({ tool: t.tool }));
+        this.toolButtons.set(t.tool, button);
+        toolGroup.append(button);
+      }
+    });
 
     // Stift-Speicherplätze: Antippen wählt, langes Drücken (bzw. Rechtsklick) belegt
     this.presetButtons = tools.settings.presets.map((_, index) => {
@@ -230,10 +243,13 @@ export class InkControls {
       this.iconButton('imageFile', 'Bild aus Datei einfügen (PNG, JPEG, WebP, GIF) – Bilddateien lassen sich auch aus dem Explorer auf die Seite ziehen', handlers.imageFromFile),
     );
 
-    // Werkzeug „Auswahl“: Kopierte Auswahl einfügen, auch ohne Tastatur (Kopieren in der Leiste der Auswahl)
+    // Werkzeug „Auswahl“: Kopieren und Einfügen, auch ohne Tastatur (Ausschneiden in der Leiste der Auswahl)
+    this.copyButton = this.iconButton('copy', 'Kopieren (Strg+C): gewählte Striche, Objekte bzw. Bild', handlers.copy);
+    this.copyButton.disabled = true;
     this.lassoGroup = h(
       'div',
       { class: 'control-group lasso-group', role: 'group', 'aria-label': 'Auswahl' },
+      this.copyButton,
       this.iconButton('paste', 'Einfügen (Strg+V): zuletzt kopierte Auswahl bzw. Bild aus der Zwischenablage', handlers.paste),
     );
 
@@ -245,13 +261,29 @@ export class InkControls {
     this.undoButton = this.iconButton('undo', 'Rückgängig (Strg+Z)', handlers.undo);
     this.redoButton = this.iconButton('redo', 'Wiederholen (Strg+Y)', handlers.redo);
 
+    // Optionen des gewählten Werkzeugs: In schmaleren Fenstern stehen sie in einer zweiten Zeile
+    // (CSS: .inkbar-break, .tool-options)
+    for (const group of [
+      this.shapeGroup,
+      this.objectGroup,
+      this.lassoGroup,
+      this.penSwatches,
+      this.highlighterSwatches,
+      this.sizeGroup,
+      this.eraserGroup,
+      this.eraserSizeGroup,
+    ]) {
+      group.classList.add('tool-options');
+    }
+
     this.element = h(
       'div',
       { class: 'inkbar', role: 'toolbar', 'aria-label': 'Zeichnen' },
       toolGroup,
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
       presetGroup,
-      h('span', { class: 'separator', 'aria-hidden': 'true' }),
+      h('span', { class: 'separator options-sep', 'aria-hidden': 'true' }),
+      h('span', { class: 'inkbar-break', 'aria-hidden': 'true' }),
       this.shapeGroup,
       this.objectGroup,
       this.lassoGroup,
@@ -320,6 +352,12 @@ export class InkControls {
       const d = Math.min(13, Math.max(8, dotSize(preset.tool, preset.size) / 1.6));
       dot.style.width = dot.style.height = `${d}px`;
     });
+  }
+
+  /** Knopf „Kopieren“: nur mit einer Lasso-Auswahl */
+  setCanCopy(canCopy: boolean): void {
+    this.copyButton.disabled = !canCopy;
+    this.copyButton.title = canCopy ? 'Kopieren (Strg+C): gewählte Striche, Objekte bzw. Bild' : 'Kopieren (Strg+C) – zuerst etwas mit der Schlinge wählen oder antippen';
   }
 
   private render(settings: ToolSettings): void {

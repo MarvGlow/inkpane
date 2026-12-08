@@ -3,6 +3,34 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.18.1] – 08.12.2026 – Knopf „Kopieren“, Leisten neu geordnet
+
+### Hinzugefügt
+
+- Knopf **„Kopieren“** in der Zeichenleiste links neben „Einfügen“ (Werkzeuge „Auswahl“ und
+  „Objekt“); grau, solange nichts gewählt ist
+
+### Geändert
+
+- **Werkzeuge gruppiert:** Ansehen | Stift, Textmarker, Form, Radierer | Objekt, Auswahl |
+  Laserpointer, mit dünnen Trennern dazwischen. Auch die obere Leiste trennt Datei-Knöpfe,
+  Blättern, Zoom und Präsentieren/Einstellungen sichtbar
+- **Zeichenleiste zweizeilig** unter 1440 px Breite (Surface quer, hochkant, kleine Fenster):
+  oben Werkzeuge und Speicherplätze, darunter die Einstellungen des Werkzeugs; Lineal und
+  Rückgängig/Wiederholen bleiben rechts. Die Höhe bleibt beim Werkzeugwechsel gleich.
+  Links oder rechts angeordnet steht sie in zwei Spalten
+- Die obere Leiste bricht in schmalen Fenstern in eine zweite Zeile um, statt dass Knöpfe sich
+  überlagern; in der installierten App (Fensterknöpfe in der Titelleiste) wird sie schon unter
+  1360 px kompakt
+
+### Behoben
+
+- In Fenstern unter ca. 1440 px Breite liefen Lineal, Rückgängig und Wiederholen unsichtbar aus
+  der Zeichenleiste heraus, und die Knöpfe des Radierers überlappten sich
+- Senkrechte Zeichenleiste: Die unteren Knöpfe waren auch auf großen Bildschirmen abgeschnitten
+- Installierte App bei 1280 px bzw. hochkant: Knöpfe der oberen Leiste lagen unter den
+  Fensterknöpfen
+
 ## [0.18.0] – 08.12.2026 – Etappe 17: Kopieren, Einfügen, Bild aus Datei
 
 ### Hinzugefügt

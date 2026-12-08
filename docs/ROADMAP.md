@@ -719,6 +719,12 @@ Etappen und in der Git-Historie dieser Datei.
   dem Finger; daneben weiter Seitenmenü bzw. normales Zeichnen
 - [ ] Knopf „Bild aus Datei“ (PNG, JPG); Bilddatei aus dem Explorer auf eine Seite ziehen
 
+**0.18.1 auf dem Surface** (quer und hochkant, im Browser und als installierte App)
+
+- [ ] Zeichenleiste oben: alle Knöpfe sichtbar, nichts überlappt, Höhe bleibt beim Werkzeugwechsel
+- [ ] Zeichenleiste unten, links und rechts (Einstellungen): ebenso
+- [ ] Obere Leiste: nichts unter den Fensterknöpfen; „Kopieren“ grau ohne Auswahl, aktiv mit Auswahl
+
 **0.13.0 (Etappe 12) auf dem Surface**
 
 - [ ] Kopie mit eingefügtem Bild in Edge/Acrobat öffnen: Bild sichtbar

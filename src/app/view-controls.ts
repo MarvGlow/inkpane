@@ -117,7 +117,10 @@ export class ViewControls {
     this.element = h(
       'div',
       { class: 'view-controls' },
+      // Trenner zur Datei-Gruppe davor und zwischen Seiten und Zoom
+      h('span', { class: 'separator', 'aria-hidden': 'true' }),
       this.pageGroup,
+      h('span', { class: 'separator', 'aria-hidden': 'true' }),
       h(
         'div',
         { class: 'control-group zoom-inline' },
