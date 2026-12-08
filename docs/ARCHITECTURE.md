@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 15 (Lineal und Geodreieck), 0.16.1 · 08.12.2026
+Stand: Etappe 16 (Leeres Dokument), 0.17.0 · 08.12.2026
 
 ## Überblick
 
@@ -17,6 +17,7 @@ index.html ──► src/main.ts
                  │    ├─ app/view-controls.ts  Seiten- und Zoomsteuerung
                  │    ├─ app/ink-controls.ts   Zeichenleiste (Werkzeuge, Farben, Stärken, Rückgängig)
                  │    ├─ app/present-controls.ts  Präsentieren, Einfrieren, Einstellungen, Anzeige „eingefroren“
+                 │    ├─ app/new-document-dialog.ts  Dialog „Neues Dokument“ (Format, Vorlage); Grundlage: pdf/new-document.ts
                  │    ├─ app/recovery-list.ts  leere Ansicht: nicht gespeicherte Änderungen
                  │    ├─ app/recent-list.ts    leere Ansicht: zuletzt geöffnet (save/recent.ts)
                  │    ├─ app/present-preview.ts  Vorschaubild der Präsentation (ziehbar, Ecke)
@@ -636,7 +637,10 @@ neue Folge; beim Wiederöffnen ist die Kopie ein ganz normales PDF mit dieser Fo
    Sitzung, sonst die geöffnete Inkpane-Kopie selbst (Schreibberechtigung per
    `requestPermission`), sonst `showSaveFilePicker` mit `startIn` = Handle des Originals und
    `suggestedName` = `<Original>_inkpane.pdf`. Wählt man im Dialog das Original, wird
-   abgebrochen. Ohne File System Access API wird heruntergeladen.
+   abgebrochen. Ohne File System Access API wird heruntergeladen. Neues Dokument (Etappe 16):
+   `suggestedName` = „Unbenannt N.pdf“, `startIn` = Dokumente, keine Original-Prüfung; nach
+   dem Schreiben heißt das Dokument wie die Datei (`PdfDocument.rename`) und kommt in
+   „Zuletzt geöffnet“.
 2. **Umrechnen:** Für jede Seite mit Strichen bzw. Objekten liefert PDF.js die Viewport-Matrix bei Maßstab 1;
    ihre Umkehrung rechnet Anzeige-Punkte (oben links, Drehung angewandt) in Nutzerkoordinaten
    (CropBox-Versatz und `/Rotate` inklusive).
@@ -712,6 +716,10 @@ Verlauf, nicht „ungespeichert“).
 - Geschrieben 1,5 s nach der letzten Änderung, sofort bei `visibilitychange` (verdeckt) und
   `beforeunload`; gelöscht nach erfolgreichem Speichern, beim Schließen ohne Speichern und bei
   „Verwerfen“. Zugriffe laufen nacheinander (eine Promise-Kette je Dokument).
+- Neue Dokumente (Etappe 16): zusätzlich `created` (die erzeugte Grundlage-PDF als `File`,
+  ihr ursprünglicher Name – Teil des Schlüssels – und die Seitenfolge beim Anlegen) und
+  `target` (Datei nach dem ersten Speichern). „Öffnen“ braucht dann keinen Handle;
+  `recoveryKey` wird beim Öffnen festgelegt, damit eine Umbenennung ihn nicht ändert.
 - Beim Öffnen eines Dokuments mit Eintrag werden die Striche geladen (als ungespeichert) und
   ein Hinweis mit „Verwerfen“ gezeigt. Die leere Ansicht listet alle Einträge; „Öffnen“ nutzt
   den gemerkten Handle (Leseberechtigung wird nachgefragt). Ohne Handle (Datei kam per
@@ -726,7 +734,8 @@ Verlauf, nicht „ungespeichert“).
 
 IndexedDB `inkpane`, Version 2, drei Speicher mit Schlüssel `key`: `recovery`
 (Zwischenspeicher), `recent` (zuletzt geöffnet) und `copies` (Original → Kopie). Inhalte von PDFs
-liegen nie darin, nur Verwaltungsdaten und Datei-Handles. Beim Erweitern von Version 1 auf 2
+liegen nie darin, nur Verwaltungsdaten und Datei-Handles (Ausnahme seit Etappe 16: die winzige,
+von Inkpane erzeugte Grundlage-PDF eines ungespeicherten neuen Dokuments). Beim Erweitern von Version 1 auf 2
 muss jede andere offene Verbindung geschlossen werden; ein Fenster mit 0.8.x tut das nicht von
 selbst. Deshalb wartet `openDb` höchstens 2,5 s und gibt dann auf (Zwischenspeicher und Listen
 fehlen bis zum nächsten Versuch, Öffnen und Speichern von PDFs laufen weiter). Neue Verbindungen

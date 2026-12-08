@@ -1,6 +1,7 @@
 /**
- * Lokale App-Datenbank (IndexedDB `inkpane`). Enthält nur Verwaltungsdaten, nie PDF-Inhalte:
- * - `recovery`: ungespeicherte Zeichnungen je Dokument (Zwischenspeicher, Etappe 4)
+ * Lokale App-Datenbank (IndexedDB `inkpane`). Enthält nur Verwaltungsdaten, keine geöffneten PDFs:
+ * - `recovery`: ungespeicherte Zeichnungen je Dokument (Zwischenspeicher, Etappe 4); bei neuen
+ *   Dokumenten (Etappe 16) auch deren winzige, von Inkpane erzeugte Grundlage-PDF
  * - `recent`: zuletzt geöffnete Dateien als Datei-Handles (Etappe 8)
  * - `copies`: welche gespeicherte Kopie zu welchem Original gehört (Etappe 8)
  */

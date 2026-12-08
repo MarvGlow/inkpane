@@ -11,6 +11,8 @@ export interface Shell {
   onUpdateRequested(handler: () => void): void;
   /** Knöpfe „PDF öffnen“ (Werkzeugleiste und leere Ansicht) */
   readonly openButtons: HTMLButtonElement[];
+  /** Knöpfe „Neues Dokument“ ohne PDF (Werkzeugleiste und leere Ansicht) */
+  readonly newButtons: HTMLButtonElement[];
   /** Knopf „Speichern“ (Kopie mit Zeichnungen) */
   readonly saveButton: HTMLButtonElement;
   /** Knopf „Schließen“ (aktives Dokument) */
@@ -57,6 +59,11 @@ export function createShell(root: HTMLElement): Shell {
   );
 
   // Datei-Knöpfe nur als Symbol (Bedeutung bekannt, Titel als Tooltip): spart Platz, v. a. hochkant
+  const toolbarNew = h(
+    'button',
+    { type: 'button', class: 'icon-btn', title: 'Neues Dokument (leere Seiten mit Vorlage, ohne PDF)', 'aria-label': 'Neues Dokument' },
+    icon('newDoc'),
+  );
   const toolbarOpen = h('button', { type: 'button', class: 'icon-btn', title: 'PDF öffnen (Strg+O)', 'aria-label': 'PDF öffnen' }, icon('open'));
   const saveButton = h(
     'button',
@@ -87,6 +94,7 @@ export function createShell(root: HTMLElement): Shell {
   const recentHost = h('div', { class: 'recent-host' });
   const recoveryHost = h('div', { class: 'recovery-host' });
   const emptyOpen = h('button', { type: 'button', class: 'btn btn-accent btn-large' }, icon('open'), h('span', {}, 'PDF öffnen'));
+  const emptyNew = h('button', { type: 'button', class: 'btn btn-large' }, icon('newDoc'), h('span', {}, 'Neues Dokument'));
   const controlsHost = h('div', { class: 'toolbar-controls' });
   const presentHost = h('div', { class: 'toolbar-present' });
   const tabbarHost = h('div', { class: 'tabbar-host' });
@@ -99,8 +107,8 @@ export function createShell(root: HTMLElement): Shell {
     'section',
     { class: 'empty-state' },
     h('h2', {}, 'Noch kein Dokument geöffnet'),
-    h('p', {}, 'PDF über den Knopf öffnen oder einfach in dieses Fenster ziehen.'),
-    emptyOpen,
+    h('p', {}, 'PDF über den Knopf öffnen oder einfach in dieses Fenster ziehen – oder ein neues Dokument (Tafelbild) anlegen.'),
+    h('div', { class: 'empty-actions' }, emptyOpen, emptyNew),
     recentHost,
     recoveryHost,
     h(
@@ -125,7 +133,7 @@ export function createShell(root: HTMLElement): Shell {
       h('img', { class: 'logo', src: './icons/icon-192.png', alt: '', title: `Inkpane v${__APP_VERSION__}` }),
       h('h1', {}, 'Inkpane'),
       h('span', { class: 'app-version', title: 'Installierte Version von Inkpane' }, `v${__APP_VERSION__}`),
-      h('div', { class: 'control-group file-group', role: 'group', 'aria-label': 'Datei' }, toolbarOpen, saveButton, closeButton),
+      h('div', { class: 'control-group file-group', role: 'group', 'aria-label': 'Datei' }, toolbarNew, toolbarOpen, saveButton, closeButton),
       controlsHost,
       h('div', { class: 'toolbar-spacer' }),
       presentHost,
@@ -151,6 +159,7 @@ export function createShell(root: HTMLElement): Shell {
       updateButton.addEventListener('click', handler);
     },
     openButtons: [toolbarOpen, emptyOpen],
+    newButtons: [toolbarNew, emptyNew],
     saveButton,
     closeButton,
     settingsButton,

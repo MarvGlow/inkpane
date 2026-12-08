@@ -59,7 +59,7 @@ export function askUnsaved(names: string[], closing: 'document' | 'app'): Promis
         : 'Diese Dokumente enthalten Änderungen, die noch nicht als Kopie gespeichert sind:',
     ),
     ...(single ? [] : [h('ul', { class: 'dialog-list' }, ...names.map((n) => h('li', {}, n)))]),
-    h('p', { class: 'hint' }, 'Gespeichert wird immer eine Kopie (…_inkpane.pdf), das Original bleibt unverändert.'),
+    h('p', { class: 'hint' }, 'Gespeichert wird immer eine Kopie (…_inkpane.pdf), das Original bleibt unverändert. Neue Dokumente werden als neue PDF gespeichert.'),
   );
   return askDialog<UnsavedChoice>({
     title: closing === 'app' ? 'Alle Fenster schließen' : 'Dokument schließen',

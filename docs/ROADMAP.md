@@ -1,6 +1,6 @@
 # Inkpane – Roadmap
 
-Stand: 07.12.2026
+Stand: 08.12.2026
 
 | # | Etappe | Status |
 |---|--------|--------|
@@ -20,8 +20,8 @@ Stand: 07.12.2026
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
 | 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026) |
 | 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2, beides geprüft (08.12.2026) |
-| 16 | Leeres Dokument | ⏳ als Nächstes (SPEC 3.13) |
-| 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
+| 16 | Leeres Dokument | ✅ abgeschlossen (08.12.2026, 0.17.0), Prüfung auf dem Surface steht aus |
+| 17 | Kopieren, Einfügen, Bild aus Datei | ⏳ als Nächstes (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -530,6 +530,34 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   dem Hand-Werkzeug bewegt der Stift das Hilfsmittel. 0.16.1 und 0.16.2 auf dem Surface
   geprüft (08.12.2026)
 
+## Etappe 16 – Leeres Dokument (abgeschlossen, 0.17.0)
+
+- **Anlegen** (`Workspace.newDocument`): Dialog `app/new-document-dialog.ts` (Format A4 hoch,
+  A4 quer, 16:9 = 960 × 540 pt; Vorlage aus `BLANK_BACKGROUNDS`; letzte Wahl unter
+  `localStorage` `inkpane.newDocument`). Name „Unbenannt N.pdf“ mit der kleinsten Nummer, die
+  weder ein offener Tab noch ein Eintrag im Zwischenspeicher trägt (im Tab ohne „.pdf“)
+- **Grundlage** (`pdf/new-document.ts`): `blankPdfBytes` schreibt eine Mini-PDF (eine leere
+  Seite, ca. 500 Bytes, korrekte xref) mit zufälliger /ID – PDF.js bildet daraus den
+  Fingerabdruck, also hat jedes neue Dokument einen eigenen Zwischenspeicher-Schlüssel. Die
+  Seitenfolge ist `DocumentSource.created.plan` (eine leere Seite mit Vorlage); sie gilt als
+  „Stand der Datei“ (`DocumentPersistence.identityPlan`, „Verwerfen“). Beim Speichern entfernt
+  `applyPagePlan` die Grundlage-Seite wie eine gelöschte Seite
+- **Speichern:** `resolveTarget` schlägt „<Name>.pdf“ im Ordner Dokumente vor, ohne
+  Original-Prüfung; nach dem ersten Speichern `PdfDocument.rename` auf den Dateinamen,
+  `rememberRecent` (als Inkpane-Datei) statt der Zuordnung Original → Kopie. Danach schreibt
+  Strg+S direkt in die Datei. Öffnet man die gespeicherte Datei erneut, während der Tab offen
+  ist, wird der Tab gezeigt (`findOpen` vergleicht mit dem Ziel)
+- **Zwischenspeicher:** Eintrag zusätzlich mit `created` (Grundlage als `File`, ursprünglicher
+  Name, Seitenfolge beim Anlegen) und `target` (Datei-Handle nach dem ersten Speichern).
+  „Öffnen“ in der leeren Ansicht öffnet die Grundlage ohne Dateidialog; `restore` übernimmt
+  Ziel und Namen. `recoveryKey` wird beim Öffnen festgelegt (der Name kann sich ändern)
+- Tests: Mini-PDF (xref, /ID, Größe), Formate, Speichern ohne Grundlage-Seite, Nummerierung,
+  Dateiname, gemerkte Wahl – 250 Tests. Im Browser (Vorschau-Build) geprüft: Dialog, A4 quer mit
+  „Koordinaten I“, Zeichnen, Zwischenspeicher, Neuladen und Wiederherstellen über die
+  Startseite, Speichern (Dialog per Stub mit einer Datei im privaten Speicher des Browsers):
+  Vorschlag „Unbenannt 1.pdf“, Tab heißt danach wie die Datei, zweites Speichern ohne Dialog;
+  die gespeicherte Datei geöffnet: eine Seite (A4 quer, Muster), Strich bearbeitbar
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -554,12 +582,18 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 8. ~~**Etappe 15 – Lineal und Geodreieck**~~ erledigt (0.16.0), auf dem Surface geprüft
    (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in
    0.16.2, beides geprüft (08.12.2026)
-9. **Etappe 16 – Leeres Dokument** (Tafelbild ohne PDF, SPEC 3.13)
+9. ~~**Etappe 16 – Leeres Dokument**~~ erledigt (0.17.0), Prüfung auf dem Surface steht aus
+   (siehe „Noch zu prüfen“)
 10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
     kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13)
 11. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
 
 ## Bekannte Grenzen / später
+
+- Neues Dokument: kein Tastenkürzel (Strg+N öffnet in Edge ein neues Fenster und lässt sich
+  nicht abfangen). Ein gespeichertes neues Dokument wird nach einem Neustart über „Zuletzt
+  geöffnet“ wieder geöffnet und ist dann eine normale Inkpane-Datei. Ohne File System Access API
+  (nicht Edge) wird „Unbenannt 1.pdf“ heruntergeladen
 
 - Formen: Teilweise radiert werden sie gewöhnliche Striche (eine Füllung verschwindet dann ganz);
   eine erkannte Form lässt sich bis zum Loslassen nicht mehr anpassen (Größe/Lage danach mit dem
@@ -635,6 +669,17 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Nur noch offene Punkte (Stand 08.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
 Etappen und in der Git-Historie dieser Datei.
+
+**0.17.0 (Etappe 16) auf dem Surface**
+
+- [ ] „Neues Dokument“ (Werkzeugleiste und Startseite): Formate und Vorlagen, Tab „Unbenannt 1“,
+      weitere Seiten über das Seitenmenü, Präsentationsfenster zeigt die Seiten
+- [ ] Erstes Speichern: Dialog im Ordner Dokumente mit „Unbenannt 1.pdf“, Tab heißt danach wie
+      die Datei; Strg+S danach ohne Dialog; Datei in Edge/Acrobat öffnen (nur die leeren Seiten
+      mit Muster und Zeichnungen)
+- [ ] Gespeicherte Datei über „Zuletzt geöffnet“ öffnen: Zeichnungen bearbeitbar
+- [ ] Inkpane mit ungespeichertem neuen Dokument schließen (Fenster schließen, nicht „Nicht
+      speichern“), neu starten: Eintrag auf der Startseite, „Öffnen“ stellt alles wieder her
 
 **0.15.0 (Etappe 14) auf dem Surface**
 

@@ -1,12 +1,18 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { Size } from './layout';
 import { INK_ATTACHMENT_NAME } from '../save/ink-data';
+import type { PageSource } from './page-source';
 
 /** Herkunft einer geöffneten Datei. Über den Handle wird beim Speichern der Ordner des Originals vorgeschlagen bzw. eine Kopie direkt aktualisiert. */
 export interface DocumentSource {
   name: string;
   file: File;
   handle?: FileSystemFileHandle;
+  /**
+   * Neues Dokument ohne PDF (Etappe 16): `file` ist nur die erzeugte Grundlage, gezeigt wird
+   * `plan` (leere Seiten). Es gibt kein Original; gespeichert wird eine neue PDF.
+   */
+  created?: { plan: PageSource[] };
 }
 
 async function findEmbeddedInk(proxy: PDFDocumentProxy): Promise<Uint8Array | null> {
@@ -26,6 +32,10 @@ export class PdfDocument {
   readonly pageCount: number;
   /** Seitengrößen; bis `loadAllPageSizes` fertig ist, gilt für alle Seiten die Größe von Seite 1. */
   pageSizes: Size[];
+  /** Kennung für das Zwischenspeichern (PDF.js-Fingerabdruck, Name beim Öffnen, Größe) */
+  readonly recoveryKey: string;
+  /** Angezeigter Name; ein neues Dokument heißt nach dem ersten Speichern wie seine Datei */
+  private displayName: string;
   private sizeListeners = new Set<() => void>();
   private destroyed = false;
 
@@ -40,10 +50,22 @@ export class PdfDocument {
   ) {
     this.pageCount = proxy.numPages;
     this.pageSizes = Array.from({ length: this.pageCount }, () => ({ ...firstPage }));
+    this.recoveryKey = `${proxy.fingerprints[0] ?? 'ohne'}|${source.name}|${source.file.size}`;
+    this.displayName = source.name;
   }
 
   get name(): string {
-    return this.source.name;
+    return this.displayName;
+  }
+
+  /** Neuer Name (nur für neue Dokumente nach dem ersten Speichern). */
+  rename(name: string): void {
+    this.displayName = name;
+  }
+
+  /** Neues Dokument ohne PDF (Etappe 16)? */
+  get isNew(): boolean {
+    return this.source.created !== undefined;
   }
 
   /**
@@ -80,11 +102,6 @@ export class PdfDocument {
     const doc = new PdfDocument(source, proxy, { width: viewport.width, height: viewport.height }, displayFile, embeddedInk);
     void doc.loadAllPageSizes();
     return doc;
-  }
-
-  /** Kennung für das Zwischenspeichern (PDF.js-Fingerabdruck plus Name). */
-  get recoveryKey(): string {
-    return `${this.proxy.fingerprints[0] ?? 'ohne'}|${this.source.name}|${this.source.file.size}`;
   }
 
   /** Von Inkpane gespeicherte Kopie (enthält eingebettete Strichdaten)? */

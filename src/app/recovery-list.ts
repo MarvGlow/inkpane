@@ -40,10 +40,11 @@ export class RecoveryList {
 
   private item(entry: RecoveryEntry): HTMLLIElement {
     const time = new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-    const openButton = h('button', { type: 'button', class: 'btn' }, entry.handle ? 'Öffnen' : 'Datei suchen …');
+    const known = entry.handle !== undefined || entry.created !== undefined;
+    const openButton = h('button', { type: 'button', class: 'btn' }, known ? 'Öffnen' : 'Datei suchen …');
     // Ohne gemerkten Datei-Handle (z. B. per Drag & Drop aus der Download-Liste geöffnet) weiß
     // Inkpane nicht, wo die Datei liegt: Dann öffnet sich der Dateidialog
-    openButton.title = entry.handle
+    openButton.title = known
       ? 'Datei öffnen; die Änderungen werden wiederhergestellt.'
       : `Inkpane kennt den Speicherort nicht. „${entry.name}“ bitte im Dateidialog auswählen – die Änderungen werden dann wiederhergestellt.`;
     openButton.addEventListener('click', () => void this.openEntry(entry));
@@ -63,6 +64,12 @@ export class RecoveryList {
   }
 
   private async openEntry(entry: RecoveryEntry): Promise<void> {
+    // Neues Dokument ohne PDF: Inkpane hat die Grundlage selbst aufbewahrt
+    const created = entry.created;
+    if (created && created.file instanceof Blob && Array.isArray(created.plan)) {
+      this.open({ name: created.name, file: created.file, created: { plan: created.plan } });
+      return;
+    }
     const handle = entry.handle;
     if (!handle) {
       await this.pickEntry(entry);

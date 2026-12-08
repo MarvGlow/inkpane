@@ -39,6 +39,9 @@ import { LaserLayer } from '../ink/laser';
 import type { Tool } from '../ink/tools';
 import { clipboardImage, imageStore, prepareImage, readClipboardImage, type StoredImage } from '../ink/images';
 import { createImageObject, placeImageRect } from '../ink/objects';
+import { askNewDocument } from './new-document-dialog';
+import { newDocumentFile, newDocumentPlan, nextUntitledNumber, untitledName } from '../pdf/new-document';
+import { listRecovery } from '../save/recovery';
 
 /** Einbuchstabige Tastenkürzel für die Werkzeuge (deutsch: Stift, Textmarker, Radierer, Laser, Hand) */
 const TOOL_KEYS: Record<string, Tool> = { s: 'pen', t: 'highlighter', g: 'shape', o: 'object', e: 'lasso', r: 'eraser', l: 'laser', h: 'hand' };
@@ -163,6 +166,7 @@ export class Workspace {
     });
 
     for (const button of shell.openButtons) button.addEventListener('click', () => void this.pickAndOpen());
+    for (const button of shell.newButtons) button.addEventListener('click', () => void this.newDocument());
     shell.saveButton.addEventListener('click', () => void this.saveActive());
     shell.closeButton.addEventListener('click', () => {
       const tab = this.tabs.active;
@@ -195,6 +199,25 @@ export class Workspace {
 
   async pickAndOpen(): Promise<void> {
     await this.openResult(pickPdfFiles());
+  }
+
+  /**
+   * Neues Dokument ohne PDF (Etappe 16): Format und Vorlage wählen, dann als Tab „Unbenannt N“
+   * öffnen. Die Nummer ist die kleinste, die weder ein offener Tab noch ein Eintrag im
+   * Zwischenspeicher trägt.
+   */
+  async newDocument(): Promise<void> {
+    const choice = await askNewDocument();
+    if (!choice) return;
+    const names = this.tabs.all.map((t) => t.doc.name);
+    try {
+      for (const entry of await listRecovery()) names.push(entry.name);
+    } catch {
+      // ohne Zwischenspeicher: nur die offenen Tabs zählen
+    }
+    const name = untitledName(nextUntitledNumber(names));
+    const plan = newDocumentPlan(choice);
+    await this.open({ name, file: newDocumentFile(name, plan), created: { plan } });
   }
 
   async openResult(result: Promise<PickResult>): Promise<void> {
@@ -408,6 +431,11 @@ export class Workspace {
   private async saveTab(tab: OpenTab): Promise<boolean> {
     const outcome = await tab.persistence.save();
     if (outcome.status === 'saved') showToast(`Gespeichert als „${outcome.fileName}“.`);
+    // Ein neues Dokument heißt nach dem ersten Speichern wie seine Datei
+    if (outcome.status === 'saved' && tab.doc.isNew) {
+      this.renderTabs();
+      if (this.tabs.active === tab) document.title = `${tab.doc.name} – Inkpane`;
+    }
     else if (outcome.status === 'failed') showToast(outcome.message, 'error', 8000);
     return outcome.status === 'saved' && !tab.ink.dirty;
   }
@@ -448,7 +476,8 @@ export class Workspace {
   private async findOpen(handle: FileSystemFileHandle | undefined): Promise<OpenTab | undefined> {
     if (!handle) return undefined;
     for (const tab of this.tabs.all) {
-      const own = tab.doc.source.handle;
+      // Neues Dokument: die Datei, in die es gespeichert wurde
+      const own = tab.doc.source.handle ?? (tab.doc.isNew ? tab.persistence.targetHandle : null);
       if (own && (await own.isSameEntry(handle).catch(() => false))) return tab;
     }
     return undefined;
@@ -459,7 +488,7 @@ export class Workspace {
    * fragt ein Hinweis, ob die Kopie geöffnet werden soll. Es wird nicht auf dem Rechner gesucht.
    */
   private async offerCopy(tab: OpenTab): Promise<void> {
-    if (tab.doc.isInkpaneCopy) return;
+    if (tab.doc.isInkpaneCopy || tab.doc.isNew) return;
     let entry: CopyEntry | undefined;
     try {
       entry = await findCopy(tab.doc.recoveryKey);

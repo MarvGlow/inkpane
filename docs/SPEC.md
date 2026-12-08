@@ -22,7 +22,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 
 ### 3.1 Dokumente und Tabs
 
-- PDFs öffnen über Dateidialog, Drag & Drop oder „Öffnen mit → Inkpane“ im Explorer
+- PDFs öffnen über Dateidialog, Drag & Drop oder „Öffnen mit → Inkpane“ im Explorer; neues
+  Dokument ohne PDF (Tafelbild, siehe 3.13 Etappe 16)
 - Mehrere PDFs gleichzeitig als **Tabs** in der Bedienansicht
 - Tabs erscheinen **nie** im Präsentationsfenster
 - Flüssiges Scrollen und Blättern; Seitenübersicht als Miniaturen
@@ -163,6 +164,8 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
 ### 3.8 Speichern
 
 - Das **Original wird nie verändert**
+- Ein **neues Dokument** (ohne PDF, Etappe 16) wird beim ersten Speichern als neue PDF an einen
+  frei gewählten Ort geschrieben, danach in dieselbe Datei
 - Gespeichert wird eine Kopie im selben Ordner, Name: `<Original>_inkpane.pdf`
   (existiert sie schon, wird sie aktualisiert). Beim ersten Speichern eines Originals öffnet
   sich der Speichern-Dialog im Ordner des Originals mit diesem Namen (ein Klick); danach
@@ -414,14 +417,18 @@ Querformat möglich macht.
   Zoom), kein Bild aus dem Internet – ein Rasterbild würde beim Zoomen unscharf, die Skala
   müsste ohnehin zur Seite passen, und fremde Bilder sind oft nicht frei nutzbar
 
-**Etappe 16 – Leeres Dokument (geplant)**
+**Etappe 16 – Leeres Dokument (umgesetzt in 0.17.0)**
 
-- **„Neu“** in der Werkzeugleiste bzw. auf der Startseite: neues Dokument ohne PDF mit Format
-  (A4 hoch, A4 quer, 16:9) und Vorlage (wie bei leeren Seiten); weitere Seiten über das
-  Seitenmenü. Name im Tab „Unbenannt 1“ usw.
-- **Speichern** fragt beim ersten Mal nach Ort und Namen und schreibt eine neue PDF (kein
-  Original, das geschützt werden muss); danach wie eine Kopie. Zwischenspeicher und „Zuletzt
-  geöffnet“ wie bei anderen Dokumenten
+- **„Neues Dokument“** in der Werkzeugleiste (links neben „PDF öffnen“) bzw. auf der Startseite:
+  neues Dokument ohne PDF; ein Dialog fragt nach Format (A4 hoch, A4 quer, 16:9) und Vorlage (wie
+  bei leeren Seiten), die letzte Wahl wird gemerkt. Weitere Seiten über das Seitenmenü. Name im
+  Tab „Unbenannt 1“ usw. (kleinste freie Nummer). Kein Tastenkürzel (Strg+N gehört in Edge dem
+  Browser)
+- **Speichern** fragt beim ersten Mal nach Ort und Namen (Vorschlag „Unbenannt 1.pdf“ im Ordner
+  Dokumente) und schreibt eine neue PDF (kein Original, das geschützt werden muss); danach heißt
+  der Tab wie die Datei und Strg+S schreibt ohne Dialog in dieselbe Datei – wie bei einer Kopie.
+  Zwischenspeicher und „Zuletzt geöffnet“ wie bei anderen Dokumenten; ein ungespeichertes neues
+  Dokument lässt sich nach einem Absturz von der Startseite aus ohne Dateidialog wiederherstellen
 
 **Etappe 17 – Kopieren, Einfügen, Bild aus Datei (geplant)**
 

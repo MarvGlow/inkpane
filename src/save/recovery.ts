@@ -21,6 +21,13 @@ export interface RecoveryEntry {
   images?: StoredImage[];
   /** Datei-Handle (sofern vorhanden), damit das Dokument direkt wieder geöffnet werden kann */
   handle?: FileSystemFileHandle;
+  /**
+   * Neues Dokument ohne PDF (seit Etappe 16): die erzeugte Grundlage (wenige hundert Bytes, unter
+   * ihrem ursprünglichen Namen – der gehört zum Schlüssel) und die Seitenfolge beim Anlegen
+   */
+  created?: { name: string; file: File; plan: PageSource[] };
+  /** Neues Dokument, das schon einmal gespeichert wurde: seine Datei (Strg+S schreibt dorthin) */
+  target?: FileSystemFileHandle;
 }
 
 export async function putRecovery(entry: RecoveryEntry): Promise<void> {
@@ -28,7 +35,7 @@ export async function putRecovery(entry: RecoveryEntry): Promise<void> {
     await dbPut('recovery', entry);
   } catch (error) {
     // Ein Handle lässt sich in seltenen Fällen nicht speichern – dann ohne Handle
-    if (entry.handle) await dbPut('recovery', { ...entry, handle: undefined });
+    if (entry.handle || entry.target) await dbPut('recovery', { ...entry, handle: undefined, target: undefined });
     else throw error;
   }
 }

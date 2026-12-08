@@ -194,7 +194,11 @@ body {
   color: var(--text-muted);
 }
 
-.empty-state .btn-large {
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
   margin: 0 auto 32px;
 }
 
@@ -2076,4 +2080,23 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+/* Dialog „Neues Dokument“ (Etappe 16) */
+.new-document .segmented {
+  display: flex;
+  width: 100%;
+}
+
+.new-document .blank-options {
+  display: grid;
+}
+
+.new-document .format-options .segment {
+  flex: 1;
+  min-height: var(--touch);
+}
+
+.new-document .hint {
+  margin-top: 16px;
 }

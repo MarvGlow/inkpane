@@ -7,6 +7,7 @@ import type { ImagePayload, PageInk } from './pdf-writer';
 import { bytesToBase64, imageStore, type StoredImage } from '../ink/images';
 import { deleteRecovery, getRecovery, putRecovery } from './recovery';
 import { rememberCopy, touchCopy } from './copies';
+import { rememberRecent } from './recent';
 import { parsePageSource, sourceRotation, viewRotation, type PageSource } from '../pdf/page-source';
 
 /** Ergebnis eines Speicherversuchs */
@@ -14,6 +15,11 @@ export type SaveOutcome = { status: 'saved'; fileName: string } | { status: 'can
 
 /** Hinweise an die Oberfläche (Toast), optional mit Knopf */
 export type Notify = (message: string, kind: 'info' | 'error', action?: { label: string; run: () => void }) => void;
+
+/** Dateiname eines neuen Dokuments: sein Name mit „.pdf“ */
+export function newDocumentFileName(name: string): string {
+  return /.pdf$/i.test(name) ? name : `${name}.pdf`;
+}
 
 /** Name der Kopie: `<Original>_inkpane.pdf` (aus einer Kopie wird nicht `_inkpane_inkpane`). */
 export function copyName(name: string): string {
@@ -28,7 +34,8 @@ const AUTOSAVE_DELAY_MS = 1500;
 /**
  * Speichern und Zwischenspeichern eines geöffneten Dokuments:
  * - lädt beim Öffnen eingebettete Strichdaten bzw. wiederhergestellte Zeichnungen,
- * - schreibt die Kopie `<Original>_inkpane.pdf` (nie das Original),
+ * - schreibt die Kopie `<Original>_inkpane.pdf` (nie das Original) bzw. bei einem neuen
+ *   Dokument eine neue PDF (Ort und Name beim ersten Speichern im Dialog),
  * - speichert ungespeicherte Zeichnungen laufend lokal (IndexedDB).
  */
 export class DocumentPersistence {
@@ -47,6 +54,11 @@ export class DocumentPersistence {
     private readonly notify: Notify,
   ) {
     this.unsubscribe = ink.onContentChanged(() => this.scheduleAutosave());
+  }
+
+  /** Datei, in die gespeichert wird (sobald einmal gespeichert wurde) */
+  get targetHandle(): FileSystemFileHandle | null {
+    return this.target;
   }
 
   /** Name, unter dem zuletzt gespeichert wurde (für die Statusanzeige) */
@@ -78,6 +90,11 @@ export class DocumentPersistence {
     await addImages(Array.isArray(entry.images) ? entry.images : []);
     if (this.destroyed) return;
     this.ink.load(pages, true, plan ?? this.identityPlan());
+    // Neues Dokument, das schon gespeichert war: Name und Datei wieder übernehmen
+    if (this.doc.isNew && entry.target) {
+      this.target = entry.target;
+      this.doc.rename(entry.target.name);
+    }
     const time = new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
     this.notify(`Nicht gespeicherte Änderungen in „${this.doc.name}“ wiederhergestellt (Stand ${time}).`, 'info', {
       label: 'Verwerfen',
@@ -96,6 +113,9 @@ export class DocumentPersistence {
   }
 
   private identityPlan(): PageSource[] | undefined {
+    // Neues Dokument: der Stand beim Anlegen (leere Seite mit Vorlage)
+    const created = this.doc.source.created;
+    if (created) return created.plan.map((s) => ({ ...s }));
     if (this.ink.hasOriginalPages) return undefined;
     return Array.from({ length: this.doc.pageCount }, (_, index) => ({ kind: 'pdf' as const, index }));
   }
@@ -103,7 +123,7 @@ export class DocumentPersistence {
   /** Lädt den Stand der Datei selbst: eingebettete Striche (samt Bildern) oder leer (Seitenfolge des PDFs). */
   private async loadEmbedded(): Promise<void> {
     if (!this.doc.embeddedInk) {
-      if (!this.ink.isEmpty || !this.ink.hasOriginalPages) this.ink.load(new Map(), false, this.identityPlan());
+      if (!this.ink.isEmpty || !this.ink.hasOriginalPages || this.doc.isNew) this.ink.load(new Map(), false, this.identityPlan());
       return;
     }
     const data = readInk(this.doc.embeddedInk);
@@ -158,7 +178,7 @@ export class DocumentPersistence {
       };
     }
 
-    const fileName = target?.name ?? copyName(this.doc.name);
+    const fileName = target?.name ?? this.suggestedName();
     try {
       if (target) {
         const writable = await target.createWritable();
@@ -166,7 +186,13 @@ export class DocumentPersistence {
         await writable.close();
         this.target = target;
         // Für den Hinweis „Es gibt eine Kopie mit Zeichnungen“ beim nächsten Öffnen des Originals
-        const remembered = this.doc.isInkpaneCopy ? touchCopy(target) : rememberCopy(this.doc.recoveryKey, this.doc.name, target);
+        // Neues Dokument: heißt ab jetzt wie seine Datei und steht unter „Zuletzt geöffnet“
+        const remembered = this.doc.isNew
+          ? rememberRecent(target.name, target, true)
+          : this.doc.isInkpaneCopy
+            ? touchCopy(target)
+            : rememberCopy(this.doc.recoveryKey, this.doc.name, target);
+        if (this.doc.isNew) this.doc.rename(target.name);
         remembered.catch((error: unknown) => console.warn('Zuordnung der Kopie nicht gespeichert', error));
       } else {
         download(bytes, fileName);
@@ -201,7 +227,7 @@ export class DocumentPersistence {
     if (typeof window.showSaveFilePicker !== 'function') return null;
     const handle = await window.showSaveFilePicker({
       id: 'inkpane-save',
-      suggestedName: copyName(this.doc.name),
+      suggestedName: this.suggestedName(),
       startIn: this.doc.source.handle ?? 'documents',
       types: PICKER_TYPES,
     });
@@ -211,6 +237,11 @@ export class DocumentPersistence {
       throw new OriginalTargetError();
     }
     return handle;
+  }
+
+  /** Vorgeschlagener Dateiname: Kopie `<Original>_inkpane.pdf` bzw. „Unbenannt 1.pdf“ (neues Dokument) */
+  private suggestedName(): string {
+    return this.doc.isNew ? newDocumentFileName(this.doc.name) : copyName(this.doc.name);
   }
 
   /** Erzeugt die Bytes der Kopie im Save-Worker. */
@@ -273,6 +304,8 @@ export class DocumentPersistence {
       images: images.length > 0 ? images : undefined,
       pages: this.ink.hasOriginalPages ? undefined : this.ink.pagePlan(),
       handle: this.doc.source.handle,
+      created: this.doc.source.created ? { name: this.doc.source.name, file: this.doc.source.file, plan: this.doc.source.created.plan } : undefined,
+      target: this.doc.isNew ? (this.target ?? undefined) : undefined,
     };
     void this.enqueue(() => putRecovery(entry));
   }

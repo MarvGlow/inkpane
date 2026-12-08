@@ -3,6 +3,32 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.17.0] – 08.12.2026 – Etappe 16: Leeres Dokument
+
+### Hinzugefügt
+
+- **Neues Dokument ohne PDF** (Tafelbild): Knopf „Neues Dokument“ in der Werkzeugleiste (links
+  neben „PDF öffnen“) und auf der Startseite. Ein Dialog fragt nach dem Format (A4 hoch, A4 quer,
+  16:9) und der Vorlage (Weiß, Kariert, Liniert, Lineaturen, Millimeterpapier,
+  Koordinatensysteme); die letzte Wahl wird gemerkt. Der Tab heißt „Unbenannt 1“, „Unbenannt 2“ …
+  Weitere Seiten wie gewohnt über das Seitenmenü (leere Seite, duplizieren, drehen …)
+- **Speichern** eines neuen Dokuments: Beim ersten Mal fragt der Speichern-Dialog nach Ort und
+  Namen (vorgeschlagen: „Unbenannt 1.pdf“ im Ordner Dokumente) und schreibt eine neue PDF – es
+  gibt kein Original, also keine „_inkpane“-Kopie. Danach heißt der Tab wie die Datei, Strg+S
+  speichert ohne Dialog in dieselbe Datei, und sie steht unter „Zuletzt geöffnet“. Die Datei ist
+  eine normale Inkpane-PDF (Zeichnungen beim Wiederöffnen bearbeitbar)
+- **Zwischenspeicher** auch für neue Dokumente: Nach einem Absturz listet die Startseite
+  „Unbenannt 1“; „Öffnen“ stellt Seiten und Zeichnungen wieder her (auch das Ziel, falls schon
+  einmal gespeichert wurde)
+
+### Technisch
+
+- Grundlage eines neuen Dokuments ist eine im Speicher erzeugte Mini-PDF (eine Seite, eigene
+  /ID für den Zwischenspeicher-Schlüssel); gezeigt wird darauf eine leere Seite als Seitenfolge.
+  Beim Speichern fällt die Grundlage-Seite weg. Dafür u. a. `pdf/new-document.ts`,
+  `app/new-document-dialog.ts`, `DocumentSource.created`, `RecoveryEntry.created/target`
+- 250 Tests (neu: Mini-PDF, Formate, Speichern ohne Grundlage-Seite, Nummerierung, Dateiname)
+
 ## [0.16.2] – 08.12.2026 – Korrekturen am Lineal
 
 ### Behoben
