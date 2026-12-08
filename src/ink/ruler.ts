@@ -22,9 +22,9 @@ export interface Point {
   y: number;
 }
 
-/** Lineal: 17 cm lang, 3,5 cm breit, Skala 0–16 cm an der oberen Kante */
+/** Lineal: 17 cm lang, 2,5 cm breit, Skala 0–16 cm an der oberen Kante */
 export const RULER_LENGTH = 170 * MM;
-export const RULER_WIDTH = 35 * MM;
+export const RULER_WIDTH = 25 * MM;
 export const RULER_SCALE_CM = 16;
 /** Geodreieck: lange Kante 16 cm, Höhe 8 cm; Skala −7…7 cm, Winkelskala um den Nullpunkt */
 export const TRIANGLE_HALF = 80 * MM;

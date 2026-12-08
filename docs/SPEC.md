@@ -400,8 +400,11 @@ Querformat möglich macht.
   Fingern; Gradanzeige beim Drehen, rastet bei 0°, 45°, 90° … leicht ein
 - Stift bzw. Textmarker nahe der Kante (bis ca. 22 px daneben oder auf dem Hilfsmittel) zeichnet
   **genau an der Kante entlang** (gerader Strich, außen anliegend); weiter weg zeichnet er frei.
-  Der Handballen bewegt das Hilfsmittel nicht. Lineal 17 cm (Skala 0–16 cm), Geodreieck mit
-  16 cm langer Kante (Skala 7–0–7 cm, Winkel 0°–180° in beide Richtungen). Skala in Zentimetern und Millimetern (bezogen auf die Seite, wie
+  Der Handballen bewegt das Hilfsmittel nicht. Lineal 17 × 2,5 cm (Skala 0–16 cm, seit 0.16.1),
+  Geodreieck mit 16 cm langer Kante nach dem Vorbild des im Unterricht verwendeten
+  Schul-Geodreiecks (seit 0.16.1: Skala 7–0–7 cm, Gradstriche an den kurzen Kanten, gelbes Band
+  mit äußerer Winkelskala, innere Winkelskala, Parallelen alle 5 mm, Hilfsskalen, gestrichelte
+  45°-Linien; Zahlen wie auf dem Vorbild auf dem Kopf). Skala in Zentimetern und Millimetern (bezogen auf die Seite, wie
   die Vorlagen), Geodreieck mit Winkelskala
 - Lineal und Geodreieck sind Hilfsmittel, kein Teil der Seite: nicht gespeichert. **Im
   Präsentationsfenster** zeigen oder nicht – umschaltbar (Entscheidung 07.12.2026), Standard:

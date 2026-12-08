@@ -3,6 +3,22 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.16.1] – 08.12.2026 – Geodreieck nach Vorlage, schmaleres Lineal
+
+Nach der Prüfung von Etappe 15 auf dem Surface (Verschieben, Drehen, Zeichnen an der Kante,
+Handballen, Präsentationsfenster: alles in Ordnung).
+
+### Geändert
+
+- **Geodreieck** neu gezeichnet nach dem im Unterricht verwendeten Schul-Geodreieck (Maße ab
+  dem Nullpunkt aus der Vorlage übernommen): Millimeter-Skala 7–0–7 cm an der langen Kante,
+  Gradstriche an den kurzen Kanten (radial zum Nullpunkt, 10°-Striche bis zum Band), gelbes
+  Band mit der äußeren Winkelskala 10°–170° und der 90 im Kreis, innere Winkelskala
+  (umgekehrt), Parallelen zur langen Kante im Abstand von 5 mm, Hilfsskalen 1–3 cm bei
+  ±2,5 cm und gestrichelte 45°-Linien. Die Zahlen stehen wie auf dem Vorbild auf dem Kopf
+  (lesbar mit der Spitze zum Betrachter)
+- **Lineal** 1 cm schmaler: 17 × 2,5 cm statt 17 × 3,5 cm
+
 ## [0.16.0] – 07.12.2026 – Etappe 15: Lineal und Geodreieck
 
 ### Hinzugefügt

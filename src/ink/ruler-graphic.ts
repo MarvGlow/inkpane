@@ -1,5 +1,5 @@
 import { MM } from '../pdf/page-source';
-import { RULER_LENGTH, RULER_SCALE_CM, RULER_WIDTH, TRIANGLE_SCALE_CM, rulerBounds, rulerOutline, type RulerKind, type RulerPose } from './ruler';
+import { RULER_LENGTH, RULER_SCALE_CM, RULER_WIDTH, TRIANGLE_HALF, TRIANGLE_SCALE_CM, rulerBounds, rulerOutline, type RulerKind, type RulerPose } from './ruler';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -22,14 +22,25 @@ function segments(lines: number[][]): string {
   return lines.map(([x1, y1, x2, y2]) => `M${round(x1!)} ${round(y1!)}L${round(x2!)} ${round(y2!)}`).join('');
 }
 
-function label(x: number, y: number, text: string, size: number, className = 'ruler-label'): SVGTextElement {
+/** Zahl mit Mitte bei (x, y), um `rotate` Grad im Uhrzeigersinn gedreht */
+function label(x: number, y: number, text: string, size: number, className = 'ruler-label', rotate = 0): SVGTextElement {
   const el = svg('text', { x: round(x), y: round(y), 'font-size': round(size), class: className, 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+  if (rotate % 360 !== 0) el.setAttribute('transform', `rotate(${round(rotate)} ${round(x)} ${round(y)})`);
   el.textContent = text;
   return el;
 }
 
+interface Scale {
+  fine: number[][];
+  coarse: number[][];
+  lines: number[][];
+  labels: SVGTextElement[];
+  /** Farbige Flächen (gelbes Band des Geodreiecks) unter den Strichen */
+  bands: SVGElement[];
+}
+
 /** Lineal: Zentimeter-Skala an der oberen Kante, 0 bis RULER_SCALE_CM */
-function rulerScale(): { fine: number[][]; coarse: number[][]; labels: SVGTextElement[] } {
+function rulerScale(): Scale {
   const top = -RULER_WIDTH / 2;
   const x0 = -RULER_LENGTH / 2 + 5 * MM;
   const fine: number[][] = [];
@@ -46,44 +57,133 @@ function rulerScale(): { fine: number[][]; coarse: number[][]; labels: SVGTextEl
       fine.push([x, top, x, top + 2.6 * MM]);
     }
   }
-  labels.push(label(x0 + (RULER_SCALE_CM * 10 - 5) * MM, top + 20 * MM, 'cm', 2.8 * MM, 'ruler-label ruler-unit'));
-  return { fine, coarse, labels };
+  labels.push(label(x0 + (RULER_SCALE_CM * 10 - 5) * MM, top + 16 * MM, 'cm', 2.8 * MM, 'ruler-label ruler-unit'));
+  return { fine, coarse, lines: [], labels, bands: [] };
 }
 
-/** Geodreieck: Zentimeter-Skala an der langen Kante (0 in der Mitte) und Winkelskala */
-function triangleScale(): { fine: number[][]; coarse: number[][]; labels: SVGTextElement[]; lines: number[][] } {
+/** Abschnitte von [a, b] ohne die Lücken `gaps` */
+function without(a: number, b: number, gaps: [number, number][]): [number, number][] {
+  let parts: [number, number][] = [[a, b]];
+  for (const [g0, g1] of gaps) {
+    parts = parts.flatMap(([p0, p1]): [number, number][] => {
+      if (g1 <= p0 || g0 >= p1) return [[p0, p1]];
+      const left: [number, number] = [p0, Math.min(p1, g0)];
+      const right: [number, number] = [Math.max(p0, g1), p1];
+      return [left, right].filter(([s, e]) => e - s > 0.01);
+    });
+  }
+  return parts;
+}
+
+/** Punkt (PDF-Punkte) im Abstand `r` mm vom Nullpunkt unter `deg` Grad (gegen den Uhrzeigersinn, 0° rechts) */
+function polar(r: number, deg: number): [number, number] {
+  const rad = (deg * Math.PI) / 180;
+  return [Math.cos(rad) * r * MM, -Math.sin(rad) * r * MM];
+}
+
+/** Strecke auf dem Strahl unter `deg` Grad von `r0` bis `r1` mm */
+function ray(deg: number, r0: number, r1: number): number[] {
+  return [...polar(r0, deg), ...polar(r1, deg)];
+}
+
+/** Kreisring zwischen `r0` und `r1` mm um den Nullpunkt, unten waagrecht in der Höhe `cut` mm abgeschnitten */
+function ringPath(r0: number, r1: number, cut: number): string {
+  const p = (r: number, a: number): string => `${round(Math.cos(a) * r * MM)} ${round(-Math.sin(a) * r * MM)}`;
+  const a1 = Math.asin(cut / r1);
+  const a0 = Math.asin(cut / r0);
+  return (
+    `M${p(r1, a1)}A${round(r1 * MM)} ${round(r1 * MM)} 0 0 0 ${p(r1, Math.PI - a1)}` +
+    `L${p(r0, Math.PI - a0)}A${round(r0 * MM)} ${round(r0 * MM)} 0 0 1 ${p(r0, a0)}Z`
+  );
+}
+
+/**
+ * Geodreieck nach dem Vorbild eines üblichen Schul-Geodreiecks (Maße in mm ab dem Nullpunkt):
+ * Millimeter-Skala −7…7 cm an der langen Kante; Gradstriche an den kurzen Kanten, radial zum
+ * Nullpunkt; gelbes Band mit der äußeren Winkelskala (10…170, 90 im Kreis); innere Winkelskala
+ * (umgekehrt); Parallelen zur langen Kante alle 5 mm; Hilfsskalen bei ±2,5 cm; gestrichelte
+ * 45°-Linien. Alle Zahlen stehen wie auf dem Vorbild auf dem Kopf (Spitze zum Betrachter).
+ */
+function triangleScale(): Scale {
   const fine: number[][] = [];
   const coarse: number[][] = [];
+  const lines: number[][] = [];
   const labels: SVGTextElement[] = [];
-  const limit = TRIANGLE_SCALE_CM * 10 + 5;
-  for (let mm = -limit; mm <= limit; mm++) {
-    const x = mm * MM;
+  const text = ([x, y]: [number, number], value: string, size: number, rotate: number): void => {
+    labels.push(label(x, y, value, size * MM, 'ruler-label', rotate));
+  };
+  const at = (x: number, y: number): [number, number] => [x * MM, -y * MM];
+
+  // Lange Kante: Millimeter-Skala −7…7 cm, Zahlen ohne Vorzeichen
+  for (let mm = -TRIANGLE_SCALE_CM * 10; mm <= TRIANGLE_SCALE_CM * 10; mm++) {
     if (mm % 10 === 0) {
-      coarse.push([x, 0, x, -5 * MM]);
-      labels.push(label(x, -7.4 * MM, String(Math.abs(mm / 10)), 3 * MM));
-    } else if (mm % 5 === 0) {
-      coarse.push([x, 0, x, -3.5 * MM]);
+      coarse.push([...at(mm, 0), ...at(mm, 3.3)]);
+      text(at(mm, 4.4), String(Math.abs(mm / 10)), 2.6, 180);
     } else {
-      fine.push([x, 0, x, -2 * MM]);
+      (mm % 5 === 0 ? coarse : fine).push([...at(mm, 0), ...at(mm, mm % 5 === 0 ? 2.8 : 2)]);
     }
   }
-  // Winkelskala: Striche am Rand des Halbkreises, außen 0°–180° gegen den Uhrzeigersinn, innen umgekehrt
-  // Radius so gewählt, dass die Zahlen 4 und 5 der Zentimeter-Skala frei bleiben
-  const outer = 48 * MM;
-  for (let deg = 0; deg <= 180; deg++) {
+
+  // Kurze Kanten: Gradstriche radial zum Nullpunkt, gleich tief (senkrecht zur Kante 2,8 bzw.
+  // 4 mm); die 10°-Striche reichen bis an das gelbe Band
+  const half = TRIANGLE_HALF / MM;
+  for (let deg = 1; deg < 180; deg++) {
     const rad = (deg * Math.PI) / 180;
-    const inner = deg % 10 === 0 ? 42 * MM : deg % 5 === 0 ? 44 * MM : 46 * MM;
-    const line = [Math.cos(rad) * inner, -Math.sin(rad) * inner, Math.cos(rad) * outer, -Math.sin(rad) * outer];
-    (deg % 5 === 0 ? coarse : fine).push(line);
-    // 10° und 170° ohne Zahl: Dort stünde sie auf der Zentimeter-Skala
-    if (deg % 10 === 0 && deg >= 20 && deg <= 160) {
-      labels.push(label(Math.cos(rad) * 38.5 * MM, -Math.sin(rad) * 38.5 * MM, String(deg), 2.7 * MM));
-      labels.push(label(Math.cos(rad) * 33.5 * MM, -Math.sin(rad) * 33.5 * MM, String(180 - deg), 2.2 * MM, 'ruler-label ruler-label-inner'));
+    const edge = half / (Math.sin(rad) + Math.abs(Math.cos(rad)));
+    const tilt = Math.cos((((deg < 90 ? deg - 45 : deg - 135) * Math.PI) / 180));
+    if (deg % 10 === 0) coarse.push(ray(deg, deg === 90 ? 52.5 : 52, edge));
+    else if (deg % 5 === 0) coarse.push(ray(deg, edge - 4 / tilt, edge));
+    else fine.push(ray(deg, edge - 2.8 / tilt, edge));
+  }
+
+  // Innere Gradstriche 5°–175°
+  for (let deg = 5; deg <= 175; deg++) {
+    const outer = deg % 10 === 0 ? 45.2 : deg % 5 === 0 ? 44.8 : 43.9;
+    (deg % 5 === 0 ? coarse : fine).push(ray(deg, 42.9, outer));
+  }
+  // Zahlen: im gelben Band der Winkel, darunter 180° minus Winkel; 90 groß im Kreis
+  for (let deg = 10; deg <= 170; deg += 10) {
+    if (deg === 90) continue;
+    text(polar(49.4, deg), String(deg), 2.7, 270 - deg);
+    text(polar(46.05, deg), String(180 - deg), 2.7, 270 - deg);
+  }
+  text(at(0, 49.4), '90', 4.4, 180);
+  const bands: SVGElement[] = [
+    svg('path', { class: 'ruler-band', d: ringPath(48, 50.8, 5.5) }),
+    svg('circle', { class: 'ruler-band', cx: 0, cy: round(-49.4 * MM), r: round(3.1 * MM) }),
+  ];
+
+  // Parallelen alle 5 mm bis an die inneren Gradstriche, mit Lücke für die Hilfsskalen
+  const reach = 41.9;
+  const scaleGap: [number, number] = [19.9, 26.9];
+  for (let h = 5; h <= 40; h += 5) {
+    const gaps: [number, number][] = [scaleGap];
+    // Unterste Linie: Lücken für die Zahlen der Zentimeter-Skala
+    if (h === 5) for (let cm = 1; cm <= 4; cm++) gaps.push([cm * 10 - 1.05, cm * 10 + 1.05]);
+    for (const [a, b] of without(0.9, Math.sqrt(reach * reach - h * h), gaps)) {
+      lines.push([...at(a, h), ...at(b, h)], [...at(-a, h), ...at(-b, h)]);
     }
   }
-  // Senkrechte durch den Nullpunkt (90°-Linie)
-  const lines = [[0, -3 * MM, 0, -30 * MM]];
-  return { fine, coarse, labels, lines };
+  // Senkrechte durch den Nullpunkt
+  lines.push([...at(0, 6), ...at(0, reach)]);
+  // Gestrichelte 45°-Linien: Striche 4 mm, Abstand 3 mm, Lücke für die Hilfsskalen
+  for (let start = 8.6; start < reach; start += 7) {
+    for (const [a, b] of without(start, Math.min(start + 4, reach), [[scaleGap[0] * Math.SQRT2, scaleGap[1] * Math.SQRT2]])) {
+      lines.push(ray(45, a, b), ray(135, a, b));
+    }
+  }
+  // Hilfsskalen bei ±2,5 cm: Millimeter-Striche 5–34 mm über der Kante, Zahlen 1–3 cm
+  for (let h = 5; h <= 34; h++) {
+    for (const s of [1, -1]) {
+      if (h % 5 === 0) coarse.push([...at(s * 22.8, h), ...at(s * 25.9, h)]);
+      else fine.push([...at(s * 23.9, h), ...at(s * 25.7, h)]);
+    }
+  }
+  for (let cm = 1; cm <= 3; cm++) {
+    for (const s of [1, -1]) text(at(s * 21.2, cm * 10), String(cm), 2.6, 180);
+  }
+
+  return { fine, coarse, lines, labels, bands };
 }
 
 /**
@@ -123,19 +223,16 @@ export class RulerGraphic {
     this.element.dataset.kind = kind;
     const outline = rulerOutline(kind);
     this.body.setAttribute('d', `M${outline.map((p) => `${round(p.x)} ${round(p.y)}`).join('L')}Z`);
-    const scale = kind === 'ruler' ? { ...rulerScale(), lines: [] as number[][] } : triangleScale();
-    const parts: SVGElement[] = [this.body];
-    if (kind === 'triangle') {
-      // Kleiner Halbkreis um den Nullpunkt und die 90°-Linie
-      const r = 3 * MM;
-      parts.push(svg('path', { class: 'ruler-line', d: `M${round(-r)} 0A${round(r)} ${round(r)} 0 0 1 ${round(r)} 0${segments(scale.lines)}` }));
-    }
+    const scale = kind === 'ruler' ? rulerScale() : triangleScale();
+    const labels = svg('g', { class: 'ruler-labels' });
+    labels.append(...scale.labels);
+    const parts: SVGElement[] = [this.body, ...scale.bands];
+    if (scale.lines.length > 0) parts.push(svg('path', { class: 'ruler-line', d: segments(scale.lines) }));
     parts.push(
       svg('path', { class: 'ruler-ticks ruler-fine', d: segments(scale.fine) }),
       svg('path', { class: 'ruler-ticks', d: segments(scale.coarse) }),
-      svg('g', { class: 'ruler-labels' }),
+      labels,
     );
-    (parts[parts.length - 1] as SVGGElement).append(...scale.labels);
     this.element.replaceChildren(...parts);
   }
 }

@@ -1026,6 +1026,11 @@ body {
   fill: rgb(186 230 253 / 0.5);
 }
 
+.ruler-band {
+  fill: rgb(250 204 21 / 0.6);
+  stroke: none;
+}
+
 .ruler-ticks,
 .ruler-line {
   fill: none;
@@ -1045,7 +1050,6 @@ body {
   user-select: none;
 }
 
-.ruler-label-inner,
 .ruler-unit {
   fill: rgb(3 105 161 / 0.85);
 }

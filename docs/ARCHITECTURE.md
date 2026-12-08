@@ -1,6 +1,6 @@
 # Inkpane – Architektur
 
-Stand: Etappe 15 (Lineal und Geodreieck) · 07.12.2026
+Stand: Etappe 15 (Lineal und Geodreieck), 0.16.1 · 08.12.2026
 
 ## Überblick
 
@@ -428,7 +428,8 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
 - **Grafik** (`ruler-graphic.ts`): SVG mit `viewBox` in PDF-Punkten; `place(pose, cssPerPt)`
   setzt Größe und `transform` (scharf bei jedem Zoom). Feine Striche bzw. Zahlen fallen bei
   kleinem Zoom weg (Klassen `ruler-coarse`, `ruler-tiny`). Bedienansicht und
-  Präsentationsfenster nutzen dieselbe Klasse
+  Präsentationsfenster nutzen dieselbe Klasse. Das Geodreieck ist einem Schul-Geodreieck
+  nachgebaut (`triangleScale`, Maße in mm ab dem Nullpunkt; gelbes Band `ruler-band`)
 - **Bedienansicht** (`ruler-overlay.ts`, `RulerOverlay` je Tab): Die Grafik ist ein Kind des
   Seiten-Platzhalters (mit `z-index: 2` über den Nachbarseiten, unter Laser und Radierkreis) und
   folgt so Scrollen und Zoom-Geste ohne eigene Rechnung; `refresh` nach Layout, Zoom und

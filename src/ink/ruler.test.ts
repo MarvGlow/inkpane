@@ -47,9 +47,9 @@ describe('Lineal: Lage', () => {
     expect(insideRuler(triangle, { x: 300 + TRIANGLE_HALF - 5, y: 370 })).toBe(false);
   });
 
-  it('Maße: Lineal 17 × 3,5 cm, Geodreieck 16 × 8 cm', () => {
+  it('Maße: Lineal 17 × 2,5 cm, Geodreieck 16 × 8 cm', () => {
     expect(rulerBounds('ruler').width).toBeCloseTo(170 * MM);
-    expect(rulerBounds('ruler').height).toBeCloseTo(35 * MM);
+    expect(rulerBounds('ruler').height).toBeCloseTo(25 * MM);
     expect(rulerBounds('triangle').width).toBeCloseTo(160 * MM);
     expect(rulerBounds('triangle').height).toBeCloseTo(80 * MM);
   });

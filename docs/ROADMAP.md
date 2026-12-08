@@ -19,7 +19,7 @@ Stand: 07.12.2026
 | 12 | Bilder aus der Zwischenablage | ✅ abgeschlossen (03.12.2026, 0.13.0), auf dem Surface geprüft (03.12.2026); Korrekturen in 0.13.1 |
 | 13 | Ebenen und Koordinatensystem | ✅ abgeschlossen (04.12.2026, 0.14.0), auf dem Surface geprüft (07.12.2026) |
 | 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026) |
-| 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), Prüfung auf dem Surface steht aus |
+| 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1 |
 | 16 | Leeres Dokument | ⏳ als Nächstes (SPEC 3.13) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | geplant (SPEC 3.13) |
 | – | Textfelder | optional, nur bei Bedarf |
@@ -487,7 +487,7 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 ## Etappe 15 – Lineal und Geodreieck (abgeschlossen, 0.16.0)
 
 - **Geometrie** (`ink/ruler.ts`, ohne DOM, getestet): Lage `RulerPose` (Art, Drehpunkt in
-  PDF-Punkten der Seite, Winkel im Uhrzeigersinn). Lineal 17 × 3,5 cm, Drehpunkt in der Mitte;
+  PDF-Punkten der Seite, Winkel im Uhrzeigersinn). Lineal 17 × 2,5 cm (bis 0.16.0: 3,5 cm), Drehpunkt in der Mitte;
   Geodreieck mit 16 cm langer Kante und 8 cm Höhe, Drehpunkt im Nullpunkt der Skalen.
   `guideEdgeAt` sucht die Kante zum Aufsetzpunkt (auf dem Hilfsmittel: nächste Kante; außen:
   höchstens `EDGE_SNAP_PX` = 22 CSS-Pixel entfernt und nicht neben ihrem Ende),
@@ -520,6 +520,11 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Kante wird gerade an der Kante, weiter weg bleibt er frei; Drehen mit zwei (simulierten)
   Fingern, der zweite neben dem Lineal (Gradanzeige, rastet bei 45° ein); Geodreieck über das
   Menü; Präsentationsfenster zeigt und entfernt es
+- **Prüfung auf dem Surface (08.12.2026):** Strichsetzung an der Kante, Durchsichtigkeit,
+  Beschriftung, Handballen, Drehen und Präsentationsfenster in Ordnung. Wünsche daraus
+  (umgesetzt in 0.16.1): Lineal 1 cm schmaler; Geodreieck nach dem im Unterricht verwendeten
+  Schul-Geodreieck (Vorlage als Bild, Winkel und Strecken ab dem Nullpunkt daraus vermessen;
+  im Browser deckungsgleich über die Vorlage gelegt)
 
 ## Nächste Schritte
 
@@ -542,8 +547,8 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
      bleibt
 7. ~~**Etappe 14 – Seiten drehen und Radierergrößen**~~ erledigt (0.15.0), Prüfung auf dem
    Surface steht aus (siehe „Noch zu prüfen“)
-8. ~~**Etappe 15 – Lineal und Geodreieck**~~ erledigt (0.16.0), Prüfung auf dem Surface steht
-   aus (siehe „Noch zu prüfen“)
+8. ~~**Etappe 15 – Lineal und Geodreieck**~~ erledigt (0.16.0), auf dem Surface geprüft
+   (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1
 9. **Etappe 16 – Leeres Dokument** (Tafelbild ohne PDF, SPEC 3.13)
 10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
     kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13)
@@ -623,18 +628,14 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 ## Noch zu prüfen
 
-Nur noch offene Punkte (Stand 07.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
+Nur noch offene Punkte (Stand 08.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
 Etappen und in der Git-Historie dieser Datei.
 
-**0.16.0 (Etappe 15) auf dem Surface**
+**0.16.1 auf dem Surface**
 
-- [ ] Lineal mit einem Finger verschieben, mit zwei Fingern drehen (Gradanzeige, Einrasten bei
-      0°/45°/90°); zweiter Finger neben dem Lineal; die Seite zoomt dabei nicht
-- [ ] Mit dem Stift an der Kante entlang: gerader Strich genau an der Kante, auch mit dem
-      Textmarker; weiter weg frei. Fangbereich (22 px) angenehm?
-- [ ] Handballen auf dem Lineal beim Schreiben: Lineal bleibt liegen
-- [ ] Geodreieck: Skalen lesbar, Größe passend; Lineal bzw. Geodreieck im Präsentationsfenster
-      (umschaltbar, Standard aus)
+- [ ] Geodreieck: entspricht dem Schul-Geodreieck, Zahlen bei üblichem Zoom lesbar (auch auf
+      dem Kopf stehend sinnvoll?), gelbes Band nicht zu kräftig; ebenso im Präsentationsfenster
+- [ ] Lineal 2,5 cm breit: Skala und Zahlen gut lesbar, lässt sich gut greifen
 
 **0.15.0 (Etappe 14) auf dem Surface**
 
