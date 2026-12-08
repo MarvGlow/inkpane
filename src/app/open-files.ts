@@ -1,4 +1,5 @@
 import type { DocumentSource } from '../pdf/document';
+import { IMAGE_FILE_TYPES, isImageFile } from '../ink/images';
 
 export interface PickResult {
   sources: DocumentSource[];
@@ -49,22 +50,75 @@ function partition(entries: { file: File; handle?: FileSystemFileHandle }[]): Pi
   return result;
 }
 
+/** Bilddateien wählen (Knopf „Bild aus Datei“); leer bei Abbruch. */
+export async function pickImageFiles(): Promise<File[]> {
+  if (typeof window.showOpenFilePicker === 'function') {
+    try {
+      const handles = await window.showOpenFilePicker({
+        id: 'inkpane-image',
+        multiple: true,
+        types: [{ description: 'Bilder', accept: IMAGE_FILE_TYPES }],
+      });
+      return await Promise.all(handles.map((handle) => handle.getFile()));
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return [];
+      throw error;
+    }
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = Object.entries(IMAGE_FILE_TYPES).flatMap(([type, exts]) => [type, ...exts]).join(',');
+    input.multiple = true;
+    input.addEventListener('change', () => resolve([...(input.files ?? [])]), { once: true });
+    input.addEventListener('cancel', () => resolve([]), { once: true });
+    input.click();
+  });
+}
+
+/** Bilddateien, die auf das Fenster gezogen wurden, und wo sie losgelassen wurden */
+export interface ImageDrop {
+  files: File[];
+  clientX: number;
+  clientY: number;
+  /** Element unter der Stelle des Loslassens */
+  target: Element | null;
+}
+
+/** Zieht der Nutzer nur Bilder? (Art der Dateien ist beim Ziehen schon bekannt) */
+function onlyImages(event: DragEvent): boolean {
+  const items = [...(event.dataTransfer?.items ?? [])].filter((item) => item.kind === 'file');
+  return items.length > 0 && items.every((item) => item.type in IMAGE_FILE_TYPES);
+}
+
 /**
  * Drag & Drop von PDFs auf das ganze Fenster. Während des Ziehens wird `overlay` angezeigt.
- * In Edge liefert `getAsFileSystemHandle` zusätzlich einen Datei-Handle.
+ * In Edge liefert `getAsFileSystemHandle` zusätzlich einen Datei-Handle. Bilddateien gehen an
+ * `onImages` (Einfügen auf der Seite an der Stelle des Loslassens, Etappe 17).
  */
-export function installFileDrop(overlay: HTMLElement, onDrop: (result: Promise<PickResult>) => void): void {
+export function installFileDrop(
+  overlay: HTMLElement,
+  onDrop: (result: Promise<PickResult>) => void,
+  onImages?: (drop: ImageDrop) => void,
+): void {
   let depth = 0;
   const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false;
   const hide = (): void => {
     depth = 0;
     overlay.hidden = true;
+    overlay.classList.remove('images');
   };
+  const label = overlay.firstElementChild as HTMLElement | null;
+  const pdfLabel = label?.textContent ?? '';
 
   window.addEventListener('dragenter', (event) => {
     if (!carriesFiles(event)) return;
     event.preventDefault();
     depth++;
+    // Bilder: Hinweis schmal oben, damit man sieht, wohin das Bild kommt
+    const images = !!onImages && onlyImages(event);
+    overlay.classList.toggle('images', images);
+    if (label) label.textContent = images ? 'Bild auf der Seite ablegen' : pdfLabel;
     overlay.hidden = false;
   });
   window.addEventListener('dragover', (event) => {
@@ -82,7 +136,18 @@ export function installFileDrop(overlay: HTMLElement, onDrop: (result: Promise<P
     event.preventDefault();
     hide();
     // Alles synchron abgreifen: Nach dem ersten await ist dataTransfer geleert
-    const items = [...event.dataTransfer.items].filter((item) => item.kind === 'file');
+    let items = [...event.dataTransfer.items].filter((item) => item.kind === 'file');
+    if (onImages) {
+      const images = items.map((item) => item.getAsFile()).filter((file): file is File => !!file && isImageFile(file.name, file.type));
+      if (images.length > 0) {
+        onImages({ files: images, clientX: event.clientX, clientY: event.clientY, target: document.elementFromPoint(event.clientX, event.clientY) });
+        items = items.filter((item) => {
+          const file = item.getAsFile();
+          return !!file && !isImageFile(file.name, file.type);
+        });
+        if (items.length === 0) return;
+      }
+    }
     const pending = items.map((item) => ({
       file: item.getAsFile(),
       handle: item.getAsFileSystemHandle?.() ?? Promise.resolve(null),

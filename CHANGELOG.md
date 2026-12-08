@@ -3,6 +3,41 @@
 Alle nennenswerten Änderungen an Inkpane. Format angelehnt an
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
+## [0.18.0] – 08.12.2026 – Etappe 17: Kopieren, Einfügen, Bild aus Datei
+
+### Hinzugefügt
+
+- **Lasso-Auswahl kopieren, ausschneiden und einfügen** – auf einer anderen Seite oder in einem
+  anderen Tab: Strg+C, Strg+X, Strg+V bzw. die neuen Knöpfe „Kopieren“ und „Ausschneiden“ in der
+  Leiste der Auswahl und „Einfügen“ in der Zeichenleiste (Werkzeuge „Auswahl“ und „Objekt“).
+  Eingefügt wird mittig im sichtbaren Teil der aktuellen Seite, in der Größe des Originals, und
+  danach ist die Kopie gewählt. **Strg+V fügt immer das zuletzt Kopierte ein:** Wer nach dem
+  Kopieren in Inkpane anderswo ein Bild kopiert, bekommt das Bild
+- **Bilder einzeln kopieren:** Antippen eines Bilds mit dem Lasso wählt nur das Bild, nicht die
+  Notizen darauf (eine Schlinge wählt weiterhin alles darin). Ist genau ein Bild gewählt, legt
+  „Kopieren“ es in voller Auflösung in die Windows-Zwischenablage – zum Einfügen in Word,
+  PowerPoint usw.; in Inkpane kommt es mit Strg+V in seiner Größe
+- **Bildmenü ohne Werkzeugwechsel:** Rechtsklick (Maus) bzw. langes Drücken (Stift, Finger) auf
+  ein Bild öffnet „Bild kopieren“. Außerhalb von Bildern öffnet der Rechtsklick wie bisher das
+  Seitenmenü
+- **Bild aus Datei:** Knopf „Bild aus Datei“ in der Leiste des Werkzeugs „Objekt“ (Dateidialog)
+  und Bilddateien aus dem Explorer auf die Seite ziehen (das Bild kommt an die Stelle des
+  Loslassens). PNG, JPEG, WebP und GIF (erstes Bild)
+
+### Geändert
+
+- Der Knopf „Bild einfügen“ heißt jetzt „Einfügen“ und fügt auch eine kopierte Auswahl ein
+
+### Technisch
+
+- `ink/element-clipboard.ts`: Kennung der Auswahl als HTML über das Kopieren-Ereignis (ohne
+  Erlaubnis), bei einem einzelnen Bild zusätzlich PNG und eigenes Format über die Async
+  Clipboard API; Wiedererkennen des kopierten Bilds am Bildpunkt-Vergleich. `app/image-menu.ts`,
+  `pasteElements`/`tapSelection`/`imageAt` in `ink/selection.ts`, langes Drücken auf Bilder in
+  `PenInput`, Bilder beim Ziehen in `installFileDrop`
+- 267 Tests (neu: Kennung, Wahl beim Einfügen, Bildvergleich, Platzierung, Antippen von Bildern,
+  Bilddateien)
+
 ## [0.17.0] – 08.12.2026 – Etappe 16: Leeres Dokument
 
 ### Hinzugefügt

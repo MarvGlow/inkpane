@@ -206,15 +206,69 @@ export function duplicateStrokes<T extends InkElement>(strokes: readonly T[], pa
   if (!b) return [];
   const dx = b.maxX + offset > page.width && b.minX - offset >= 0 ? -offset : offset;
   const dy = b.maxY + offset > page.height && b.minY - offset >= 0 ? -offset : offset;
-  const t: SelectionTransform = { dx, dy, scale: 1, origin: { x: 0, y: 0 } };
-  return [...strokes].map((stroke): T => {
-    if (isPageObject(stroke)) return cloneObjectFresh(moveObject(stroke, t)) as T;
-    const moved = transformStroke(stroke, t);
-    const fresh = createStroke(stroke.tool, stroke.color, stroke.width, stroke.spread);
+  return copyElements(strokes, { dx, dy, scale: 1, origin: { x: 0, y: 0 } });
+}
+
+/**
+ * Kopien mit neuen IDs, verschoben bzw. skaliert um `t`; sie liegen obenauf (neue
+ * Zeichenreihenfolge, die Reihenfolge untereinander bleibt).
+ */
+export function copyElements<T extends InkElement>(elements: readonly T[], t: SelectionTransform): T[] {
+  return [...elements].map((element): T => {
+    if (isPageObject(element)) return cloneObjectFresh(moveObject(element, t)) as T;
+    const moved = transformStroke(element, t);
+    const fresh = createStroke(element.tool, element.color, moved.width, element.spread);
     const copy: Stroke = { ...fresh, points: moved.points };
-    if (stroke.shape) copy.shape = { ...stroke.shape };
+    if (element.shape) copy.shape = { ...element.shape };
     return copy as T;
   });
+}
+
+/** Abstand (PDF-Punkte) zum Seitenrand, wenn eine eingefügte Auswahl verkleinert werden muss */
+export const PASTE_MARGIN = 12;
+
+/**
+ * Einfügen einer kopierten Auswahl (Etappe 17): Verschiebung bzw. Verkleinerung, damit die
+ * Auswahl mit ihrer Mitte bei `center` liegt und ganz auf der Seite ist. Die Größe bleibt wie
+ * beim Original; nur eine Auswahl, die größer als die Seite ist, wird verkleinert.
+ */
+export function pasteTransform(bounds: Bounds, center: { x: number; y: number }, page: { width: number; height: number }): SelectionTransform {
+  const w = Math.max(1e-6, bounds.maxX - bounds.minX);
+  const h = Math.max(1e-6, bounds.maxY - bounds.minY);
+  const fit = w <= page.width && h <= page.height ? 1 : Math.min((page.width - 2 * PASTE_MARGIN) / w, (page.height - 2 * PASTE_MARGIN) / h);
+  const scale = Math.min(1, Math.max(0.01, fit));
+  const sw = w * scale;
+  const sh = h * scale;
+  const left = Math.min(Math.max(0, center.x - sw / 2), Math.max(0, page.width - sw));
+  const top = Math.min(Math.max(0, center.y - sh / 2), Math.max(0, page.height - sh));
+  return { scale, origin: { x: bounds.minX, y: bounds.minY }, dx: left - bounds.minX, dy: top - bounds.minY };
+}
+
+/** Kopien der Elemente (neue IDs, obenauf), mittig um `center` eingefügt (siehe `pasteTransform`). */
+export function pasteElements<T extends InkElement>(elements: readonly T[], center: { x: number; y: number }, page: { width: number; height: number }): T[] {
+  const b = selectionBounds(elements);
+  if (!b) return [];
+  return copyElements(elements, pasteTransform(b, center, page));
+}
+
+/**
+ * Was ein Antippen mit dem Lasso wählt: einen Strich, ein Objekt samt der Schrift darauf – oder
+ * ein Bild allein (seit Etappe 17, damit es sich ohne die Notizen darauf kopieren lässt).
+ */
+export function tapSelection(elements: readonly InkElement[], hit: InkElement | null): number[] {
+  if (!hit) return [];
+  if (!isPageObject(hit) || hit.kind === 'image') return [hit.id];
+  return [hit.id, ...strokesOnObject(elements, hit)];
+}
+
+/** Das oberste Objekt an der Stelle (x, y), wenn es ein Bild ist (Striche darauf zählen nicht). */
+export function imageAt<T extends InkElement>(elements: readonly T[], x: number, y: number): (T & PageObject) | null {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const element = elements[i]!;
+    if (!isPageObject(element) || !objectContains(element, x, y)) continue;
+    return element.kind === 'image' ? (element as T & PageObject) : null;
+  }
+  return null;
 }
 
 /** Kopie mit neuer Farbe (gleiche ID); `null`, wenn sich nichts ändert. */

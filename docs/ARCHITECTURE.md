@@ -45,6 +45,7 @@ index.html ──► src/main.ts
                  │         ├─ ink/objects.ts         Standardobjekte: Modell, Platzierung, Geometrie (Bildschirm und PDF)
                  │         ├─ ink/compose.ts         Zeichnen mit Objekten: Ebenen aufteilen, Reihenfolge, Textmarker über Objekten
                  │         ├─ ink/images.ts          Eingefügte Bilder: Bilddaten je Fenster (ImageStore), Aufbereiten, Zwischenablage
+                 │         ├─ ink/element-clipboard.ts  Auswahl kopieren/einfügen: Kennung in der Zwischenablage, Bildvergleich
                  │         ├─ ink/stroke-probe.ts    Stift-Diagnose (Stifttest, ?pendebug=1, ?touchaction=none|pan|auto)
                  │         └─ save/persistence.ts    DocumentPersistence: Kopie speichern, Wiederöffnen, Zwischenspeicher
                  │              └─ save/save-client.ts → save/save-worker.ts (Web Worker, pdf-lib)
@@ -306,7 +307,8 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
 - Radierer: Objekte werden nie radiert; Striche, die an der Radierstelle von einem Objekt mit
   höherem `z` verdeckt sind (`coveredByObject`), bleiben stehen.
 - Lasso: Objekte zählen mit Ecken und Mitte für die Schlinge; Antippen trifft die Fläche,
-  `strokesOnObject` nimmt die Striche darauf mit. `transformElement`, `duplicateStrokes` und
+  `strokesOnObject` nimmt die Striche darauf mit – außer bei Bildern (`tapSelection`, seit
+  Etappe 17: ein Bild allein). `transformElement`, `duplicateStrokes` und
   `recolorStroke` behandeln beide Arten; Objektfarben stehen in einer eigenen Zeile.
 
 ### Eingefügte Bilder (Etappe 12, `ink/images.ts`, siehe `decisions/004-objekte.md`)
@@ -320,15 +322,44 @@ Striche über `pageId` zu (`ink`/`live` tragen `pageId` statt der Position).
   Hex-Zeichen des SHA-256 der Daten – gleiche Bilder teilen sich einen Eintrag, auch nach dem
   Speichern und Wiederöffnen. Einträge werden nie entfernt (Rückgängig).
 - **Einfügen** (`Workspace.insertImage`): Strg+V über das `paste`-Ereignis (keine Erlaubnis
-  nötig) bzw. Knopf „Bild einfügen“ in der Leiste des Werkzeugs „Objekt“
+  nötig) bzw. Knopf „Einfügen“ (bis 0.17: „Bild einfügen“) in der Leiste des Werkzeugs „Objekt“
   (`navigator.clipboard.read()`, Edge fragt einmal). `prepareImage` verkleinert auf höchstens
   2048 px an der längsten Kante und kodiert neu: PNG, große Bilder ohne Transparenz (> 1 MB) als
   JPEG (Qualität 0,9), wenn das kleiner ist. Erst nach dem Dekodieren kommt das Objekt ins
   Dokument (`placeImageRect`: 96 dpi, höchstens 70 % der Seite, mittig im sichtbaren Teil der
   aktuellen Seite); danach wählt das Lasso es aus.
+- **Bild aus Datei** (Etappe 17): Knopf „Bild aus Datei“ (`pickImageFiles`, Dateidialog mit
+  PNG, JPEG, WebP, GIF) und Ziehen aus dem Explorer (`installFileDrop` trennt Bilder von PDFs,
+  `Workspace.dropImages` setzt das Bild mittig um die Stelle des Loslassens). Aufbereitung wie
+  oben (`createImageBitmap` liefert bei GIF das erste Bild).
 - **Zeichnen** (`drawObject` → `drawImageObject`): `drawImage` des Bitmaps; auf dunklen Seiten
   mit `DARK_PAGE_FILTER` wie die Bilder im PDF. Fehlt das Bitmap noch, steht eine helle Fläche
   da; `ImageStore.onReady` meldet fertige Bilder (das Präsentationsfenster zeichnet dann neu).
+
+### Kopieren und Einfügen (Etappe 17, `ink/element-clipboard.ts`)
+
+- **Speicher je Fenster:** `Workspace.clip` (`ElementClip`) hält Kopien der zuletzt kopierten
+  Elemente, eine zufällige Kennung und – bei genau einem Bild – dessen Bilddaten. Er gilt für
+  alle Tabs des Fensters; die Bilddaten liegen ohnehin im `ImageStore` des Fensters.
+- **Kopieren** (Strg+C, Strg+X, Knöpfe der Auswahl-Leiste, „Bild kopieren“ im Bildmenü):
+  `writeClipMarker` schreibt die Kennung als HTML (`<span data-inkpane-clip="…">`) über das
+  Kopieren-Ereignis (`execCommand('copy')` – synchron, ohne Erlaubnis). Bei genau einem Bild
+  schreibt `writeClipImage` danach über die Async Clipboard API das Bild als PNG (JPEG wird
+  umgewandelt) und die Kennung im eigenen Format `web application/x-inkpane-clip`; klappt das
+  nicht, bleibt die HTML-Kennung stehen. Ausschneiden = kopieren + `deleteSelected` (ein Schritt).
+- **Einfügen** (`choosePaste`): Kennung im HTML bzw. eigenen Format = Kennung des Speichers →
+  Inkpane-Auswahl. Sonst ein Bild: Ist genau ein Bild kopiert worden und zeigt das Bild der
+  Zwischenablage dieselben Bildpunkte (`sameImagePixels`, verkleinert auf 256 px verglichen,
+  Abweichung ≤ 3 je Kanal), ist es das Inkpane-Bild (das Einfügen-Ereignis sieht das eigene
+  Format nicht); sonst ein neues Bild (Etappe 12). Ohne Kennung im Speicher (Neustart) gilt die
+  Zwischenablage. `pasteElements` legt Kopien mit neuen IDs obenauf, mittig im sichtbaren Teil
+  der aktuellen Seite, Größe wie das Original (nur verkleinert, wenn größer als die Seite);
+  ein Schritt (`replaceStep`), danach gewählt.
+- **Bildmenü** (`app/image-menu.ts`): Rechtsklick mit der Maus bzw. Kontextmenü eines langen
+  Fingerdrucks über einem Bild (`imageAt`: oberstes Objekt an der Stelle ist ein Bild) im
+  Kontextmenü-Handler der Seitenansicht; langes Drücken mit Stift bzw. zeichnendem Finger in
+  `PenInput` (`ImagePress`: `LONG_PRESS_MS` ruhig auf einem Bild → Geste verwerfen, beim
+  Loslassen Menü). Außerhalb von Bildern bleibt das Seitenmenü.
 
 ### Zeichenebenen (`ink/ink-overlay.ts`)
 

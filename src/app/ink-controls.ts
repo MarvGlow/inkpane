@@ -53,8 +53,10 @@ const SHAPE_ICONS: Record<ShapeKind, IconName> = {
 export interface InkControlHandlers {
   undo(): void;
   redo(): void;
-  /** Bild aus der Zwischenablage auf der aktuellen Seite einfügen */
-  pasteImage(): void;
+  /** Einfügen auf der aktuellen Seite: kopierte Auswahl bzw. Bild aus der Zwischenablage (wie Strg+V) */
+  paste(): void;
+  /** Bild aus einer Datei auf der aktuellen Seite einfügen (Dateidialog) */
+  imageFromFile(): void;
 }
 
 const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
@@ -62,8 +64,8 @@ const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'pen', icon: 'pen', label: 'Stift (S)' },
   { tool: 'highlighter', icon: 'highlighter', label: 'Textmarker (T)' },
   { tool: 'shape', icon: 'shape', label: 'Form (G): aufziehen; Umschalt bzw. Seitentaste rastet ein (Kreis, Quadrat, 15°)' },
-  { tool: 'object', icon: 'object', label: 'Objekt (O): Notizzettel, Aufgabe, Schreibfeld, Gedanken- oder Sprechblase – antippen oder aufziehen; danach schreibt der Stift darauf. Bilder: Strg+V' },
-  { tool: 'lasso', icon: 'lasso', label: 'Auswahl (E): Schlinge ziehen oder Strich bzw. Objekt antippen; dann verschieben, an den Ecken skalieren, duplizieren, umfärben, löschen' },
+  { tool: 'object', icon: 'object', label: 'Objekt (O): Notizzettel, Aufgabe, Schreibfeld, Gedanken- oder Sprechblase – antippen oder aufziehen; danach schreibt der Stift darauf. Bilder: Strg+V, aus Datei oder per Ziehen' },
+  { tool: 'lasso', icon: 'lasso', label: 'Auswahl (E): Schlinge ziehen oder Strich, Objekt bzw. Bild antippen; dann verschieben, an den Ecken skalieren, kopieren (Strg+C), ausschneiden, duplizieren, umfärben, löschen' },
   { tool: 'eraser', icon: 'eraser', label: 'Radierer (R)' },
   { tool: 'laser', icon: 'laser', label: 'Laserpointer (L) – auch beim Schweben des Stifts' },
 ];
@@ -124,6 +126,8 @@ export class InkControls {
   private readonly shapeButtons = new Map<ShapeKind, HTMLButtonElement>();
   private readonly fillButton: HTMLButtonElement;
   private readonly objectGroup: HTMLDivElement;
+  /** Werkzeug „Auswahl“: Einfügen (ohne Tastatur) */
+  private readonly lassoGroup: HTMLDivElement;
   private readonly objectButtons = new Map<ObjectKind, HTMLButtonElement>();
   private position: InkbarPosition = 'top';
   private readonly undoButton: HTMLButtonElement;
@@ -219,10 +223,18 @@ export class InkControls {
       this.objectButtons.set(choice.kind, button);
       this.objectGroup.append(button);
     }
-    // Kein Objekt zum Aufziehen, sondern sofort: Bild aus der Zwischenablage (wie Strg+V)
+    // Kein Objekt zum Aufziehen, sondern sofort: Bild aus der Zwischenablage (wie Strg+V) bzw. aus einer Datei
     this.objectGroup.append(
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
-      this.iconButton('image', 'Bild aus der Zwischenablage einfügen (Strg+V)', handlers.pasteImage),
+      this.iconButton('image', 'Einfügen aus der Zwischenablage: Bild oder kopierte Auswahl (Strg+V)', handlers.paste),
+      this.iconButton('imageFile', 'Bild aus Datei einfügen (PNG, JPEG, WebP, GIF) – Bilddateien lassen sich auch aus dem Explorer auf die Seite ziehen', handlers.imageFromFile),
+    );
+
+    // Werkzeug „Auswahl“: Kopierte Auswahl einfügen, auch ohne Tastatur (Kopieren in der Leiste der Auswahl)
+    this.lassoGroup = h(
+      'div',
+      { class: 'control-group lasso-group', role: 'group', 'aria-label': 'Auswahl' },
+      this.iconButton('paste', 'Einfügen (Strg+V): zuletzt kopierte Auswahl bzw. Bild aus der Zwischenablage', handlers.paste),
     );
 
     // Lineal bzw. Geodreieck: Antippen blendet ein/aus, langes Drücken (Rechtsklick) wählt
@@ -242,6 +254,7 @@ export class InkControls {
       h('span', { class: 'separator', 'aria-hidden': 'true' }),
       this.shapeGroup,
       this.objectGroup,
+      this.lassoGroup,
       this.penSwatches,
       this.highlighterSwatches,
       this.sizeGroup,
@@ -320,6 +333,7 @@ export class InkControls {
     this.fillButton.setAttribute('aria-pressed', String(settings.shapeFill));
     this.fillButton.disabled = !isClosedShape(settings.shapeKind);
     this.objectGroup.hidden = settings.tool !== 'object';
+    this.lassoGroup.hidden = settings.tool !== 'lasso';
     for (const [kind, button] of this.objectButtons) button.setAttribute('aria-pressed', String(kind === settings.objectKind));
     this.highlighterSwatches.hidden = settings.tool !== 'highlighter';
     this.sizeGroup.hidden = !drawTool;

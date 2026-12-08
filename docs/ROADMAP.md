@@ -21,7 +21,7 @@ Stand: 08.12.2026
 | 14 | Seiten drehen und Radierergrößen | ✅ abgeschlossen (07.12.2026, 0.15.0), auf dem Surface geprüft (07.12.2026); Korrekturen in 0.15.1, geprüft (07.12.2026); Restpunkte geprüft (08.12.2026) |
 | 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2, beides geprüft (08.12.2026) |
 | 16 | Leeres Dokument | ✅ abgeschlossen (08.12.2026, 0.17.0), auf dem Surface geprüft (08.12.2026) |
-| 17 | Kopieren, Einfügen, Bild aus Datei | ⏳ als Nächstes (SPEC 3.13) |
+| 17 | Kopieren, Einfügen, Bild aus Datei | ✅ abgeschlossen (08.12.2026, 0.18.0), Prüfung auf dem Surface steht aus |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -558,6 +558,35 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Vorschlag „Unbenannt 1.pdf“, Tab heißt danach wie die Datei, zweites Speichern ohne Dialog;
   die gespeicherte Datei geöffnet: eine Seite (A4 quer, Muster), Strich bearbeitbar
 
+## Etappe 17 – Kopieren, Einfügen, Bild aus Datei (abgeschlossen, 0.18.0)
+
+- **Kopieren/Ausschneiden/Einfügen** der Lasso-Auswahl über Seiten und Tabs: Strg+C/X/V, Knöpfe
+  „Kopieren“ und „Ausschneiden“ in der Auswahl-Leiste, „Einfügen“ in der Zeichenleiste
+  (Werkzeuge „Auswahl“ und „Objekt“). Eingefügt wird mittig im sichtbaren Teil der aktuellen
+  Seite, Größe wie das Original (nur verkleinert, wenn größer als die Seite, z. B. A4 hoch →
+  16:9), ein Schritt für Rückgängig, danach gewählt
+- **Zuletzt Kopiertes** (`ink/element-clipboard.ts`): Speicher je Fenster plus Kennung in der
+  Windows-Zwischenablage. Die Kennung kommt als HTML über das Kopieren-Ereignis
+  (`execCommand('copy')`) – das braucht keine Erlaubnis; die Async Clipboard API wird nur für das
+  Bild selbst benutzt. Bei genau einem Bild: PNG in voller Auflösung plus eigenes Format; Strg+V
+  sieht das eigene Format nicht und erkennt das Bild an seinen Bildpunkten
+- **Bilder einzeln:** Antippen mit dem Lasso wählt nur das Bild; **Bildmenü** „Bild kopieren“ per
+  Rechtsklick bzw. langem Drücken (Stift, Finger) ohne Werkzeugwechsel
+- **Bild aus Datei:** Knopf in der Leiste „Objekt“ und Ziehen aus dem Explorer (an die Stelle
+  des Loslassens; der Hinweis beim Ziehen lässt die Seite sichtbar)
+- Tests: Kennung, Wahl beim Einfügen (Kennung, fremdes Bild, Neustart, Bildvergleich, nicht
+  geschriebene Kennung), Bildvergleich mit Toleranz, Platzierung (Mitte, Rand, Verkleinern,
+  gedrehtes Bild), Antippen von Bildern, Bild unter einem Notizzettel, Bilddateien – 267 Tests.
+  Im Browser (Entwicklungsserver, Bereich von Claude) geprüft: Antippen wählt nur das Bild,
+  Schlinge samt Strich; echtes Strg+C schreibt die Kennung (Kopieren-Ereignis, `execCommand`
+  liefert true); Einfügen im zweiten Tab (A4 quer) mit genau diesem HTML; Bildmenü per
+  Rechtsklick (daneben Seitenmenü) und per langem Stiftdruck (kurzes Tippen zeichnet);
+  „Bild kopieren“ und „Kopieren“ eines verkleinerten Bilds, dann Einfügen desselben Bilds
+  (kommt verkleinert) bzw. eines anderen (neues Bild); WebP aus dem Explorer gezogen (mittig an
+  der Stelle); Strg+X und Knopf „Einfügen“. **Nicht prüfbar** im Bereich von Claude: Die Async
+  Clipboard API ist dort gesperrt (Bild in die Windows-Zwischenablage, Lesen beim Knopf
+  „Einfügen“), und echtes Strg+V löst dort kein Einfügen-Ereignis aus – das gehört auf das Surface
+
 ## Nächste Schritte
 
 1. ~~Prüfung von 0.9.2 auf dem Surface~~ erledigt (02.12.2026)
@@ -583,11 +612,10 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
    (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in
    0.16.2, beides geprüft (08.12.2026)
 9. ~~**Etappe 16 – Leeres Dokument**~~ erledigt (0.17.0), auf dem Surface geprüft (08.12.2026)
-10. **Etappe 17 – Kopieren, Einfügen, Bild aus Datei** (Lasso-Auswahl über Seiten und Tabs
-    kopieren, Bilder per Dateidialog und Ziehen, SPEC 3.13). Ergänzt am 08.12.2026: Bilder
-    einzeln kopieren – Antippen wählt nur das Bild, Kopieren über Seiten hinweg, Originalbild in
-    die Windows-Zwischenablage, „Bild kopieren“ per Rechtsklick bzw. langem Drücken
-11. Optional, nur bei Bedarf: **Textfelder** (getippter Text)
+10. ~~**Etappe 17 – Kopieren, Einfügen, Bild aus Datei**~~ erledigt (0.18.0), **Prüfung auf dem
+    Surface steht aus** (siehe „Noch zu prüfen“)
+11. Optional, nur bei Bedarf: **Textfelder** (getippter Text); ebenfalls offen: ein Bild der
+    ganzen Auswahl zusätzlich in die Zwischenablage (für Word)
 
 ## Bekannte Grenzen / später
 
@@ -609,10 +637,18 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Seite ragt, mischt sich dort nicht ganz so wie sonst mit dem Text (etwas heller). Kein
   getippter Text in Objekten
 
-- Lasso: Die Auswahl gilt nur auf einer Seite (nicht über Seitengrenzen, kein Verschieben auf
-  eine andere Seite); Finger verschieben die Auswahl nur mit „Mit Finger zeichnen“; kein Drehen,
-  kein Kopieren/Einfügen der Auswahl zwischen Seiten (Strg+V fügt nur Bilder aus der
-  Zwischenablage ein)
+- Lasso: Die Auswahl gilt nur auf einer Seite (nicht über Seitengrenzen, kein Ziehen auf eine
+  andere Seite – dafür Kopieren/Ausschneiden und Einfügen); Finger verschieben die Auswahl nur mit
+  „Mit Finger zeichnen“; kein Drehen
+
+- Kopieren/Einfügen (seit 0.18.0): Der Speicher der Auswahl gilt je Fenster und bis zum
+  Neustart; zwischen zwei Inkpane-Fenstern geht nur ein einzelnes Bild (über die
+  Zwischenablage). Eine kopierte Auswahl aus Strichen erscheint in Word nur als Text
+  „Inkpane-Auswahl“ (kein Bild der Auswahl). Ein Bild, das man in einem anderen Programm
+  kopiert und das genau dieselben Bildpunkte hat wie das zuletzt in Inkpane kopierte, wird als
+  das Inkpane-Bild eingefügt (in dessen Größe) – gewollt, es ist dasselbe Bild. Langes Drücken
+  mit dem Stift auf ein Bild: Wer den Stift zum Schreiben aufsetzt und 0,45 s ruhig hält, bekommt
+  das Menü statt eines Punkts
 
 - Lineal/Geodreieck: liegt auf einer Seite (über den Rand ragen geht, ein Strich bleibt aber auf
   der Seite, auf der er beginnt); Drehen nur mit zwei Fingern (nicht mit Maus oder Stift); beim
@@ -620,11 +656,10 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
   Seite. Formen (Werkzeug „Form“) richten sich nicht am Lineal aus. Das Vorschaubild der
   Präsentation zeigt es nicht
 
-- Bilder: Nur aus der Zwischenablage (kein Ziehen einer Bilddatei ins Fenster, kein
-  Dateidialog). Kein Drehen und kein Zuschneiden; skaliert wird nur gleichmäßig. In der Kopie
+- Bilder: Kein Drehen und kein Zuschneiden; skaliert wird nur gleichmäßig. In der Kopie
   steht jedes Bild zweimal (als Bild im PDF und in den Inkpane-Daten zum Wiederöffnen). Der
   Bildspeicher eines Fensters gibt Bilder bis zum Schließen nicht frei (Rückgängig). Der Knopf
-  „Bild einfügen“ braucht die Erlaubnis für die Zwischenablage; Strg+V nicht
+  „Einfügen“ braucht die Erlaubnis für die Zwischenablage; Strg+V nicht
 
 - Bei sehr hohem Zoom hat das Grundbild einer Seite weniger Auflösung; scharf wird der
   sichtbare Ausschnitt erst ca. 0,15 s nach dem Scrollen (beim schnellen Scrollen kurz weicher).
@@ -670,6 +705,19 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 
 Nur noch offene Punkte (Stand 08.12.2026). Erledigte Prüfungen stehen in den Abschnitten der
 Etappen und in der Git-Historie dieser Datei.
+
+**0.18.0 (Etappe 17) auf dem Surface**
+
+- [ ] Schlinge um Striche und ein Objekt, Strg+C, andere Seite, Strg+V: mittig, gleiche Größe, gewählt
+- [ ] Dasselbe in einen anderen Tab; Strg+X und Rückgängig
+- [ ] Nach dem Kopieren in Inkpane ein Bildschirmfoto (Win+Umschalt+S) machen, Strg+V: das Foto kommt
+- [ ] Ohne Tastatur: „Kopieren“ in der Auswahl-Leiste, „Einfügen“ in der Zeichenleiste (Edge fragt einmal)
+- [ ] Bild mit Notizen: Lasso antippen wählt nur das Bild; „Kopieren“, in Word bzw. PowerPoint
+  einfügen (volle Auflösung, ohne Notizen); in Inkpane Strg+V: Bild in seiner Größe
+- [ ] Dasselbe mit einer gespeicherten und wieder geöffneten Datei
+- [ ] Bildmenü: Rechtsklick mit der Maus, langes Drücken mit dem Stift (Stift-Werkzeug) und mit
+  dem Finger; daneben weiter Seitenmenü bzw. normales Zeichnen
+- [ ] Knopf „Bild aus Datei“ (PNG, JPG); Bilddatei aus dem Explorer auf eine Seite ziehen
 
 **0.13.0 (Etappe 12) auf dem Surface**
 

@@ -14,7 +14,7 @@ import {
   selectInLasso,
   selectionBounds,
   strokeAt,
-  strokesOnObject,
+  tapSelection,
   transformElement,
   type ArrangeDirection,
   type Corner,
@@ -65,6 +65,12 @@ interface EditDrag {
 
 type Drag = LassoDrag | EditDrag;
 
+/** Kopieren und Ausschneiden der Auswahl (übernimmt die Bedienansicht, Etappe 17) */
+export interface SelectionClipboard {
+  copy(): void;
+  cut(): void;
+}
+
 /** Wofür eine Farbe gilt: Stift (auch Formen), Textmarker oder Objekt; Bilder haben keine Farbe */
 function kindOf(element: InkElement): StrokeTool | 'object' | 'image' {
   if (isPageObject(element)) return element.kind === 'image' ? 'image' : 'object';
@@ -92,6 +98,7 @@ export class LassoSelection {
   private readonly colorPanel: HTMLDivElement;
   private refreshFrame = 0;
   private readonly unsubscribe: (() => void)[] = [];
+  private clipboard: SelectionClipboard | null = null;
 
   constructor(
     private readonly host: PageHost,
@@ -103,13 +110,15 @@ export class LassoSelection {
       this.frame.append(h('div', { class: `sel-handle sel-${corner}`, 'data-corner': corner, title: 'Ziehen: vergrößern/verkleinern' }));
     }
     const duplicate = this.button('duplicate', 'Duplizieren', () => this.duplicate());
+    const copy = this.button('copy', 'Kopieren (Strg+C) – auf einer anderen Seite oder in einem anderen Tab mit Strg+V einfügen', () => this.clipboard?.copy());
+    const cut = this.button('cut', 'Ausschneiden (Strg+X)', () => this.clipboard?.cut());
     this.colorButton = h('button', { type: 'button', class: 'icon-btn sel-color', title: 'Farbe ändern', 'aria-label': 'Farbe ändern', 'aria-expanded': 'false' }, h('span', { class: 'sel-color-dot' }));
     this.colorButton.addEventListener('click', () => this.toggleColors());
     const toFront = this.button('toFront', 'Nach vorne', () => this.arrange('front'));
     const toBack = this.button('toBack', 'Nach hinten', () => this.arrange('back'));
     const remove = this.button('trash', 'Löschen (Entf)', () => this.deleteSelected());
     this.colorPanel = h('div', { class: 'sel-colors', hidden: true });
-    this.bar = h('div', { class: 'sel-bar', role: 'toolbar', 'aria-label': 'Auswahl' }, duplicate, toFront, toBack, this.colorButton, remove, this.colorPanel);
+    this.bar = h('div', { class: 'sel-bar', role: 'toolbar', 'aria-label': 'Auswahl' }, copy, cut, duplicate, toFront, toBack, this.colorButton, remove, this.colorPanel);
     // Die Leiste gehört nicht zur Seite: kein Strich, keine Schlinge, kein Verschieben
     for (const type of ['pointerdown', 'pointermove', 'pointerup'] as const) {
       this.bar.addEventListener(type, (e) => e.stopPropagation());
@@ -126,6 +135,22 @@ export class LassoSelection {
 
   get hasSelection(): boolean {
     return this.ids.size > 0;
+  }
+
+  /** Knöpfe „Kopieren“ und „Ausschneiden“ der Leiste */
+  setClipboard(clipboard: SelectionClipboard | null): void {
+    this.clipboard = clipboard;
+  }
+
+  /** Seite der Auswahl (−1 ohne Auswahl) */
+  get selectedPage(): number {
+    return this.hasSelection ? this.page : -1;
+  }
+
+  /** Die gewählten Striche und Objekte in Zeichenreihenfolge (leer ohne Auswahl bzw. während einer Bewegung) */
+  selectedElements(): InkElement[] {
+    if (!this.hasSelection || this.drag) return [];
+    return this.ink.elementsById(this.page, this.ids);
   }
 
   /** Gewählte Striche (für Tests und Anzeige) */
@@ -296,9 +321,8 @@ export class LassoSelection {
     let ids: number[];
     if (travelled <= TAP_PX * d.ptPerCss) {
       // Antippen: den obersten Strich bzw. das oberste Objekt an dieser Stelle wählen – ein Objekt
-      // samt der Schrift darauf
-      const hit = strokeAt(strokes, d.start.x, d.start.y, TAP_RADIUS_PX * d.ptPerCss);
-      ids = !hit ? [] : isPageObject(hit) ? [hit.id, ...strokesOnObject(strokes, hit)] : [hit.id];
+      // samt der Schrift darauf, ein Bild allein
+      ids = tapSelection(strokes, strokeAt(strokes, d.start.x, d.start.y, TAP_RADIUS_PX * d.ptPerCss));
     } else {
       ids = selectInLasso(strokes, d.path);
     }

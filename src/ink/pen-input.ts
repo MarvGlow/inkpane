@@ -8,7 +8,9 @@ import { eraserRadius, MIN_POINT_DISTANCE_PX, strokeStyle, type EraserMode } fro
 import { FORCED_TOUCH_ACTION, PEN_DEBUG, PenDebugView, StrokeProbe } from './stroke-probe';
 import type { AppSettingsStore } from '../app/app-settings';
 import { LassoSelection } from './lasso';
-import { coveredByObject, createObject, isPageObject, placeObjectRect, type InkElement, type ObjectKind } from './objects';
+import { coveredByObject, createObject, isPageObject, placeObjectRect, type InkElement, type ObjectKind, type PageObject } from './objects';
+import { imageAt } from './selection';
+import { LONG_PRESS_MS, LONG_PRESS_SLOP } from '../app/long-press';
 import { EDGE_SNAP_PX, projectToEdge, type GuideEdge } from './ruler';
 
 /** Empfänger für den Laserpointer (Bedienansicht und Präsentationsfenster) */
@@ -136,6 +138,22 @@ interface PanGesture {
 
 type Gesture = DrawGesture | ShapeGesture | ObjectGesture | EraseGesture | SelectGesture | PanGesture;
 
+/** Langes Drücken auf ein Bild (Stift, Finger): öffnet beim Loslassen das Bildmenü */
+interface ImagePress {
+  pointerId: number;
+  x: number;
+  y: number;
+  timer: number;
+  /** Zeit abgelaufen: Die Geste ist abgebrochen, beim Loslassen kommt das Menü */
+  held: boolean;
+  page: number;
+  image: PageObject;
+  slot: HTMLElement;
+}
+
+/** Empfänger für das Bildmenü (Rechtsklick bzw. langes Drücken auf ein Bild) */
+export type ImageMenuHandler = (page: number, image: PageObject, at: { clientX: number; clientY: number }) => void;
+
 /**
  * Stift- und Mauseingabe auf der Seitenansicht. Finger (`pointerType === 'touch'`) werden
  * nicht angefasst: Sie scrollen nativ bzw. zoomen über die Gesten der Seitenansicht.
@@ -175,6 +193,10 @@ export class PenInput {
   private lastDrawTool: 'pen' | 'highlighter' = 'pen';
   /** Lineal bzw. Geodreieck dieser Seitenansicht */
   private guides: GuideProvider | null = null;
+  /** Laufendes langes Drücken auf ein Bild */
+  private imagePress: ImagePress | null = null;
+  /** Bildmenü (setzt die Bedienansicht) */
+  private imageMenu: ImageMenuHandler | null = null;
 
   constructor(
     private readonly surface: DrawingSurface,
@@ -211,12 +233,18 @@ export class PenInput {
     });
   }
 
+  /** Langes Drücken mit Stift oder Finger auf ein Bild öffnet dieses Menü (Etappe 17) */
+  setImageMenu(handler: ImageMenuHandler | null): void {
+    this.imageMenu = handler;
+  }
+
   /** Lineal bzw. Geodreieck, an dessen Kanten Stift und Textmarker entlangzeichnen */
   setGuides(guides: GuideProvider | null): void {
     this.guides = guides;
   }
 
   destroy(): void {
+    this.endImagePress();
     clearTimeout(this.leaveTimer);
     clearTimeout(this.scrollHoldTimer);
     this.abort.abort();
@@ -406,6 +434,7 @@ export class PenInput {
 
     const base: PageGesture = { pointerId: event.pointerId, page, slot, left: 0, top: 0, ptPerCss: 1 };
     this.locate(base);
+    if (!erasing && event.pointerType !== 'mouse') this.startImagePress(event, base);
 
     if (!erasing && settings.tool === 'lasso') {
       this.gesture = { ...base, kind: 'select' };
@@ -457,6 +486,10 @@ export class PenInput {
       return;
     }
     if (event.pointerId !== gesture.pointerId) return;
+    const press = this.imagePress;
+    if (press && press.pointerId === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_SLOP) {
+      this.endImagePress();
+    }
     if (gesture.kind === 'pan') {
       this.surface.element.scrollTo({
         left: gesture.scrollLeft - (event.clientX - gesture.startX),
@@ -483,6 +516,15 @@ export class PenInput {
       this.hideLaser();
       return;
     }
+    const press = this.imagePress;
+    if (press && press.pointerId === event.pointerId) {
+      this.endImagePress();
+      if (press.held) {
+        // Langes Drücken auf ein Bild: Die Geste ist schon abgebrochen, jetzt das Menü
+        if (event.type === 'pointerup') this.imageMenu?.(press.page, press.image, { clientX: event.clientX, clientY: event.clientY });
+        return;
+      }
+    }
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (event.type === 'pointerup') {
@@ -497,6 +539,33 @@ export class PenInput {
       this.holdScroll(hold, SCROLL_HOLD_AFTER_CANCEL_MS);
     }
     this.updateEraserCursor(event);
+  }
+
+  /**
+   * Stift bzw. Finger setzt auf ein Bild auf: Bleibt er `LONG_PRESS_MS` ruhig, wird die Geste
+   * (Strich, Schlinge …) verworfen und beim Loslassen das Bildmenü geöffnet.
+   */
+  private startImagePress(event: PointerEvent, g: PageGesture): void {
+    this.endImagePress();
+    if (!this.imageMenu) return;
+    const image = imageAt(this.ink.elements(g.page), (event.clientX - g.left) * g.ptPerCss, (event.clientY - g.top) * g.ptPerCss);
+    if (!image) return;
+    const press: ImagePress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, timer: 0, held: false, page: g.page, image, slot: g.slot };
+    press.timer = window.setTimeout(() => {
+      if (this.imagePress !== press) return;
+      if (this.gesture && this.gesture.pointerId === press.pointerId) this.cancel();
+      press.held = true;
+      press.slot.classList.add('image-held');
+    }, LONG_PRESS_MS);
+    this.imagePress = press;
+  }
+
+  private endImagePress(): void {
+    const press = this.imagePress;
+    if (!press) return;
+    clearTimeout(press.timer);
+    press.slot.classList.remove('image-held');
+    this.imagePress = null;
   }
 
   /** Ansicht festhalten (aktueller bzw. gegebener Stand); `ms`: nur so lange. */

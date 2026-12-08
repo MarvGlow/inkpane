@@ -152,6 +152,21 @@ function isOpaque(ctx: OffscreenCanvasRenderingContext2D, width: number, height:
   return true;
 }
 
+/** Bildarten, die sich einfügen lassen (Zwischenablage, Datei, Ziehen); GIF: das erste Bild */
+export const IMAGE_FILE_TYPES: Record<string, string[]> = {
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/webp': ['.webp'],
+  'image/gif': ['.gif'],
+};
+
+/** Ist die Datei ein Bild, das Inkpane einfügen kann (nach Art oder Endung)? */
+export function isImageFile(name: string, type: string): boolean {
+  if (type in IMAGE_FILE_TYPES) return true;
+  const lower = name.toLowerCase();
+  return Object.values(IMAGE_FILE_TYPES).some((exts) => exts.some((ext) => lower.endsWith(ext)));
+}
+
 /** Das erste Bild in einem Einfügen-Ereignis (Strg+V) oder `null`. */
 export function clipboardImage(data: DataTransfer | null): Blob | null {
   if (!data) return null;
@@ -163,13 +178,21 @@ export function clipboardImage(data: DataTransfer | null): Blob | null {
   return Array.from(data.files).find((f) => f.type.startsWith('image/')) ?? null;
 }
 
+/** Was Inkpane aus der Zwischenablage braucht: ein Bild und die Kennung einer kopierten Auswahl */
+export interface ClipboardContents {
+  image: Blob | null;
+  /** HTML (enthält ggf. die Kennung, siehe `ink/element-clipboard.ts`) */
+  html: string | null;
+  /** Eigenes Format „web application/x-inkpane-clip“ (neben einem kopierten Bild) */
+  custom: string | null;
+}
+
 /**
- * Liest ein Bild aus der Zwischenablage (Knopf „Bild einfügen“; Edge fragt beim ersten Mal nach
- * der Erlaubnis). `null`: Die Zwischenablage enthält kein Bild.
+ * Liest die Zwischenablage (Knopf „Einfügen“; Edge fragt beim ersten Mal nach der Erlaubnis).
  */
-export async function readClipboardImage(): Promise<Blob | null> {
+export async function readClipboardContents(customFormat: string): Promise<ClipboardContents> {
   try {
-    return await readClipboardOnce();
+    return await readClipboardOnce(customFormat);
   } catch (error) {
     // Beim ersten Mal zeigt Edge die Erlaubnisabfrage; solange sie offen ist, hat die Seite keinen
     // Fokus, und das Lesen wird abgelehnt (auf dem Surface: erster Druck scheiterte, zweiter
@@ -180,7 +203,7 @@ export async function readClipboardImage(): Promise<Blob | null> {
     if (status?.state === 'prompt') await permissionAnswered(status, PERMISSION_WAIT_MS);
     if (status && status.state !== 'granted') throw error;
     await windowFocused(FOCUS_WAIT_MS);
-    return readClipboardOnce();
+    return readClipboardOnce(customFormat);
   }
 }
 
@@ -189,13 +212,16 @@ const PERMISSION_WAIT_MS = 60_000;
 /** So lange wird danach auf den Fokus des Fensters gewartet */
 const FOCUS_WAIT_MS = 2_000;
 
-async function readClipboardOnce(): Promise<Blob | null> {
+async function readClipboardOnce(customFormat: string): Promise<ClipboardContents> {
   const items = await navigator.clipboard.read();
+  const out: ClipboardContents = { image: null, html: null, custom: null };
   for (const item of items) {
     const type = item.types.find((t) => t.startsWith('image/'));
-    if (type) return item.getType(type);
+    if (type && !out.image) out.image = await item.getType(type);
+    if (item.types.includes('text/html') && out.html === null) out.html = await (await item.getType('text/html')).text();
+    if (item.types.includes(customFormat) && out.custom === null) out.custom = await (await item.getType(customFormat)).text();
   }
-  return null;
+  return out;
 }
 
 /** Stand der Erlaubnis „Zwischenablage lesen“ (`null`, wenn der Browser es nicht verrät). */

@@ -201,7 +201,7 @@ Notizprogramm, Unterstützung anderer Browser als Edge.
   Seiten (Hell / Dunkel / Wie Design), Lage der Zeichenleiste, Rückgängig-Schritte (10–50),
   Seitentaste, Laserfarbe, „Mit Finger zeichnen“, Formerkennung (ein/aus), Vorschau der
   Präsentation und eine Übersicht der Tastenkürzel; lokal gemerkt
-- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y, Strg+V (Bild einfügen); S Stift, T Textmarker, G Form, E Auswahl (Lasso),
+- Tastenkürzel: Strg+O, Strg+S, Strg+Z/Y, Strg+C/X/V (Auswahl kopieren, ausschneiden, einfügen bzw. Bild einfügen); S Stift, T Textmarker, G Form, E Auswahl (Lasso),
   R Radierer, L Laserpointer, H Hand; Entf bzw. Rücktaste löscht die Auswahl, Esc hebt sie auf; Umschalt beim Aufziehen einer Form rastet ein; Bild ↑/↓, Pfeiltasten, Pos1/Ende blättern; Strg+G zu Seite springen; Strg +/−/0 Zoom; Strg+Bild ↑/↓ Tab;
   F5 Präsentieren; F Einfrieren/Freigeben; B, „.“ Schwarzbild; W Weißbild; A Einpassen wechseln; F1 Übersicht.
   Einbuchstabige Kürzel wirken nicht in Eingabefeldern
@@ -336,7 +336,7 @@ jede für sich auf dem Surface geprüft werden kann.
 
 **Etappe 12 – Bilder aus der Zwischenablage (umgesetzt in 0.13.0)**
 
-- **Strg+V** bzw. der Knopf **„Bild einfügen“** (in der Leiste des Werkzeugs „Objekt“) fügt ein
+- **Strg+V** bzw. der Knopf **„Einfügen“** (bis 0.17: „Bild einfügen“; seit 0.18 auch für eine kopierte Auswahl, siehe 3.13) (in der Leiste des Werkzeugs „Objekt“) fügt ein
   Bild aus der Zwischenablage auf der aktuellen Seite ein – mittig im sichtbaren Teil der Seite,
   in natürlicher Größe (96 dpi), höchstens 70 % der Seitenbreite bzw. -höhe. Der Knopf liest die
   Zwischenablage selbst; Edge fragt dafür beim ersten Mal nach der Erlaubnis (Strg+V braucht
@@ -430,7 +430,7 @@ Querformat möglich macht.
   Zwischenspeicher und „Zuletzt geöffnet“ wie bei anderen Dokumenten; ein ungespeichertes neues
   Dokument lässt sich nach einem Absturz von der Startseite aus ohne Dateidialog wiederherstellen
 
-**Etappe 17 – Kopieren, Einfügen, Bild aus Datei (geplant)**
+**Etappe 17 – Kopieren, Einfügen, Bild aus Datei (umgesetzt in 0.18.0)**
 
 - **Strg+C / Strg+X / Strg+V** (und Knöpfe in der Lasso-Leiste): die Lasso-Auswahl kopieren
   bzw. ausschneiden und auf einer **anderen Seite oder in einem anderen Tab** einfügen (mittig
@@ -439,8 +439,12 @@ Querformat möglich macht.
   Kennung in die Windows-Zwischenablage (und die Auswahl selbst in einen eigenen Speicher).
   Findet Strg+V diese Kennung, kommt die Inkpane-Auswahl; hat man danach anderswo ein Bild
   kopiert, ist die Kennung überschrieben und das Bild kommt. Nach einem Neustart von Inkpane
-  gilt die Zwischenablage. Optional: zusätzlich ein Bild der Auswahl in die Zwischenablage,
-  damit sie sich auch in Word o. Ä. einfügen lässt
+  gilt die Zwischenablage. Die Kennung steht als HTML in der Zwischenablage (in Word erscheint
+  dann „Inkpane-Auswahl“). Optional, noch offen: zusätzlich ein Bild der ganzen Auswahl in die
+  Zwischenablage, damit sie sich auch in Word o. Ä. einfügen lässt
+- **Ausschneiden** = kopieren und löschen (ein Schritt für Rückgängig). Ohne Tastatur: Knöpfe
+  „Kopieren“ und „Ausschneiden“ in der Leiste der Auswahl, „Einfügen“ in der Zeichenleiste beim
+  Werkzeug „Auswahl“ und beim Werkzeug „Objekt“ (liest die Zwischenablage; Edge fragt einmal)
 - **Bilder einzeln kopieren** (Wunsch vom 08.12.2026): Ein eingefügtes Bild soll sich – auch aus
   einer gespeicherten und wieder geöffneten Datei – ohne die Notizen darauf auf eine andere
   Seite derselben PDF (oder in einen anderen Tab) bringen lassen:
@@ -452,15 +456,18 @@ Querformat möglich macht.
      „Kopieren“ das Bild in voller Auflösung (PNG) in die Zwischenablage – zum Einfügen in Word,
      PowerPoint usw. Die Kennung für „zuletzt Kopiertes“ (siehe oben) kommt zusätzlich hinein
      (eigenes Format neben dem Bild), damit Strg+V in Inkpane das Bild-Objekt in seiner Größe
-     einfügt
+     einfügt. Weil Strg+V das eigene Format nicht sieht, erkennt Inkpane das Bild zusätzlich an
+     seinen Bildpunkten (dasselbe Bild = das kopierte Inkpane-Bild)
   4. **Ohne Werkzeugwechsel:** Rechtsklick (Maus) bzw. langes Drücken (Stift, Finger) auf ein
      Bild öffnet ein kleines Menü mit „Bild kopieren“ (wirkt wie 1 + 3). Das bestehende
-     Seitenmenü per Rechtsklick auf die Seite bleibt außerhalb von Bildern erhalten
+     Seitenmenü per Rechtsklick auf die Seite bleibt außerhalb von Bildern erhalten. Langes
+     Drücken heißt: ca. 0,45 s ruhig auf dem Bild; ein Strich, der so beginnt, wird verworfen
   - Gilt für Bilder, die mit Inkpane eingefügt wurden. Bilder, die im ursprünglichen PDF stecken
     (Seiteninhalt), lassen sich so nicht herauslösen
 - **Bild aus Datei:** Knopf „Bild aus Datei“ in der Leiste des Werkzeugs „Objekt“
-  (Dateidialog) und Bilddatei aus dem Explorer auf die Seite ziehen (an der Stelle des
-  Loslassens). PNG, JPEG, WebP, GIF (erstes Bild); Aufbereitung wie in Etappe 12
+  (Dateidialog, mehrere Dateien möglich) und Bilddatei aus dem Explorer auf die Seite ziehen
+  (mittig an der Stelle des Loslassens; neben der Seite: aktuelle Seite). PNG, JPEG, WebP, GIF
+  (erstes Bild); Aufbereitung wie in Etappe 12
 
 ## 4. Nicht-funktionale Anforderungen
 

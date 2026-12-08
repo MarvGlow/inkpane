@@ -1,7 +1,7 @@
 import type { Shell } from './shell';
 import { ViewControls } from './view-controls';
 import { InkControls } from './ink-controls';
-import { installFileDrop, installLaunchHandler, pickPdfFiles, type PickResult } from './open-files';
+import { installFileDrop, installLaunchHandler, pickImageFiles, pickPdfFiles, type ImageDrop, type PickResult } from './open-files';
 import { showToast } from './toast';
 import { PdfDocument, type DocumentSource } from '../pdf/document';
 import { RenderScheduler } from '../pdf/render-scheduler';
@@ -37,8 +37,20 @@ import { SettingsDialog } from './settings-dialog';
 import { askUnsaved } from './dialog';
 import { LaserLayer } from '../ink/laser';
 import type { Tool } from '../ink/tools';
-import { clipboardImage, imageStore, prepareImage, readClipboardImage, type StoredImage } from '../ink/images';
-import { createImageObject, placeImageRect } from '../ink/objects';
+import { clipboardImage, imageStore, prepareImage, readClipboardContents, type StoredImage } from '../ink/images';
+import { createImageObject, isImageObject, placeImageRect, type InkElement, type PageObject } from '../ink/objects';
+import { imageAt, pasteElements } from '../ink/selection';
+import {
+  CLIP_CUSTOM_FORMAT,
+  choosePaste,
+  clipTokenFromHtml,
+  newClipToken,
+  sameImagePixels,
+  writeClipImage,
+  writeClipMarker,
+  type ElementClip,
+} from '../ink/element-clipboard';
+import { ImageMenu } from './image-menu';
 import { askNewDocument } from './new-document-dialog';
 import { newDocumentFile, newDocumentPlan, nextUntitledNumber, untitledName } from '../pdf/new-document';
 import { listRecovery } from '../save/recovery';
@@ -88,6 +100,10 @@ export class Workspace {
   /** Seiten dunkel darstellen (Einstellung „Seiten“, ggf. nach dem Design) */
   private pagesDark = false;
   private readonly lightScheme = window.matchMedia('(prefers-color-scheme: light)');
+  /** Zuletzt kopierte Lasso-Auswahl – für alle Tabs dieses Fensters (Etappe 17) */
+  private clip: ElementClip | null = null;
+  /** Menü „Bild kopieren“ (Rechtsklick bzw. langes Drücken auf ein Bild) */
+  private readonly imageMenu = new ImageMenu();
 
   constructor(private readonly shell: Shell) {
     this.tabBar = new TabBar({
@@ -113,7 +129,8 @@ export class Workspace {
     this.inkControls = new InkControls(this.tools, {
       undo: () => this.tabs.active?.ink.undo(),
       redo: () => this.tabs.active?.ink.redo(),
-      pasteImage: () => void this.pasteFromClipboard(),
+      paste: () => void this.pasteFromClipboard(),
+      imageFromFile: () => void this.imageFromFile(),
     }, this.ruler);
     this.ruler.onChange(() => this.sendRuler());
     shell.inkbarHost.append(this.inkControls.element);
@@ -176,11 +193,11 @@ export class Workspace {
     shell.quitButton.addEventListener('click', () => void this.quit());
     this.recoveryList = new RecoveryList(shell.recoveryHost, (source) => void this.open(source));
     this.recentList = new RecentList(shell.recentHost, (source) => void this.open(source));
-    installFileDrop(shell.dropOverlay, (result) => void this.openResult(result));
+    installFileDrop(shell.dropOverlay, (result) => void this.openResult(result), (drop) => void this.dropImages(drop));
     // „Öffnen mit → Inkpane“ im Explorer (nur in der installierten App)
     installLaunchHandler((result) => void this.openResult(result));
     window.addEventListener('keydown', (event) => this.handleKey(event));
-    // Strg+V: Bild aus der Zwischenablage (das Einfügen-Ereignis braucht keine Erlaubnis)
+    // Strg+V: kopierte Auswahl bzw. Bild aus der Zwischenablage (das Einfügen-Ereignis braucht keine Erlaubnis)
     document.addEventListener('paste', (event) => this.handlePaste(event));
     // Browser-Zoom der ganzen App verhindern; die Seitenansicht zoomt selbst
     window.addEventListener('wheel', (event) => event.ctrlKey && event.preventDefault(), { passive: false });
@@ -269,13 +286,28 @@ export class Workspace {
       move: (from, to) => ink.movePage(from, to),
       menu: (index, anchor) => this.pageMenu.open(this.menuContext(tab, index), anchor),
     });
-    // Rechtsklick (Maus) auf eine Seite: Seitenmenü. Stift-Langdrücken zeichnet hier, die
-    // Seitentaste radiert – dafür gibt es den Knopf „Seite“ und die Miniaturen.
+    // Rechtsklick (Maus) auf eine Seite: Seitenmenü, auf ein Bild: Bildmenü. Stift-Langdrücken
+    // zeichnet hier (auf einem Bild: Bildmenü, siehe PenInput), die Seitentaste radiert – für das
+    // Seitenmenü gibt es den Knopf „Seite“ und die Miniaturen. Langes Drücken mit dem Finger
+    // (ohne „Mit Finger zeichnen“) meldet Edge ebenfalls als Kontextmenü: auf einem Bild das Bildmenü.
     viewer.element.addEventListener('contextmenu', (event) => {
-      if ((event as PointerEvent).pointerType !== 'mouse') return;
+      const pointerType = (event as PointerEvent).pointerType;
+      if (pointerType !== 'mouse' && pointerType !== 'touch') return;
       const slot = (event.target as Element | null)?.closest<HTMLElement>('.page');
       const index = slot ? Number(slot.dataset.page) - 1 : -1;
-      if (index < 0) return;
+      if (!slot || index < 0) return;
+      const rect = slot.getBoundingClientRect();
+      const size = tab.pages.size(index);
+      const image =
+        rect.width > 0 && rect.height > 0
+          ? imageAt(tab.ink.elements(index), ((event.clientX - rect.left) / rect.width) * size.width, ((event.clientY - rect.top) / rect.height) * size.height)
+          : null;
+      if (image) {
+        event.preventDefault();
+        this.openImageMenu(tab, index, image, event.clientX, event.clientY);
+        return;
+      }
+      if (pointerType !== 'mouse') return;
       event.preventDefault();
       this.pageMenu.open(this.menuContext(tab, index), new DOMRect(event.clientX, event.clientY, 0, 0));
     });
@@ -306,6 +338,9 @@ export class Workspace {
         if (this.laserPage >= 0) this.presenter.laser(this.laserPage, null, this.app.settings.laserColor);
       },
     });
+    // Kopieren/Ausschneiden in der Leiste der Auswahl; langes Drücken auf ein Bild: Bildmenü
+    pen.selection.setClipboard({ copy: () => this.copySelection(false), cut: () => this.copySelection(true) });
+    pen.setImageMenu((page, image, at) => this.openImageMenu(tab, page, image, at.clientX, at.clientY));
     // Lineal bzw. Geodreieck: Stift und Textmarker zeichnen an seinen Kanten entlang
     const ruler = new RulerOverlay(viewer, this.ruler);
     pen.setGuides(ruler);
@@ -558,7 +593,59 @@ export class Workspace {
     });
   }
 
-  /** Strg+V: Bild aus der Zwischenablage auf der aktuellen Seite einfügen. */
+  /**
+   * Kopiert die Lasso-Auswahl des aktiven Tabs (Strg+C, Knopf „Kopieren“) bzw. schneidet sie aus
+   * (Strg+X, „Ausschneiden“: kopieren und löschen, ein Schritt). Die Auswahl kommt in den
+   * Speicher dieses Fensters, die Kennung in die Windows-Zwischenablage; ist genau ein Bild
+   * gewählt, auch das Bild selbst (siehe `ink/element-clipboard.ts`).
+   */
+  private copySelection(cut: boolean): boolean {
+    const selection = this.tabs.active?.pen.selection;
+    const elements = selection?.selectedElements() ?? [];
+    if (!selection || elements.length === 0) return false;
+    this.copyElements(elements);
+    if (cut) selection.deleteSelected();
+    const single = elements.length === 1 && isImageObject(elements[0]!);
+    const what = single ? 'Bild' : 'Auswahl';
+    showToast(
+      `${what} ${cut ? 'ausgeschnitten' : 'kopiert'}. Einfügen mit Strg+V auf einer anderen Seite oder in einem anderen Tab${single ? ' – auch in Word oder PowerPoint' : ''}.`,
+      'info',
+      4000,
+    );
+    return true;
+  }
+
+  /** Legt Elemente als „zuletzt kopiert“ ab und schreibt die Kennung in die Zwischenablage. */
+  private copyElements(elements: readonly InkElement[]): void {
+    const single = elements.length === 1 && isImageObject(elements[0]!) ? elements[0] : null;
+    const image = single && isImageObject(single) ? (imageStore.get(single.image) ?? null) : null;
+    const token = newClipToken();
+    // Direkt in der Bedienhandlung schreiben (sonst lehnt Edge ab): erst die Kennung, bei einem
+    // einzelnen Bild danach das Bild selbst (mit der Kennung im eigenen Format)
+    const clip: ElementClip = { token, elements: structuredClone([...elements]), image, marked: writeClipMarker(token) };
+    this.clip = clip;
+    if (image) {
+      void writeClipImage(token, image).then((ok) => {
+        if (ok) clip.marked = true;
+      });
+    }
+  }
+
+  /** Bildmenü für ein Bild auf Seite `page` öffnen; „Bild kopieren“ kopiert nur das Bild. */
+  private openImageMenu(tab: OpenTab, page: number, image: PageObject, clientX: number, clientY: number): void {
+    const pageId = tab.ink.pageId(page);
+    this.imageMenu.open(clientX, clientY, () => {
+      // Das Bild, wie es jetzt ist (es könnte inzwischen verschoben sein)
+      let index = -1;
+      for (let i = 0; i < tab.ink.pageCount; i++) if (tab.ink.pageId(i) === pageId) index = i;
+      const current = index >= 0 ? tab.ink.elementsById(index, [image.id])[0] : undefined;
+      if (!current) return;
+      this.copyElements([current]);
+      showToast('Bild kopiert. Einfügen mit Strg+V auf einer anderen Seite, in einem anderen Tab oder in Word bzw. PowerPoint.', 'info', 4000);
+    });
+  }
+
+  /** Strg+V: kopierte Auswahl bzw. Bild aus der Zwischenablage auf der aktuellen Seite einfügen. */
   private handlePaste(event: ClipboardEvent): void {
     if (document.querySelector('dialog[open]')) return;
     const target = event.target instanceof Element ? event.target : null;
@@ -566,39 +653,107 @@ export class Workspace {
     const tab = this.tabs.active;
     if (!tab) return;
     event.preventDefault();
-    const blob = clipboardImage(event.clipboardData);
-    if (!blob) {
-      showToast('Die Zwischenablage enthält kein Bild.', 'info', 3000);
-      return;
-    }
-    void this.insertImage(tab, blob);
+    const data = event.clipboardData;
+    const blob = clipboardImage(data);
+    const html = data?.getData('text/html') || null;
+    void this.paste(tab, { image: blob, html, custom: null });
   }
 
-  /** Knopf „Bild einfügen“: Zwischenablage lesen (Edge fragt beim ersten Mal nach der Erlaubnis). */
+  /** Knopf „Einfügen“: Zwischenablage lesen (Edge fragt beim ersten Mal nach der Erlaubnis). */
   private async pasteFromClipboard(): Promise<void> {
     const tab = this.tabs.active;
     if (!tab) return;
-    let blob: Blob | null;
+    let contents: { image: Blob | null; html: string | null; custom: string | null };
     try {
-      blob = await readClipboardImage();
+      contents = await readClipboardContents(CLIP_CUSTOM_FORMAT);
     } catch (error) {
       console.warn('Zwischenablage nicht lesbar', error);
+      // Ohne Zugriff: wenigstens die zuletzt kopierte Auswahl
+      if (this.clip) {
+        this.pasteClip(tab, this.clip);
+        return;
+      }
       showToast('Kein Zugriff auf die Zwischenablage. Bitte den Zugriff erlauben oder Strg+V drücken.', 'error', 6000);
       return;
     }
-    if (!blob) {
-      showToast('Die Zwischenablage enthält kein Bild.', 'info', 3000);
-      return;
-    }
-    await this.insertImage(tab, blob);
+    await this.paste(tab, contents);
+  }
+
+  /** Einfügen: zuletzt Kopiertes – Inkpane-Auswahl oder Bild aus der Zwischenablage. */
+  private async paste(tab: OpenTab, contents: { image: Blob | null; html: string | null; custom: string | null }): Promise<void> {
+    const clip = this.clip;
+    const choice = await choosePaste(clip, {
+      token: contents.custom?.trim() || clipTokenFromHtml(contents.html),
+      hasImage: !!contents.image,
+      sameImage: () => (clip?.image && contents.image ? sameImagePixels(contents.image, clip.image.blob) : Promise.resolve(false)),
+    });
+    if (choice === 'clip' && clip) this.pasteClip(tab, clip);
+    else if (choice === 'image' && contents.image) await this.insertImage(tab, contents.image);
+    else showToast('Die Zwischenablage enthält kein Bild und keine kopierte Auswahl.', 'info', 3000);
   }
 
   /**
-   * Fügt ein Bild mittig in den sichtbaren Teil der aktuellen Seite ein (ein Schritt) und wählt es
-   * mit dem Lasso aus – so lässt es sich gleich verschieben und skalieren.
+   * Fügt die kopierte Auswahl mittig in den sichtbaren Teil der aktuellen Seite ein (ein Schritt,
+   * Größe wie das Original) und wählt sie mit dem Lasso aus.
    */
-  private async insertImage(tab: OpenTab, blob: Blob): Promise<void> {
-    const pageId = tab.ink.pageId(tab.viewer.state.page);
+  private pasteClip(tab: OpenTab, clip: ElementClip): void {
+    if (!this.tabs.all.includes(tab)) return;
+    const page = tab.viewer.state.page;
+    const size = tab.pages.size(page);
+    const copies = pasteElements(clip.elements, this.visibleCenter(tab, page, size), size);
+    if (copies.length === 0) return;
+    tab.ink.replaceStep(page, [], copies);
+    if (tab === this.tabs.active) {
+      this.tools.update({ tool: 'lasso' });
+      tab.pen.selection.selectElements(page, copies.map((c) => c.id));
+    }
+  }
+
+  /** Knopf „Bild aus Datei“: Dateidialog, dann mittig in den sichtbaren Teil der aktuellen Seite. */
+  private async imageFromFile(): Promise<void> {
+    const tab = this.tabs.active;
+    if (!tab) return;
+    let files: File[];
+    try {
+      files = await pickImageFiles();
+    } catch (error) {
+      console.error(error);
+      showToast('Die Datei konnte nicht gelesen werden.', 'error');
+      return;
+    }
+    for (const file of files) await this.insertImage(tab, file);
+  }
+
+  /** Bilddateien aus dem Explorer: an der Stelle des Loslassens (neben der Seite: aktuelle Seite). */
+  private async dropImages(drop: ImageDrop): Promise<void> {
+    const tab = this.tabs.active;
+    if (!tab) {
+      showToast('Zum Einfügen eines Bilds zuerst ein Dokument öffnen.', 'info', 4000);
+      return;
+    }
+    const slot = drop.target?.closest<HTMLElement>('.page');
+    const index = slot && tab.viewer.element.contains(slot) ? Number(slot.dataset.page) - 1 : -1;
+    let at: { page: number; x: number; y: number } | undefined;
+    if (slot && index >= 0) {
+      const rect = slot.getBoundingClientRect();
+      const size = tab.pages.size(index);
+      if (rect.width > 0 && rect.height > 0) {
+        at = { page: index, x: ((drop.clientX - rect.left) / rect.width) * size.width, y: ((drop.clientY - rect.top) / rect.height) * size.height };
+      }
+    }
+    // Mehrere Bilder leicht versetzt übereinander
+    for (const [i, file] of drop.files.entries()) {
+      await this.insertImage(tab, file, at ? { ...at, x: at.x + i * 12, y: at.y + i * 12 } : undefined);
+    }
+  }
+
+  /**
+   * Fügt ein Bild ein (ein Schritt) und wählt es mit dem Lasso aus – so lässt es sich gleich
+   * verschieben und skalieren. Ohne `at` mittig in den sichtbaren Teil der aktuellen Seite, sonst
+   * mittig um die Stelle `at` (PDF-Punkte) der Seite `at.page`.
+   */
+  private async insertImage(tab: OpenTab, blob: Blob, at?: { page: number; x: number; y: number }): Promise<void> {
+    const pageId = tab.ink.pageId(at?.page ?? tab.viewer.state.page);
     let image: StoredImage;
     try {
       image = await prepareImage(blob);
@@ -618,7 +773,8 @@ export class Workspace {
     for (let i = 0; i < tab.ink.pageCount; i++) if (tab.ink.pageId(i) === pageId) page = i;
     if (page < 0) return;
     const size = tab.pages.size(page);
-    const obj = createImageObject(image.id, placeImageRect(image.width, image.height, this.visibleCenter(tab, page, size), size));
+    const center = at ? { x: at.x, y: at.y } : this.visibleCenter(tab, page, size);
+    const obj = createImageObject(image.id, placeImageRect(image.width, image.height, center, size));
     tab.ink.addStroke(page, obj);
     if (tab === this.tabs.active) {
       this.tools.update({ tool: 'lasso' });
@@ -826,6 +982,14 @@ export class Workspace {
       if (redo) ink.redo();
       else ink.undo();
       return;
+    }
+
+    // Strg+C / Strg+X: Lasso-Auswahl kopieren bzw. ausschneiden (ohne Auswahl: wie im Browser)
+    if (ctrl && !inField && !event.altKey && ['c', 'x'].includes(event.key.toLowerCase())) {
+      if (this.copySelection(event.key.toLowerCase() === 'x')) {
+        event.preventDefault();
+        return;
+      }
     }
 
     const viewer = this.tabs.active?.viewer;

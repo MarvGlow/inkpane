@@ -37,6 +37,8 @@ const PATHS = {
   closeDoc: 'M6 3h9l4 4v14H6z M15 3v4h4 M9.5 11.5l6 6 M15.5 11.5l-6 6',
   settings: 'M4 7h9 M17 7h3 M15 5v4 M4 12h3 M11 12h9 M9 10v4 M4 17h11 M19 17h1 M17 15v4',
   copy: 'M9 9h11v11H9z M15 9V4H4v11h5',
+  cut: 'M6 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M6 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M8.6 8.6L20 19 M8.6 15.4L20 5',
+  imageFile: 'M6 3h9l4 4v14H6z M15 3v4h4 M8.5 18l3-3.5 2 2 1.5-1.5 2 3z M10.5 11a1.2 1.2 0 1 0-2.4 0a1.2 1.2 0 1 0 2.4 0z',
   paste: 'M8 3h8v3H8z M6 4.5H5V21h14V4.5h-1 M12 10v7 M9 14l3 3 3-3',
   shape: 'M4 20L11 5 M14 4h6v6h-6z M16.5 20a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7z',
   shapeLine: 'M5 19L19 5',
