@@ -22,6 +22,7 @@ Stand: 08.12.2026
 | 15 | Lineal und Geodreieck | ✅ abgeschlossen (07.12.2026, 0.16.0), auf dem Surface geprüft (08.12.2026); Geodreieck nach Vorlage und schmaleres Lineal in 0.16.1, Korrekturen in 0.16.2, beides geprüft (08.12.2026) |
 | 16 | Leeres Dokument | ✅ abgeschlossen (08.12.2026, 0.17.0), auf dem Surface geprüft (08.12.2026) |
 | 17 | Kopieren, Einfügen, Bild aus Datei | ✅ abgeschlossen (08.12.2026, 0.18.0), Prüfung auf dem Surface steht aus |
+| 18 | Zirkel | geplant (Idee vom 08.12.2026), Bedienung vor dem Start abstimmen |
 | – | Textfelder | optional, nur bei Bedarf |
 
 ## Etappe 0 – Gerüst (abgeschlossen)
@@ -614,7 +615,10 @@ optionales Vorhaben vermerkt; Handschrift auf den Objekten reicht vorerst.
 9. ~~**Etappe 16 – Leeres Dokument**~~ erledigt (0.17.0), auf dem Surface geprüft (08.12.2026)
 10. ~~**Etappe 17 – Kopieren, Einfügen, Bild aus Datei**~~ erledigt (0.18.0), **Prüfung auf dem
     Surface steht aus** (siehe „Noch zu prüfen“)
-11. Optional, nur bei Bedarf: **Textfelder** (getippter Text); ebenfalls offen: ein Bild der
+11. **Etappe 18 – Zirkel** (Idee vom 08.12.2026): ausgehend von einem gewählten Mittelpunkt
+    Kreisbögen mit festem Radius zeichnen; Entwurf und offene Fragen in SPEC, Etappe 18.
+    Vorher: Prüfung von 0.18.0/0.18.1 auf dem Surface
+12. Optional, nur bei Bedarf: **Textfelder** (getippter Text); ebenfalls offen: ein Bild der
     ganzen Auswahl zusätzlich in die Zwischenablage (für Word)
 
 ## Bekannte Grenzen / später

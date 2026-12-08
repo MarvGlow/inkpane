@@ -469,6 +469,28 @@ Querformat möglich macht.
   (mittig an der Stelle des Loslassens; neben der Seite: aktuelle Seite). PNG, JPEG, WebP, GIF
   (erstes Bild); Aufbereitung wie in Etappe 12
 
+**Etappe 18 – Zirkel (geplant; Idee vom 08.12.2026)**
+
+- Ziel: Kreisbögen und Kreise mit festem Radius um einen gewählten Mittelpunkt zeichnen – wie mit
+  dem Schulzirkel an der Tafel (Konstruktionen, Mittelsenkrechte, Dreiecke aus drei Seiten)
+- Entwurf der Bedienung (vor der Umsetzung abzustimmen):
+  - **Zirkel als drittes Hilfsmittel** neben Lineal und Geodreieck (gleicher Knopf, Wahl per
+    langem Drücken bzw. Rechtsklick; Antippen blendet ein/aus)
+  - **Mittelpunkt setzen:** die Zirkelspitze mit dem Finger (bzw. mit dem Hand-Werkzeug auch mit
+    dem Stift) an die gewünschte Stelle ziehen
+  - **Radius einstellen:** den Schenkel mit der Mine ziehen; Anzeige des Radius in cm (bezogen
+    auf die Seite, wie die Skalen von Lineal und Geodreieck), rastet leicht auf ganze bzw. halbe
+    Millimeter ein
+  - **Zeichnen:** Stift bzw. Textmarker nahe der Mine (bzw. irgendwo auf dem Zirkel) bewegen –
+    gezeichnet wird ein Bogen mit genau diesem Radius; der Bogen folgt dem Winkel der
+    Stiftbewegung (auch über 360° zum vollen Kreis), Gradanzeige des überstrichenen Winkels
+- Ergebnis ist ein gewöhnlicher Strich (Farbe und Stärke des Werkzeugs), wird gespeichert,
+  lässt sich radieren, mit dem Lasso wählen und rückgängig machen. Der Zirkel selbst ist wie
+  Lineal und Geodreieck ein Hilfsmittel: nicht gespeichert, im Präsentationsfenster umschaltbar
+- Offene Fragen: Mittelpunkt zusätzlich als kleines Kreuz auf der Seite markieren? Radius auch
+  per Zahl eingeben? Einrasten des Mittelpunkts auf Gitterpunkte der Vorlagen bzw. auf
+  Strichenden?
+
 ## 4. Nicht-funktionale Anforderungen
 
 - Stiftlatenz so gering wie im Browser möglich; Zeichnen darf nie durch Rendern blockiert werden
@@ -499,6 +521,7 @@ Querformat möglich macht.
 | 15 | Lineal und Geodreieck | Anlegen, drehen, am Rand entlang zeichnen |
 | 16 | Leeres Dokument | Neues Dokument ohne PDF, als neue PDF speichern |
 | 17 | Kopieren, Einfügen, Bild aus Datei | Lasso-Auswahl kopieren/ausschneiden/einfügen, Bilder per Dateidialog und Ziehen |
+| 18 | Zirkel (geplant) | Mittelpunkt setzen, Radius einstellen, Kreisbögen und Kreise zeichnen |
 | – | Textfelder (optional) | Getippter Text, nur bei Bedarf |
 
 Nach Etappe 3 ist Inkpane bereits im Unterricht einsetzbar (ohne Speichern).
